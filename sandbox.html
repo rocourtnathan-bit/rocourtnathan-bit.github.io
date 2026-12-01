@@ -14,7 +14,7 @@ html,body{height:100%;background:var(--bg);color:var(--ink);font:600 13px/1.25 s
 #hud{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--mute);pointer-events:none;text-shadow:0 1px 2px #000}
 #hud b{color:var(--ink)}
 #toast{position:absolute;left:50%;top:38%;transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:6px 12px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none}
-#hint{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);text-align:center;color:var(--ink);pointer-events:none;transition:opacity .6s;padding:8px 14px;background:#000a;border-radius:10px;font-weight:500;max-width:calc(100% - 32px)}
+#hint{position:absolute;left:50%;top:92px;transform:translateX(-50%);text-align:center;color:var(--ink);pointer-events:none;transition:opacity .6s;padding:8px 14px;background:#000a;border-radius:10px;font-weight:500;max-width:calc(100% - 32px)}
 #boss{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(10,10,18,.72);border:1px solid #3a3546;border-radius:12px;padding:7px 14px 8px;text-align:center;pointer-events:none;max-width:calc(100% - 32px);width:max-content;backdrop-filter:blur(3px)}
 #boss .bn{font-weight:900;letter-spacing:.22em;font-size:13px;color:#ece6d8}
 #boss .bt{font-size:11px;color:var(--mute);font-weight:500;margin-top:2px}
@@ -58,6 +58,7 @@ input[type=range]{width:84px;accent-color:var(--accent)}
       <label>Brush <input id="size" type="range" min="1" max="20" value="4"></label>
       <button class="btn" id="speed" title="Simulation speed">1×</button>
       <button class="btn" id="view" title="Show temperatures (H)">Heat view</button>
+      <button class="btn on" id="gore" title="Blood and losing limbs">Gore: on</button>
       <button class="btn" id="pause" title="Pause (Space)">Pause</button>
       <button class="btn" id="save">Save</button>
       <button class="btn" id="load">Load</button>
@@ -76,8 +77,8 @@ const K_NONE=0, K_STATIC=1, K_POWDER=2, K_LIQUID=3, K_GAS=4, K_FIRE=5;
 // ================= ELEMENTS =================
 const EMPTY=0,WALL=1,SAND=2,WATER=3,OIL=4,FIRE=5,WOOD=6,LAVA=7,STEAM=8,SMOKE=9,PLANT=10,ACID=11,ICE=12,
   POWDER=13,STONE=14,GLASS=15,CLONER=16,SALT=17,SALTWATER=18,WETSAND=19,SNOW=20,ASH=21,COAL=22,SEED=23,
-  FLOWER=24,METAL=25,BATTERY=26,HEATER=27,COOLER=28,VOID=29,FUSE=30,NITRO=31,METHANE=32,CEMENT=33,CONCRETE=34,THORN=35;
-const N = 36;
+  FLOWER=24,METAL=25,BATTERY=26,HEATER=27,COOLER=28,VOID=29,FUSE=30,NITRO=31,METHANE=32,CEMENT=33,CONCRETE=34,THORN=35,BLOOD=36;
+const N = 37;
 const NAME=[], COLOR=new Uint32Array(N), KIND=new Uint8Array(N), DENS=new Float32Array(N),
   COND=new Float32Array(N), HC=new Float32Array(N), FLAM=new Float32Array(N), IGN=new Float32Array(N),
   T0=new Float32Array(N), ACTIVE=new Uint8Array(N), DISP=new Uint8Array(N), SLIDE=new Float32Array(N),
@@ -125,6 +126,7 @@ def(NITRO,'Nitro',K_LIQUID,0xd8ec7a,{dens:2.6,cond:.05,disp:4,flam:1,ign:130});
 def(METHANE,'Methane',K_GAS,0x4c5a40,{cond:.01,hc:1,flam:1,ign:280});
 def(CEMENT,'Cement',K_LIQUID,0x8d8e88,{dens:3.5,cond:.06,disp:1});
 def(CONCRETE,'Concrete',K_STATIC,0xa3a49c,{cond:.05,hc:3});
+def(BLOOD,'Blood',K_LIQUID,0x8a0b12,{dens:2.05,cond:.12,hc:4,disp:4});
 def(THORN,'Thorns',K_STATIC,0x6e2440,{cond:.02,flam:.03,ign:260,burn:20,active:1});
 const ACIDPROOF=new Uint8Array(N); [EMPTY,WALL,GLASS,ACID,VOID,CLONER].forEach(t=>ACIDPROOF[t]=1);
 const C_WATER=COLOR[WATER], C_SALT=COLOR[SALTWATER];
@@ -356,6 +358,8 @@ function explode(cx,cy,r,power,dtype,dmg){
     }
   }
   hurtArea(cx,cy,r*2.2,dmg||power*16,dtype||'explosion',Math.min(power,9)*0.5);
+  bodiesForce(cx+0.5,cy+0.5,outer,(p,dx,dy,d)=>{ const f=Math.min(power,9)*0.35*(1-d/outer); kick(p,dx/d*f,dy/d*f-f*0.3); });
+  if(gore&&power>=5) bodies=bodies.flatMap(b=>b.pts.some(p=>Math.hypot(p.x-cx-0.5,p.y-cy-0.5)<r)?splitBody(b,()=>R()<0.3):[b]);
 }
 
 // temperature driven changes. returns true if the cell turned into something else
@@ -378,6 +382,7 @@ function thermal(x,y,i,t){
     case LAVA: if(T<520&&R()<0.05){ set(i,STONE); return true; } break;
     case STONE: if(T>1150&&R()<0.01){ set(i,LAVA); return true; } break;
     case SAND: if(T>800&&R()<0.01){ set(i,GLASS); return true; } break;
+    case BLOOD: if(T>=100){ set(i,R()<0.3?ASH:STEAM); temp[i]=105; return true; } break;
     case WETSAND:
       if(T>100&&R()<0.03){
         set(i,SAND);
@@ -594,6 +599,13 @@ function update(x,y,i,t){
       }
       return;
     }
+    case BLOOD: {                                        // blood dissolves into water and turns it red
+      const j=rndNb(x,y);
+      if(j>=0&&isWet(type[j])&&R()<0.05){ const c=avgCol(col[j],0x8a0b12); col[j]=c; set(i,WATER); col[i]=c; return; }
+      if(j>=0&&(type[j]===SAND||type[j]===WETSAND||type[j]===ASH)&&R()<0.01){ set(i,EMPTY); return; }   // soaks into the ground
+      if(R()<0.0005){ set(i,EMPTY); return; }                                                         // slowly dries up
+      move(x,y,i,t); return;
+    }
     case THORN:                                          // spikes retract after ~8 seconds
       if(R()<0.5){ if(life[i]>=250) set(i,EMPTY); else life[i]++; }
       return;
@@ -624,7 +636,7 @@ const CHARGE_MS=1400, BASE_DMG={slice:150,thorns:130,crush:150,lightning:150,orb
 const chargeMul=c=>1+7*Math.max(0,Math.min(1,c||0));
 let ents=[], projs=[], fx=[], sparks=[], actives=[], flash=0, teamSel=1, nextId=1;
 
-const midY=e=>e.y-KINDS[e.k].h/2+0.5;
+const midY=e=>e.y-e.h/2+0.5;
 function solidCell(x,y){
   if(x<0||x>=W||y>=H) return true;
   if(y<0) return false;
@@ -637,8 +649,8 @@ function boxFree(cx,fy,w,h){
   return true;
 }
 function inBoxPad(e,x,y,p){
-  const K=KINDS[e.k], x0=Math.round(e.x)-(K.w>>1), y1=Math.floor(e.y);
-  return x>=x0-p&&x<x0+K.w+p&&y>=y1-K.h+1-p&&y<=y1+p;
+  const x0=Math.round(e.x)-(e.w>>1), y1=Math.floor(e.y);
+  return x>=x0-p&&x<x0+e.w+p&&y>=y1-e.h+1-p&&y<=y1+p;
 }
 function entityAt(x,y,pad){
   for(let k=ents.length-1;k>=0;k--) if(inBoxPad(ents[k],x,y,pad)) return ents[k];
@@ -659,7 +671,8 @@ function spawnEntity(k,team,gx,gy){
   if(tries>=60||y-K.h+1<0) return null;
   const e={id:nextId++,k,team:k==='warden'?3:k==='human'?0:team,x:gx,y,vx:0,vy:0,hp:K.hp,max:K.hp,
     face:R()<0.5?-1:1,onGround:false,blocked:false,cd:0,think:0,target:null,wt:0,wdir:0,breath:400,burning:0,
-    hurtT:0,anim:R()*6,dead:0,swing:0,windup:0,stun:0,calm:0,muzzle:0,grabbed:false,tvx:0,tvy:0,aim:0,adaptT:0,adaptCol:'#fff',
+    hurtT:0,anim:R()*6,dead:0,swing:0,windup:0,stun:0,calm:0,muzzle:0,grabbed:false,tvx:0,tvy:0,aim:0,adaptT:0,adaptCol:'#fff',w:K.w,h:K.h,lost:{},limp:{},wounds:[],bleed:0,bleedMin:0,bloody:0,down:false,
+    parts:{head:K.hp*0.35,torso:K.hp*1.2,armB:K.hp*0.5,armF:K.hp*0.5,legB:K.hp*0.6,legF:K.hp*0.6},
     adapt:{},prog:{},noEff:{},skin:SKINS[R()*SKINS.length|0],shirt:SHIRTS[R()*SHIRTS.length|0],hair:HAIRS[R()*HAIRS.length|0]};
   ents.push(e); return e;
 }
@@ -677,7 +690,7 @@ function addText(x,y,s,c,scale){
 }
 function burst(x,y,c,n){ for(let k=0;k<n&&sparks.length<2500;k++) sparks.push({x,y,vx:(R()-0.5)*1.6,vy:-R()*1.6,life:20+R()*25|0,c}); }
 
-function hurt(e,amt,dtype,kx,ky){
+function hurt(e,amt,dtype,kx,ky,hit){
   if(e.dead||!(amt>0)) return;
   const K=KINDS[e.k]; let m=1;
   if(K.armor&&K.armor[dtype]) m*=1-K.armor[dtype];
@@ -691,7 +704,7 @@ function hurt(e,amt,dtype,kx,ky){
     if(d>=e.hp){                                     // one hit strong enough: it dies
       addNum(e.x,e.y-K.h*0.6,Math.round(d),'#ffe066',1.7);
       addText(e.x,e.y-K.h-5,'ONE SHOT','#ffe066',1.6);
-      flash=Math.max(flash,0.3); kill(e); return;
+      flash=Math.max(flash,0.3); kill(e,{type:dtype,kx,ky,line:hit&&hit.line,d}); return;
     }
     // survived: adapts to this kind of damage on the spot and fully recovers
     addNum(e.x,e.y-K.h*0.6,Math.round(d),'#ffffff',1.1);
@@ -704,32 +717,260 @@ function hurt(e,amt,dtype,kx,ky){
   }
   if(kx||ky){ e.vx+=kx||0; e.vy+=ky||0; }
   if(d<=0) return;
-  e.hp-=d; e.hurtT=150;
-  if(d>=6) addNum(e.x,e.y-K.h-1,Math.round(d),'#ffffff',0.85);
-  if(R()<Math.min(1,d/8)) burst(e.x,midY(e),'#b3202a',Math.min(10,1+d/5|0));
-  if(e.hp<=0) kill(e);
+  // where did it land?
+  const hp=hit&&hit.x!==undefined;
+  const parts=hit&&hit.parts?hit.parts:[hit&&hit.part?hit.part:hp?partAt(e,hit.x,hit.y):randomPart(e)];
+  let lx, ly; if(hp){ lx=(hit.x-(e.x+0.5))*e.face; ly=hit.y-(e.y+1); }
+  let dd=d;
+  if(parts.includes('head')) dd*=dtype==='bullet'||dtype==='pierce'?2.5:1.5;   // head hits are far deadlier
+  e.hp-=dd; e.hurtT=150;
+  if(BLEEDS[dtype]) e.bloody=Math.min(0.7,e.bloody+dd/160);
+  let fatal=null;
+  for(const pt of parts){ const r=damagePart(e,pt,dd,dtype,kx,ky,lx,ly); if(r) fatal=r; }
+  // blasts rip off extra limbs
+  if(!fatal&&e.hp>0&&SEVER[dtype]&&dtype!=='slash'&&dd>35)
+    for(const pt of ['armB','armF','legB','legF']) if(!e.lost[pt]&&R()<Math.min(0.5,(dd-35)/220)) sever(e,pt,kx,ky);
+  if(dd>=6) addNum(e.x,e.y-e.h-1,Math.round(dd),parts.includes('head')&&dd>=20?'#ff6a6a':'#ffffff',0.85);
+  if(BLEEDS[dtype]){
+    e.bleed=Math.min(0.4,e.bleed+dd*0.0012);
+    bloodSpray(hp?hit.x:e.x+0.5,hp?hit.y:midY(e),(kx||0)*0.25,(ky||0)*0.25-0.2,Math.min(14,1+dd/8|0),0.9);
+  }
+  if(fatal||e.hp<=0) kill(e,{type:dtype,kx,ky,part:fatal||parts[0],line:hit&&hit.line,d:dd});
 }
 function addNum(x,y,n,c,scale){ fx.push({k:'num',x:x+(R()-0.5)*3,y,s:String(n),c,scale:scale||1,life:55,max:55}); }
-function kill(e){
-  e.dead=1; e.hp=0; e.burning=0;
-  burst(e.x,midY(e),e.k==='warden'?'#f0ebe0':'#b3202a',14);
-  if(e.k==='warden'){ addText(e.x,e.y-KINDS[e.k].h-5,'Warden defeated','#ffe066',1.4); shake=Math.min(14,shake+8); }
+function kill(e,cause){
+  if(e.dead) return;
+  cause=cause||{};
+  e.hp=0; e.burning=0;
+  const kx=cause.kx||0, ky=cause.ky||0, P=worldPose(e);
+  const ids=[];
+  for(let i=0;i<11;i++){ if(e.k!=='warden'&&PARTS.some(p=>e.lost[p]&&PART_PTS[p].includes(i))) continue; ids.push(i); }
+  const b=newBody(e,ids.map(i=>({i,x:P[i][0],y:P[i][1]})),RAG_STICKS,e.vx+kx*0.5,e.vy+ky*0.5-0.2);
+  for(const p of PARTS) if(e.lost[p]){ const j=b.pts.findIndex(q=>q.i===(p==='head'||p.startsWith('arm')?1:2)); if(j>=0) b.bleed.add(j); }
+  let pieces=[b];
+  if(gore){
+    if(cause.line) pieces=pieces.flatMap(q=>cutByLine(q,cause.line));
+    else if(cause.part==='head'&&SEVER[cause.type]) pieces=pieces.flatMap(q=>splitBody(q,st=>st.part==='head'||st.part==='spine'));
+    else if((cause.type==='explosion'||cause.type==='void'||cause.type==='spiral'||cause.type==='beam')&&(cause.d||0)>60)
+      pieces=pieces.flatMap(q=>splitBody(q,()=>R()<Math.min(0.6,((cause.d||0)-40)/250)));
+  }
+  pieces.forEach(addBody);
+  if(e.k==='warden'){
+    burst(e.x+0.5,midY(e),'#f0ebe0',24);
+    addText(e.x,e.y-KINDS[e.k].h-5,'Warden defeated','#ffe066',1.4); shake=Math.min(14,shake+8);
+  } else bloodSpray(e.x+0.5,midY(e),kx*0.3,-0.4,12,1.1);
+  e.dead=301;                                          // the ragdoll takes over; the character is removed this step
+}
+// ================= BODIES: parts, blood, ragdolls =================
+let gore=true, bodies=[], grabbedPt=null;
+const MAX_BODIES=80;
+const PARTS=['head','torso','armB','armF','legB','legF'];
+const PART_NAME={head:'head',torso:'body',armB:'left arm',armF:'right arm',legB:'left leg',legF:'right leg'};
+const SEVER={slash:1,beam:1,explosion:1,spiral:1,void:1};
+const BLEEDS={slash:1,pierce:1,bullet:1,explosion:1,crush:1,spiral:1,void:1};
+const BLOOD_COLS=['#8a0b12','#a3121b','#6e0810','#b5161f'];
+function bloodSpray(x,y,dx,dy,n,sp){
+  if(!gore) return;
+  for(let k=0;k<n&&sparks.length<3000;k++){
+    const v=sp*(0.3+R()*0.9);
+    sparks.push({x,y,vx:dx*v+(R()-0.5)*0.7,vy:dy*v+(R()-0.5)*0.7-0.2,life:90,c:BLOOD_COLS[R()*4|0],b:1});
+  }
+}
+// skeleton: 0 head, 1 neck, 2 pelvis, 3-4 back elbow/hand, 5-6 front elbow/hand, 7-8 back knee/foot, 9-10 front knee/foot
+function personPose(e){
+  const s=KINDS[e.k].h/12, hipY=-4.9*s, shY=-8.7*s, legL=4.9*s, armL=3.8*s, headY=shY-2.1;
+  return [[0.25,headY],[0,shY],[0,hipY],[-0.3,shY+0.4+armL*0.5],[-0.3,shY+0.4+armL],[0.4,shY+0.4+armL*0.5],[0.4,shY+0.4+armL],
+          [-0.2,hipY+legL*0.5],[-0.2,-0.3],[0.2,hipY+legL*0.5],[0.2,-0.3]];
+}
+const WARDEN_POSE=[[0.4,-25.4],[0,-22.4],[0,-12],[-3.7,-15.5],[-3.7,-10.8],[3.7,-15.5],[3.7,-10.8],[-1.3,-6],[-1.3,-0.3],[1.3,-6],[1.3,-0.3]];
+const RAG_STICKS=[[0,1,'head'],[1,2,'torso'],[1,3,'armB'],[3,4,'armB'],[1,5,'armF'],[5,6,'armF'],[2,7,'legB'],[7,8,'legB'],[2,9,'legF'],[9,10,'legF'],[0,2,'spine']];
+const PART_PTS={head:[0],torso:[1,2],armB:[3,4],armF:[5,6],legB:[7,8],legF:[9,10]};
+function toWorld(e,lx,ly){
+  if(e.down){ const t=lx; lx=-ly-5; ly=t*0.35-1.2; }     // lying on the ground, head forward
+  return [e.x+0.5+e.face*lx, e.y+1+ly];
+}
+function worldPose(e){ return (e.k==='warden'?WARDEN_POSE:personPose(e)).map(([lx,ly])=>toWorld(e,lx,ly)); }
+function partSegs(e){
+  const P=worldPose(e), s=KINDS[e.k].h/12;
+  return {head:[P[0],P[1],1.6*s],torso:[P[1],P[2],1.6*s],armB:[P[1],P[4],0.6],armF:[P[1],P[6],0.6],legB:[P[2],P[8],0.8],legF:[P[2],P[10],0.8]};
+}
+function ptSegDist(px,py,ax,ay,bx,by){
+  const dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy; let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0; t=t<0?0:t>1?1:t;
+  return Math.hypot(px-ax-dx*t,py-ay-dy*t);
+}
+function segsCross(a,b,c,d){
+  const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+  return (o(c,d,a)>0)!==(o(c,d,b)>0)&&(o(a,b,c)>0)!==(o(a,b,d)>0);
+}
+function segSegDist(a,b,c,d){
+  if(segsCross(a,b,c,d)) return 0;
+  return Math.min(ptSegDist(a[0],a[1],c[0],c[1],d[0],d[1]),ptSegDist(b[0],b[1],c[0],c[1],d[0],d[1]),ptSegDist(c[0],c[1],a[0],a[1],b[0],b[1]),ptSegDist(d[0],d[1],a[0],a[1],b[0],b[1]));
+}
+function partAt(e,x,y){
+  const S=partSegs(e); let best='torso', bd=1e9;
+  for(const p of PARTS){ if(e.lost[p]) continue; const [a,b,w]=S[p], d=ptSegDist(x,y,a[0],a[1],b[0],b[1])-w; if(d<bd){ bd=d; best=p; } }
+  return best;
+}
+function randomPart(e){
+  const r=R(), p=r<0.4?'torso':r<0.55?'legB':r<0.7?'legF':r<0.8?'armB':r<0.9?'armF':'head';
+  return e.lost[p]?'torso':p;
+}
+function legsOK(e){ return (e.lost.legB||e.limp.legB?0:1)+(e.lost.legF||e.limp.legF?0:1); }
+function goDownIfLegless(e){
+  if(e.down||e.k==='warden'||legsOK(e)>0) return;
+  e.down=true;
+  if(boxFree(e.x,e.y,9,4)){ e.w=9; e.h=4; } else e.h=4;
+}
+// returns 'head' or 'torso' if the hit was fatal
+function damagePart(e,part,d,dtype,kx,ky,lx,ly){
+  if(e.lost[part]) part='torso';
+  e.parts[part]-=d;
+  if(d>=4&&BLEEDS[dtype]&&e.wounds.length<14&&part!=='head'){
+    if(lx===undefined){ const P=personPose(e), ids=PART_PTS[part]; const [ax,ay]=P[part==='torso'?1:part.startsWith('arm')?1:2], [bx,by]=P[ids[ids.length-1]], t=0.3+R()*0.5; lx=ax+(bx-ax)*t; ly=ay+(by-ay)*t; }
+    e.wounds.push({x:lx+(R()-0.5)*0.6,y:ly+(R()-0.5)*0.6,r:Math.min(0.75,0.3+d/80)});
+  }
+  if(e.parts[part]<=0){
+    if(part==='head'||part==='torso') return part;
+    if(SEVER[dtype]&&d>=8&&gore) sever(e,part,kx,ky);
+    else if(!e.limp[part]){ e.limp[part]=true; goDownIfLegless(e); }
+  }
+  return null;
+}
+function sever(e,part,kx,ky){
+  if(e.lost[part]||e.k==='warden'||part==='torso') return;
+  const P=worldPose(e), joint=part==='head'||part.startsWith('arm')?1:2, ids=[joint,...PART_PTS[part]];
+  const b=newBody(e,ids.map(i=>({i,x:P[i][0],y:P[i][1]})),RAG_STICKS.filter(st=>st[2]===part),(kx||0)*0.7+e.vx+(R()-0.5)*0.8,(ky||0)*0.7+e.vy-0.6-R()*0.6);
+  b.bleed.add(0); addBody(b);
+  e.lost[part]=true; e.limp[part]=false;
+  e.bleedMin+=0.03; e.bleed=Math.max(e.bleed,e.bleedMin)+0.04;
+  bloodSpray(P[joint][0],P[joint][1],(kx||0)*0.3,-0.5,16,1.1);
+  goDownIfLegless(e);
+}
+const solidAt=(x,y)=>solidCell(Math.floor(x),Math.floor(y));
+function styleOf(e){
+  const c=personColors(e);
+  return {k:e.k,s:KINDS[e.k].h/12,skin:e.skin,hair:e.hair,top:c.top,pants:c.pants,team:TEAMCOL[e.team]};
+}
+function newBody(e,plist,sticks,vx,vy){
+  const map=new Map();
+  plist.forEach((p,k)=>map.set(p.i,k));
+  const st=[];
+  for(const [a,b,part] of sticks){
+    if(!map.has(a)||!map.has(b)) continue;
+    const A=plist[map.get(a)], B=plist[map.get(b)];
+    st.push({a:map.get(a),b:map.get(b),len:Math.hypot(A.x-B.x,A.y-B.y)||0.5,part});
+  }
+  const pts=plist.map(p=>{
+    let x=Math.max(0.01,Math.min(W-0.01,p.x)), y=p.y;
+    for(let t=0;t<8&&solidAt(x,y);t++) y-=1;
+    return {i:p.i,x,y,px:x-vx-(R()-0.5)*0.3,py:y-vy-(R()-0.5)*0.3,lx:x,ly:y,held:false,tvx:0,tvy:0};
+  });
+  return {pts,sticks:st,style:styleOf(e),bleed:new Set(),bleedT:gore?300:0,age:0,char:0};
+}
+function addBody(b){ bodies.push(b); while(bodies.length>MAX_BODIES){ const old=bodies.shift(); if(grabbedPt&&old.pts.includes(grabbedPt)) grabbedPt=null; } }
+// cut the sticks cutFn picks; each connected piece becomes its own ragdoll
+function splitBody(b,cutFn){
+  const keep=[], cutEnds=new Set();
+  for(const st of b.sticks){ if(cutFn(st)){ cutEnds.add(st.a); cutEnds.add(st.b); } else keep.push(st); }
+  if(keep.length===b.sticks.length) return [b];
+  const n=b.pts.length, par=[...Array(n).keys()], f=i=>par[i]===i?i:(par[i]=f(par[i]));
+  for(const st of keep) par[f(st.a)]=f(st.b);
+  const groups=new Map();
+  for(let i=0;i<n;i++){ const r=f(i); if(!groups.has(r)) groups.set(r,[]); groups.get(r).push(i); }
+  const out=[];
+  for(const idxs of groups.values()){
+    const remap=new Map(idxs.map((i,k)=>[i,k]));
+    const sticks=keep.filter(st=>remap.has(st.a)).map(st=>({...st,a:remap.get(st.a),b:remap.get(st.b)}));
+    const pts=idxs.map(i=>b.pts[i]);
+    if(!sticks.length&&pts[0].i!==0) continue;          // drop loose joints, keep loose heads
+    const bleed=new Set(); idxs.forEach((i,k)=>{ if(cutEnds.has(i)||b.bleed.has(i)) bleed.add(k); });
+    out.push({pts,sticks,style:b.style,bleed,bleedT:gore?300:0,age:b.age,char:b.char});
+  }
+  if(gore) for(const i of cutEnds){ const p=b.pts[i]; if(b.style.k!=='warden') bloodSpray(p.x,p.y,0,-0.3,4,0.8); }
+  return out;
+}
+function cutByLine(b,line){
+  const dx=line.x1-line.x0, dy=line.y1-line.y0, l=Math.hypot(dx,dy)||1;
+  const L0=[line.x0-dx/l*6,line.y0-dy/l*6], L1=[line.x1+dx/l*6,line.y1+dy/l*6];
+  return splitBody(b,st=>{ const A=b.pts[st.a], B=b.pts[st.b]; return segsCross([A.x,A.y],[B.x,B.y],L0,L1); });
+}
+function bodiesForce(cx,cy,rad,fn){
+  for(const b of bodies) for(const p of b.pts){ const dx=p.x-cx, dy=p.y-cy, d=Math.hypot(dx,dy); if(d<rad) fn(p,dx,dy,d||0.001,b); }
+}
+const kick=(p,vx,vy)=>{ if(p.held) return; p.px-=vx; p.py-=vy; };
+function updateBodies(){
+  for(const b of bodies){
+    b.age++;
+    for(const p of b.pts){
+      if(p.held) continue;
+      const cx=Math.floor(p.x), cy=Math.floor(p.y);
+      let damp=0.99, g=0.2;
+      if(cx>=0&&cy>=0&&cx<W&&cy<H){
+        const i=cy*W+cx, t=type[i];
+        if(KIND[t]===K_LIQUID){ damp=0.86; g=0.04; if(t===LAVA) b.char=Math.min(1,b.char+0.01); else if(t===ACID&&R()<0.004) b.gone=true; }
+        if(temp[i]>200||t===FIRE) b.char=Math.min(1,b.char+0.004);
+        if(t===LAVA&&b.char>=1&&R()<0.01) b.gone=true;
+      }
+      const vx=Math.max(-4,Math.min(4,(p.x-p.px)*damp)), vy=Math.max(-4,Math.min(5,(p.y-p.py)*damp+g));
+      p.px=p.x; p.py=p.y;
+      let nx=Math.max(0.01,Math.min(W-0.01,p.x+vx)), ny=p.y+vy;
+      if(solidAt(nx,ny)){
+        if(!solidAt(nx,p.y)){ ny=p.y; p.px=nx-vx*0.7; p.py=ny+vy*0.2; }     // land: friction and a little bounce
+        else if(!solidAt(p.x,ny)){ nx=p.x; p.px=nx+vx*0.3; }               // hit a wall
+        else { nx=p.x; ny=p.y; }
+      }
+      p.x=nx; p.y=ny;
+      if(solidAt(p.x,p.y)&&!solidAt(p.x,p.y-1)){ p.y-=1; p.py=p.y; }      // pushed up by falling sand
+    }
+    for(let it=0;it<4;it++) for(const st of b.sticks){
+      const A=b.pts[st.a], B=b.pts[st.b], dx=B.x-A.x, dy=B.y-A.y, d=Math.hypot(dx,dy)||1e-4, diff=(d-st.len)/d*0.5;
+      const wa=A.held?0:1, wb=B.held?0:1; if(!wa&&!wb) continue;
+      const k=wa&&wb?1:2;
+      if(wa){ A.x+=dx*diff*k; A.y+=dy*diff*k; }
+      if(wb){ B.x-=dx*diff*k; B.y-=dy*diff*k; }
+    }
+    for(const p of b.pts){ if(solidAt(p.x,p.y)){ if(!solidAt(p.lx,p.ly)){ p.x=p.lx; p.y=p.ly; } } else { p.lx=p.x; p.ly=p.y; } }
+    if(b.bleedT>0&&b.bleed.size&&b.style.k!=='warden'){
+      b.bleedT--;
+      if(R()<0.02+0.15*b.bleedT/300){ const idx=[...b.bleed], p=b.pts[idx[R()*idx.length|0]]; if(p) bloodSpray(p.x,p.y,p.x-p.px,p.y-p.py,1,0.6); }
+    }
+  }
+  if(bodies.some(b=>b.gone)){
+    for(const b of bodies) if(b.gone){ const p=b.pts[0]; burst(p.x,p.y,'#3a3c44',6); }
+    bodies=bodies.filter(b=>!b.gone);
+    if(grabbedPt&&!bodies.some(b=>b.pts.includes(grabbedPt))) grabbedPt=null;
+  }
+}
+// living characters bleed out over time and leave a trail
+function bleedTick(e){
+  if(e.k==='warden'||e.bleed<=0) return;
+  e.hp-=e.bleed;
+  e.bleed=Math.max(e.bleedMin,e.bleed*0.997);
+  if(e.bleed<0.002&&!e.bleedMin) e.bleed=0;
+  if(R()<Math.min(0.5,e.bleed*3)){
+    let x, y;
+    const stumps=PARTS.filter(p=>e.lost[p]);
+    if(stumps.length&&(R()<0.6||!e.wounds.length)){ const P=worldPose(e), p=stumps[R()*stumps.length|0]; [x,y]=P[p==='head'||p.startsWith('arm')?1:2]; }
+    else if(e.wounds.length){ const w=e.wounds[R()*e.wounds.length|0]; [x,y]=toWorld(e,w.x,w.y); }
+    if(x!==undefined) bloodSpray(x,y,0,0.3,1,0.3);
+  }
+  if(e.hp<=0) kill(e,{type:'bleed'});
 }
 function hurtArea(cx,cy,rad,dmg,dtype,knock,exclude){
   for(const e of ents){
     if(e.dead||e===exclude) continue;
-    const K=KINDS[e.k];
+    const K={w:e.w,h:e.h};
     // measure to the nearest point of the body so big characters get hit properly
     const bx=Math.max(e.x-K.w/2,Math.min(e.x+K.w/2,cx)), by=Math.max(e.y-K.h+1,Math.min(e.y,cy));
     const d=Math.hypot(bx-cx,by-cy);
     if(d>=rad) continue;
     const f=Math.min(1,1.25*(1-d/rad)), ddx=e.x-cx, ddy=midY(e)-cy, dd=Math.hypot(ddx,ddy)||1;
-    hurt(e,dmg*f,dtype,ddx/dd*knock*f,ddy/dd*knock*f-knock*f*0.4);
+    hurt(e,dmg*f,dtype,ddx/dd*knock*f,ddy/dd*knock*f-knock*f*0.4,{x:bx+0.5,y:by+0.5});
   }
 }
 
 function physics(e){
-  const K=KINDS[e.k], w=K.w, h=K.h;
+  const K=KINDS[e.k], w=e.w, h=e.h;
   const x0=Math.round(e.x)-(w>>1), y1=Math.floor(e.y), y0=y1-h+1;
   let liq=0,lava=0,acid=0,fireN=0,thorn=0,elec=0,wet=0,T=0,n=0,headLiq=false;
   for(let yy=y0;yy<=y1;yy++){
@@ -754,7 +995,7 @@ function physics(e){
     if(lava){ hurt(e,1.5*lava/w,'fire'); e.burning=Math.max(e.burning,200); }
     if(fireN) e.burning=Math.max(e.burning,150);
     if(acid) hurt(e,0.5*acid/w,'acid');
-    if(thorn){ hurt(e,1.2,'pierce'); e.vx*=0.3; }
+    if(thorn){ hurt(e,1.2,'pierce',0,0,{part:R()<0.5?'legB':'legF'}); e.vx*=0.3; }
     if(elec) hurt(e,5,'lightning');
     if(T>60){ hurt(e,(T-60)*0.004,'fire'); if(T>250) e.burning=Math.max(e.burning,120); }
     else if(T<-15){ hurt(e,0.05,'cold'); e.vx*=0.9; }
@@ -801,7 +1042,7 @@ function physics(e){
     const part=dy>1?1:dy<-1?-1:dy, ny=e.y+part;
     if(part<0&&ny-h+1<0){ e.vy=0; break; }
     if(boxFree(e.x,ny,w,h)) e.y=ny;
-    else { if(part>0&&!e.dead&&vy0>3.4&&sub<0.4) hurt(e,(vy0-3.4)*40,'crush'); e.vy=0; break; }
+    else { if(part>0&&!e.dead&&vy0>3.4&&sub<0.4) hurt(e,(vy0-3.4)*40,'crush',0,0,{part:R()<0.5?'legB':'legF'}); e.vy=0; break; }
     dy-=part;
   }
   e.onGround=!boxFree(e.x,e.y+1,w,h);
@@ -834,7 +1075,7 @@ function wardenStrike(e){
   const xa=e.x, xb=e.x+e.face*(K.w/2+16), lo=Math.min(xa,xb), hi=Math.max(xa,xb);
   for(const o of ents){
     if(!hostile(e,o)) continue;
-    if(o.x>=lo-1&&o.x<=hi+1&&midY(o)>e.y-K.h-3&&midY(o)<e.y+2) hurt(o,60,'slash',e.face*2.6,-1.6);
+    if(o.x>=lo-1&&o.x<=hi+1&&midY(o)>e.y-K.h-3&&midY(o)<e.y+2) hurt(o,60,'slash',e.face*2.6,-1.6,{x:o.x+0.5-e.face,y:o.y+1-(1+R()*(o.h-1))});
   }
   for(let y=Math.floor(e.y-K.h+2);y<=Math.floor(e.y);y++) for(let x=Math.round(lo);x<=Math.round(hi);x++){
     if(x<0||y<0||x>=W||y>=H) continue;
@@ -856,10 +1097,17 @@ function ai(e){
   }
   const t=e.target&&!e.target.dead?e.target:null;
   let want=0;
+  const legs=e.k==='warden'?2:legsOK(e), armOK=!(e.lost.armF||e.limp.armF);
+  // a soldier without a working weapon arm stops fighting and runs
+  if(e.k!=='warden'&&e.k!=='human'&&!armOK){
+    if(t){ want=t.x<e.x?1:-1; e.face=want; want*=1.6; } else want=wander(e,0.5,0.6);
+    if(want&&e.blocked&&e.onGround&&legs===2) e.vy=-2.2;
+    return want*K.speed*(legs===2?1:legs===1?0.35:0.25);
+  }
   switch(e.k){
     case 'human':
       if(t){ want=t.x<e.x?1:-1; e.face=want; want*=1.8; }
-      else if(e.burning>0){ if(--e.wt<=0){ e.wt=30+R()*40|0; e.wdir=R()<0.5?-1:1; } want=e.wdir*1.8; e.face=e.wdir; }
+      else if(e.burning>0||e.bleed>0.02){ if(--e.wt<=0){ e.wt=30+R()*40|0; e.wdir=R()<0.5?-1:1; } want=e.wdir*1.8; e.face=e.wdir; }
       else want=wander(e,0.35,1);
       break;
     case 'knight':
@@ -867,7 +1115,7 @@ function ai(e){
         const dx=t.x-e.x, dy=t.y-e.y, TK=KINDS[t.k];
         e.face=dx<0?-1:1;
         if(Math.abs(dx)<=(K.w+TK.w)/2+3&&dy>-TK.h&&dy<K.h){
-          if(e.cd<=0){ e.swing=12; e.cd=30; hurt(t,18,'slash',e.face*1.2,-0.6); burst(t.x,midY(t),'#e8eef7',2); }
+          if(e.cd<=0){ e.swing=12; e.cd=30; hurt(t,18,'slash',e.face*1.2,-0.6,{x:t.x+0.5-e.face*1.5,y:t.y+1-(1.5+R()*(t.h-2))}); burst(t.x+0.5,midY(t),'#e8eef7',2); }
         } else want=e.face;
       } else want=wander(e,0.5,0.6);
       break;
@@ -898,14 +1146,14 @@ function ai(e){
       } else want=wander(e,0.6,0.6);
       break;
   }
-  if(want&&e.blocked&&e.onGround) e.vy=e.k==='warden'?-3:-2.2;   // jump over obstacles
-  return want*K.speed;
+  if(want&&e.blocked&&e.onGround&&legs===2) e.vy=e.k==='warden'?-3:-2.2;   // jump over obstacles
+  return want*K.speed*(legs===2?1:legs===1?0.35:0.25);   // limping or crawling
 }
 
 // ---------- projectiles ----------
 function impact(p,x,y,e,i){
   if(p.k==='bullet'){
-    if(e) hurt(e,12,'bullet',Math.sign(p.vx)*0.5,-0.2);
+    if(e) hurt(e,12,'bullet',Math.sign(p.vx)*0.5,-0.2,{x:p.x+0.5,y:p.y+0.5});
     else if(i!==undefined){
       const u=type[i];
       if(u===GLASS) set(i,EMPTY);
@@ -966,7 +1214,14 @@ function slice(x0,y0,x1,y1,c){
     }
     for(const e of ents) if(!e.dead&&inBoxPad(e,Math.round(px),Math.round(py),1+th)) hit.add(e);
   }
-  hit.forEach(e=>{ const side=((e.x-x0)*nx+(midY(e)-y0)*ny)>0?1:-1; hurt(e,BASE_DMG.slice*mul,'slash',nx*side*1.5,ny*side*1.5-0.5); });
+  const line={x0:x0+0.5,y0:y0+0.5,x1:x1+0.5,y1:y1+0.5}, L0=[line.x0,line.y0], L1=[line.x1,line.y1];
+  hit.forEach(e=>{
+    const side=((e.x-x0)*nx+(midY(e)-y0)*ny)>0?1:-1, kx=nx*side*1.5, ky=ny*side*1.5-0.5;
+    if(e.k==='warden'){ hurt(e,BASE_DMG.slice*mul,'slash',kx,ky,{line}); return; }
+    const S=partSegs(e), parts=PARTS.filter(p=>!e.lost[p]&&segSegDist(S[p][0],S[p][1],L0,L1)<S[p][2]+0.6+th);
+    hurt(e,BASE_DMG.slice*mul,'slash',kx,ky,{parts:parts.length?parts:['torso'],line});
+  });
+  if(gore) bodies=bodies.flatMap(b=>cutByLine(b,line));
   fx.push({k:'line',x0,y0,x1,y1,c:'#ffffff',w:1.2+c*2.5,life:16,max:16});
   if(c>0.8) shake=Math.min(14,shake+4);
 }
@@ -990,10 +1245,10 @@ function thorns(gx,gy,c){
   shake=Math.min(14,shake+2+c*4);
   for(const e of ents){
     if(e.dead) continue;
-    const K=KINDS[e.k], x0=Math.round(e.x)-(K.w>>1), y1=Math.floor(e.y);
+    const K={w:e.w,h:e.h}, x0=Math.round(e.x)-(K.w>>1), y1=Math.floor(e.y);
     let on=false;
     for(let yy=y1-K.h+1;yy<=y1&&!on;yy++) for(let xx=x0;xx<x0+K.w;xx++) if(xx>=0&&yy>=0&&xx<W&&yy<H&&type[yy*W+xx]===THORN){ on=true; break; }
-    if(on) hurt(e,BASE_DMG.thorns*mul,'pierce',0,-1.5);
+    if(on) hurt(e,BASE_DMG.thorns*mul,'pierce',0,-1.5,{part:R()<0.5?'legB':'legF'});
   }
 }
 function crush(gx,gy,c){
@@ -1013,10 +1268,11 @@ function crush(gx,gy,c){
   }
   for(const e of ents){
     if(e.dead) continue;
-    const K=KINDS[e.k], bx=Math.max(e.x-K.w/2,Math.min(e.x+K.w/2,gx)), by=Math.max(e.y-K.h+1,Math.min(e.y,gy));
+    const K={w:e.w,h:e.h}, bx=Math.max(e.x-K.w/2,Math.min(e.x+K.w/2,gx)), by=Math.max(e.y-K.h+1,Math.min(e.y,gy));
     const d=Math.hypot(bx-gx,by-gy);
     if(d<r){ const f=Math.min(1,1.25*(1-d/r)); hurt(e,BASE_DMG.crush*mul*f,'crush',0,4*f); e.stun=30; }
   }
+  bodiesForce(gx+0.5,gy+0.5,r,(p,dx,dy,d)=>kick(p,0,4*(1-d/r)));
 }
 function jagged(x0,y0,x1,y1,segs,amp){
   const pts=[[x0,y0]];
@@ -1039,6 +1295,7 @@ function lightning(gx,gy,c){
     fx.push({k:'bolt',pts:jagged(p[0],p[1],p[0]+(R()-0.5)*24,p[1]+8+R()*12,4,4),c:'#9fdcff',w:1,life:8,max:8});
   }
   flash=0.3+c*0.25; shake=Math.min(14,shake+4+c*5);
+  bodiesForce(gx+0.5,iy+0.5,10,(p,dx,dy,d,b)=>{ kick(p,(R()-0.5)*1.5,-R()*1.5); b.char=Math.min(1,b.char+0.15); });
   if(hitE) hurt(hitE,BASE_DMG.lightning*mul,'lightning',0,-0.5);
   hurtArea(gx,iy,7+c*5,BASE_DMG.lightning*mul,'lightning',1.5,hitE);
   // arcs to nearby characters
@@ -1089,6 +1346,7 @@ function orbBurst(o){
   o.dead=true;
   const r=o.r, R2=Math.round(r*2.2);
   hurtArea(o.x,o.y,r*2.5,BASE_DMG.orb*chargeMul(o.c),'spiral',3);
+  bodiesForce(o.x+0.5,o.y+0.5,r*2.5,(p,dx,dy,d)=>{ const f=3*(1-d/(r*2.5)); kick(p,dx/d*f,dy/d*f-f*0.3); });
   for(let dy=-R2;dy<=R2;dy++) for(let dx=-R2;dx<=R2;dx++){
     const d=Math.hypot(dx,dy); if(d>R2) continue;
     const x=Math.round(o.x)+dx, y=Math.round(o.y)+dy; if(x<0||y<0||x>=W||y>=H) continue;
@@ -1120,6 +1378,7 @@ function updateActive(a){
       const dx=e.x-a.x, dy=midY(e)-a.y, d=Math.hypot(dx,dy);
       if(d<r+3&&!e.grabbed){ e.vx+=(-dy/(d||1))*0.3-dx*0.02; e.vy+=(dx/(d||1))*0.3-dy*0.02-0.15; }
     }
+    bodiesForce(a.x+0.5,a.y+0.5,r+3,(p,dx,dy,d)=>kick(p,-dy/d*0.3-dx*0.01,dx/d*0.3-dy*0.01-0.15));
   } else if(a.k==='beam'){
     if(--a.life<=0){ a.dead=true; return; }
     let len=0;
@@ -1140,6 +1399,7 @@ function updateActive(a){
       }
     }
     a.len=len;
+    for(const b of bodies) if(b.pts.some(p=>{ const rx=p.x-a.x-0.5, ry=p.y-a.y-0.5, al=rx*a.dx+ry*a.dy; return al>0&&al<len&&Math.abs(rx*a.dy-ry*a.dx)<a.w+1; })){ b.gone=true; }
     for(const e of ents){
       if(e.dead) continue;
       const rx=e.x-a.x, ry=midY(e)-a.y, along=rx*a.dx+ry*a.dy;
@@ -1158,6 +1418,7 @@ function updateActive(a){
       if(KIND[u]===K_POWDER||KIND[u]===K_LIQUID){ VX[j]=clampV(VX[j]-dx/d*f*1.5); VY[j]=clampV(VY[j]-dy/d*f*1.5-0.25); }
       else if(KIND[u]===K_STATIC&&d<8&&R()<0.01) set(j,EMPTY);
     }
+    bodiesForce(a.x+0.5,a.y+0.5,Rr,(p,dx,dy,d,b)=>{ const f=1-d/Rr; kick(p,-dx/d*0.25*f,-dy/d*0.25*f-0.2*f); if(d<core+1) b.gone=true; });
     for(const e of ents){
       const dx=e.x-a.x, dy=midY(e)-a.y, d=Math.hypot(dx,dy);
       if(d>Rr||e.grabbed) continue;
@@ -1178,13 +1439,30 @@ function world(){
     const want=ai(e);
     e.vx+=(want-e.vx)*(e.onGround?0.35:0.06);
     physics(e);
+    if(!e.dead) bleedTick(e);
   }
+  updateBodies();
   if(ents.some(e=>e.dead>300)){
     ents=ents.filter(e=>!(e.dead>300));
     if(grabbed&&!ents.includes(grabbed)) grabbed=null;
   }
   for(let k=fx.length-1;k>=0;k--){ const f=fx[k]; if(f.k==='text') f.y-=0.12; if(--f.life<=0) fx.splice(k,1); }
-  for(let k=sparks.length-1;k>=0;k--){ const s=sparks[k]; s.x+=s.vx; s.y+=s.vy; s.vy+=0.08; if(--s.life<=0) sparks.splice(k,1); }
+  for(let k=sparks.length-1;k>=0;k--){
+    const s=sparks[k]; s.x+=s.vx; s.y+=s.vy; s.vy+=s.b?0.12:0.08;
+    if(s.b){                                             // blood drops become real blood where they land
+      const x=Math.floor(s.x), y=Math.floor(s.y);
+      if(x<0||x>=W||y>=H){ sparks.splice(k,1); continue; }
+      if(y>=0){
+        const t=type[y*W+x];
+        if(t!==EMPTY&&KIND[t]!==K_GAS&&KIND[t]!==K_FIRE){
+          if(isWet(t)) col[y*W+x]=avgCol(col[y*W+x],0x8a0b12);
+          else { const ox=Math.floor(s.x-s.vx), oy=Math.floor(s.y-s.vy); if(ox>=0&&oy>=0&&ox<W&&oy<H&&type[oy*W+ox]===EMPTY&&R()<0.3) spawn(oy*W+ox,BLOOD); }
+          sparks.splice(k,1); continue;
+        }
+      }
+    }
+    if(--s.life<=0) sparks.splice(k,1);
+  }
   if(flash>0) flash=Math.max(0,flash-0.05);
 }
 
@@ -1221,6 +1499,7 @@ function drawOverlay(){
     else if(p.k==='rocket'){ ctx.save(); ctx.translate(X,Y); ctx.rotate(Math.atan2(p.vy,p.vx)); ctx.fillStyle='#4f5d2f'; ctx.fillRect(-1.5*u,-0.45*u,3*u,0.9*u); ctx.fillStyle='#ffb347'; ctx.fillRect(-2.3*u,-0.35*u,0.8*u,0.7*u); ctx.restore(); }
     else { const g=ctx.createRadialGradient(X,Y,0,X,Y,3*csx); g.addColorStop(0,'#fff6c0'); g.addColorStop(0.4,'#ff9a2a'); g.addColorStop(1,'rgba(255,60,20,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(X,Y,3*csx,0,Math.PI*2); ctx.fill(); }
   }
+  drawBodies(csx,csy);
   for(const e of ents) drawEntity(e,csx,csy,u,dpr);
   for(const s of sparks){ ctx.fillStyle=s.c; ctx.fillRect(s.x*csx,s.y*csy,csx*0.7,csy*0.7); }
   for(const f of fx){
@@ -1277,19 +1556,20 @@ function drawOverlay(){
 }
 function drawEntity(e,csx,csy,u,dpr){
   const K=KINDS[e.k], X=(e.x+0.5)*csx, Y=(e.y+1)*csy, f=e.face;
-  if(!e.dead&&e.onGround&&!e.grabbed){ ctx.fillStyle='rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(X,Y,K.w*0.62*u,0.6*u,0,0,Math.PI*2); ctx.fill(); }
+  if(!e.dead&&e.onGround&&!e.grabbed){ ctx.fillStyle='rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(X,Y,e.w*0.62*u,0.6*u,0,0,Math.PI*2); ctx.fill(); }
   ctx.save(); ctx.translate(X,Y);
-  if(e.dead){ ctx.globalAlpha=Math.max(0,1-Math.max(0,e.dead-200)/100); ctx.rotate(f*Math.PI/2); ctx.translate(0,K.w*0.3*u); }
+  if(e.dead) { ctx.restore(); return; }
+  if(e.down){ ctx.translate(-f*5.4*u,-1.7*u); ctx.rotate(f*Math.PI/2); }
   ctx.scale(f*u,u); ctx.lineCap='round'; ctx.lineJoin='round';
   if(e.k==='warden') drawWardenBody(e,dpr); else drawPerson(e);
   ctx.restore();
   if(e.dead) return;
   if(e.k!=='warden'&&e.hurtT>0){
-    const top=Y-(K.h+2)*u, bw=(K.w+1)*u, bh=Math.max(2,0.55*u), pct=Math.max(0,e.hp/e.max);
+    const top=Y-(e.h+2)*u, bw=(K.w+1)*u, bh=Math.max(2,0.55*u), pct=Math.max(0,e.hp/e.max);
     ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(X-bw/2-1,top-1,bw+2,bh+2);
     ctx.fillStyle=pct>0.5?'#5ad16a':pct>0.25?'#e0c341':'#e0453a'; ctx.fillRect(X-bw/2,top,bw*pct,bh);
   }
-  if(e.burning>0&&R()<0.5) burst(e.x+(R()-0.5)*K.w,e.y-R()*K.h,R()<0.5?'#ff9a2a':'#ffd24a',1);
+  if(e.burning>0&&R()<0.5) burst(e.x+0.5+(R()-0.5)*e.w,e.y+1-R()*e.h,R()<0.5?'#ff9a2a':'#ffd24a',1);
 }
 // --- vector sprite helpers (drawn in cell units, facing right, feet at 0,0) ---
 const OUTLINE='rgba(12,12,20,.85)', shadeCache=new Map();
@@ -1297,7 +1577,7 @@ function shadeCol(hex,f){
   const key=hex+f; let v=shadeCache.get(key); if(v) return v;
   const n=parseInt(hex.slice(1),16); let r=(n>>16)&255, g=(n>>8)&255, b=n&255;
   if(f<0){ r*=1+f; g*=1+f; b*=1+f; } else { r+=(255-r)*f; g+=(255-g)*f; b+=(255-b)*f; }
-  v=`rgb(${r|0},${g|0},${b|0})`; shadeCache.set(key,v); return v;
+  v='#'+((1<<24)|((r|0)<<16)|((g|0)<<8)|(b|0)).toString(16).slice(1); shadeCache.set(key,v); return v;
 }
 function seg(x1,y1,x2,y2,w,c){
   ctx.strokeStyle=OUTLINE; ctx.lineWidth=w+0.45; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
@@ -1308,22 +1588,40 @@ function rrPath(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,
 function fillOut(c){ ctx.fillStyle=c; ctx.fill(); ctx.strokeStyle=OUTLINE; ctx.lineWidth=0.32; ctx.stroke(); }
 function rr(x,y,w,h,r,c){ rrPath(x,y,w,h,r); fillOut(c); }
 function circ(x,y,r,c,outline){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); if(outline===false){ ctx.fillStyle=c; ctx.fill(); } else fillOut(c); }
-function drawPerson(e){
-  const k=e.k, s=KINDS[k].h/12, alive=!e.dead;
-  const mv=alive&&e.onGround&&Math.abs(e.vx)>0.05, ph=e.anim*0.9, sw=mv?Math.sin(ph)*0.6:0, air=alive&&!e.onGround;
-  const team=TEAMCOL[e.team], skin=e.skin;
-  let pants, top;
+function personColors(e){
+  const k=e.k; let pants, top;
   if(k==='human'){ pants='#2f3a55'; top=e.shirt; }
   else if(k==='knight'){ pants='#8a909a'; top='#b9c0ca'; }
-  else { pants='#3d4330'; top=shadeCol(team,-0.2); }
+  else if(k==='warden'){ pants='#ece6d8'; top='#ece6d8'; }
+  else { pants='#3d4330'; top=shadeCol(TEAMCOL[e.team],-0.2); }
+  if(e.bloody>0.05){ top=mixCol(top,'#6e0a10',e.bloody); pants=mixCol(pants,'#4a070b',e.bloody*0.7); }
+  return {top,pants};
+}
+const mixCache=new Map();
+function mixCol(a,b,t){
+  t=Math.round(Math.max(0,Math.min(1,t))*10)/10;
+  const key=a+b+t; let v=mixCache.get(key); if(v) return v;
+  const A=parseInt(a.slice(1),16), B=parseInt(b.slice(1),16), m=(sh)=>(((A>>sh)&255)*(1-t)+((B>>sh)&255)*t)|0;
+  v='#'+((1<<24)|(m(16)<<16)|(m(8)<<8)|m(0)).toString(16).slice(1); mixCache.set(key,v); return v;
+}
+function stump(x,y){ circ(x,y,0.62,'#6e0810'); circ(x,y,0.3,'#c21822',false); }
+function drawPerson(e){
+  const k=e.k, s=KINDS[k].h/12, alive=!e.dead, L=e.lost, P=e.limp;
+  const mv=alive&&e.onGround&&Math.abs(e.vx)>0.05, ph=e.anim*0.9, sw=mv?Math.sin(ph)*0.6:0, air=alive&&!e.onGround&&!e.down;
+  const team=TEAMCOL[e.team], skin=e.skin, {top,pants}=personColors(e);
   const hipY=-4.9*s, shY=-8.7*s, legL=4.9*s, armL=3.8*s, headY=shY-2.1;
-  ctx.translate(0,mv?-Math.abs(Math.cos(ph))*0.3:0);
-  const legA=air?0.45:sw, flee=alive&&k==='human'&&(e.burning>0||(e.target&&!e.target.dead));
+  const limping=legsOK(e)===1;
+  ctx.translate(0,mv&&!e.down?-Math.abs(Math.cos(ph))*(limping?0.6:0.3):0);
+  const legA=air?0.45:sw*(limping?0.5:1), flee=alive&&k==='human'&&(e.burning>0||e.bleed>0.02||(e.target&&!e.target.dead));
   // back arm, back leg, front leg
-  if(k==='human'){ const a=flee?-2.2+Math.sin(ph*2)*0.4:Math.PI/2+sw*0.8; const [hx,hy]=limb(-0.3,shY+0.4,a,armL,1.0,shadeCol(top,-0.25)); circ(hx,hy,0.55,shadeCol(skin,-0.2)); }
+  if(L.armB) stump(-0.3,shY+0.4);
+  else if(P.armB) limb(-0.3,shY+0.4,Math.PI/2+0.05,armL,1.0,shadeCol(top,-0.25));
+  else if(k==='human'){ const a=flee?-2.2+Math.sin(ph*2)*0.4:Math.PI/2+sw*0.8; const [hx,hy]=limb(-0.3,shY+0.4,a,armL,1.0,shadeCol(top,-0.25)); circ(hx,hy,0.55,shadeCol(skin,-0.2)); }
   else if(k==='knight') limb(-0.3,shY+0.4,Math.PI/2+0.5,armL*0.8,1.1,shadeCol(top,-0.25));
-  const bl=limb(-0.2,hipY,Math.PI/2+legA,legL,1.4,shadeCol(pants,-0.3)); rr(bl[0]-0.6,bl[1]-0.5,1.7,0.9,0.35,'#2a2420');
-  const fl=limb(0.2,hipY,Math.PI/2-legA,legL,1.4,pants); rr(fl[0]-0.6,fl[1]-0.5,1.7,0.9,0.35,'#3a302a');
+  if(L.legB) stump(-0.2,hipY);
+  else { const bl=limb(-0.2,hipY,Math.PI/2+(P.legB?0.25:legA),legL,1.4,shadeCol(pants,-0.3)); rr(bl[0]-0.6,bl[1]-0.5,1.7,0.9,0.35,'#2a2420'); }
+  if(L.legF) stump(0.2,hipY);
+  else { const fl=limb(0.2,hipY,Math.PI/2-(P.legF?-0.2:legA),legL,1.4,pants); rr(fl[0]-0.6,fl[1]-0.5,1.7,0.9,0.35,'#3a302a'); }
   // torso
   rr(-1.55,shY-0.4,3.1,hipY-shY+1.1,0.8,top);
   if(k==='knight'){ rr(-0.85,shY+0.3,1.7,hipY-shY+1.2,0.4,team); seg(-1.4,hipY+0.1,1.4,hipY+0.1,0.45,'#6b4d22'); }
@@ -1341,16 +1639,20 @@ function drawPerson(e){
     ctx.beginPath(); ctx.arc(0.25,headY-0.1,1.8,Math.PI,Math.PI*2); ctx.closePath(); fillOut('#56653a');
     seg(-1.6,headY-0.1,2.2,headY-0.1,0.4,'#45512e');
   }
+  // wounds
+  if(gore) for(const w of e.wounds) circ(w.x,w.y,w.r,'#6e0810',false);
   // front arm and weapon
+  if(L.armF){ stump(0.4,shY+0.4); return; }
+  if(P.armF){ const [hx,hy]=limb(0.4,shY+0.4,Math.PI/2-0.05,armL,1.0,top); circ(hx,hy,0.55,skin); return; }
   if(k==='human'){ const a=flee?-2.0+Math.cos(ph*2)*0.4:Math.PI/2-sw*0.8; const [hx,hy]=limb(0.4,shY+0.4,a,armL,1.0,top); circ(hx,hy,0.55,skin); }
   else if(k==='knight'){
-    circ(-1.0,shY+2.3,1.75,team); circ(-1.0,shY+2.3,0.6,'#d9dde3');
+    if(!L.armB) { circ(-1.0,shY+2.3,1.75,team); circ(-1.0,shY+2.3,0.6,'#d9dde3'); }
     const p=e.swing>0?1-e.swing/12:0, a=e.swing>0?-2.1+p*3.2:0.9;
     const [hx,hy]=limb(0.4,shY+0.4,a,armL*0.95,1.1,top);
     const ba=a-1.2, bx=hx+Math.cos(ba)*6.2, by=hy+Math.sin(ba)*6.2, gx=Math.cos(ba+Math.PI/2)*0.95, gy=Math.sin(ba+Math.PI/2)*0.95;
     seg(hx,hy,bx,by,0.8,'#e6ebf0'); seg(hx+gx,hy+gy,hx-gx,hy-gy,0.5,'#8b6b2a'); circ(hx,hy,0.5,'#cfd5dc');
   } else {
-    const a=e.dead?0.6:e.aim||0, gy0=shY+(k==='bazooka'?0.3:1.0);
+    const a=e.aim||0, gy0=shY+(k==='bazooka'?0.3:1.0);
     ctx.save(); ctx.translate(0.3,gy0); ctx.rotate(a);
     if(k==='gunner'){
       rr(-0.9,-0.35,1.4,0.9,0.2,'#5a4127'); rr(0.4,-0.45,4.4,0.85,0.2,'#24272c'); rr(4.6,-0.25,1.6,0.4,0.1,'#1a1c20'); rr(1.9,0.3,0.6,0.9,0.1,'#1a1c20');
@@ -1362,8 +1664,43 @@ function drawPerson(e){
     ctx.restore();
     const ca=Math.cos(a), sa=Math.sin(a);
     const h1x=0.3+ca*2.6-sa*0.4, h1y=gy0+sa*2.6+ca*0.4; seg(0.3,shY+0.4,h1x,h1y,1.0,top); circ(h1x,h1y,0.5,skin);
-    const h2x=0.3+ca*1.0-sa*0.5, h2y=gy0+sa*1.0+ca*0.5; seg(0.1,shY+0.5,h2x,h2y,1.0,shadeCol(top,-0.1)); circ(h2x,h2y,0.5,skin);
+    if(!L.armB&&!P.armB){ const h2x=0.3+ca*1.0-sa*0.5, h2y=gy0+sa*1.0+ca*0.5; seg(0.1,shY+0.5,h2x,h2y,1.0,shadeCol(top,-0.1)); circ(h2x,h2y,0.5,skin); }
   }
+}
+const PART_ORDER={armB:0,legB:1,torso:2,legF:3,armF:5};
+function drawBodies(csx,csy){
+  if(!bodies.length) return;
+  ctx.save(); ctx.scale(csx,csy); ctx.lineCap='round'; ctx.lineJoin='round';
+  for(const b of bodies){
+    const st=b.style, isW=st.k==='warden', s=st.s, ch=b.char;
+    const tint=c=>ch>0.05?mixCol(c,'#140f0d',Math.min(0.85,ch)):c;
+    const top=tint(st.top), pants=tint(st.pants), skin=tint(isW?'#ece6d8':st.skin);
+    const sticks=b.sticks.filter(q=>q.part!=='spine'&&q.part!=='head').sort((x,y)=>(PART_ORDER[x.part]||0)-(PART_ORDER[y.part]||0));
+    for(const q of sticks){
+      const A=b.pts[q.a], B=b.pts[q.b];
+      if(q.part==='torso') seg(A.x,A.y,B.x,B.y,isW?4.6:2.9*s,top);
+      else if(q.part[0]==='l') seg(A.x,A.y,B.x,B.y,isW?2.5:1.4,q.part==='legB'?shadeCol(pants,-0.3):pants);
+      else seg(A.x,A.y,B.x,B.y,isW?1.9:1.0,q.part==='armB'?shadeCol(top,-0.25):top);
+    }
+    if(isW){                                            // the Warden's blade stays on its arm
+      const E=b.pts.find(p=>p.i===5), Hd=b.pts.find(p=>p.i===6);
+      if(E&&Hd){ const a=Math.atan2(Hd.y-E.y,Hd.x-E.x), tx=Hd.x+Math.cos(a)*10, ty=Hd.y+Math.sin(a)*10, nx=-Math.sin(a), ny=Math.cos(a);
+        ctx.beginPath(); ctx.moveTo(E.x+nx*0.7,E.y+ny*0.7); ctx.lineTo(tx,ty); ctx.lineTo(E.x-nx*0.5,E.y-ny*0.5); ctx.closePath(); fillOut(tint('#a7b2bf')); }
+    }
+    const H0=b.pts.find(p=>p.i===0);
+    if(H0){
+      const N=b.pts.find(p=>p.i===1), r=isW?2:1.55;
+      const headCol=st.k==='knight'?tint('#cfd5dc'):skin;
+      if(N) seg(N.x,N.y,H0.x,H0.y,isW?1.6:0.9,skin);
+      circ(H0.x,H0.y,r,headCol);
+      const a=N?Math.atan2(H0.y-N.y,H0.x-N.x):-Math.PI/2;
+      const cap=st.k==='human'?st.hair:st.k==='knight'?null:isW?null:'#56653a';
+      if(cap){ ctx.beginPath(); ctx.arc(H0.x,H0.y,r*1.05,a-1.35,a+1.35); ctx.closePath(); ctx.fillStyle=tint(cap); ctx.fill(); }
+      if(isW){ ctx.fillStyle='#211e27'; ctx.beginPath(); ctx.arc(H0.x,H0.y,r*0.75,a+Math.PI/2-0.5,a+Math.PI/2+0.5); ctx.lineTo(H0.x,H0.y); ctx.fill(); }
+    }
+    if(gore&&!isW) for(const k of b.bleed){ const p=b.pts[k]; if(p) stump(p.x,p.y); }
+  }
+  ctx.restore();
 }
 function drawWardenBody(e,dpr){
   const alive=!e.dead, mv=alive&&e.onGround&&Math.abs(e.vx)>0.05, ph=e.anim*0.55, sw=mv?Math.sin(ph)*0.45:0;
@@ -1421,7 +1758,7 @@ function drawWardenBody(e,dpr){
 
 // ================= RENDER =================
 const pk=(r,g,b,a)=>((((a===undefined?255:a)&255)<<24)|(b<<16)|(g<<8)|r)>>>0;
-const ALPHA=new Uint8Array(N).fill(255); ALPHA[STEAM]=140; ALPHA[SMOKE]=170; ALPHA[METHANE]=110; ALPHA[ACID]=225;
+const ALPHA=new Uint8Array(N).fill(255); ALPHA[STEAM]=140; ALPHA[SMOKE]=170; ALPHA[METHANE]=110; ALPHA[ACID]=225; ALPHA[BLOOD]=238;
 const SHF=[0.86,0.95,1.04,1.12];
 const PAL=new Uint32Array(N*4);
 for(let t=0;t<N;t++){
@@ -1569,6 +1906,7 @@ const ITEMS=[
   [1,ACID,'Eats through almost anything. Walls and glass resist it. Water slowly dilutes it.'],
   [1,LAVA,'1200°C. Sets things alight, boils water, and cools into stone.'],
   [1,NITRO,'Liquid explosive. Goes off from heat, fire, or a hard landing, so don’t drop it from high up.'],
+  [1,BLOOD,'Thicker than water. Pools and runs downhill, and turns water red.'],
   [1,CEMENT,'Thick liquid that sets into solid concrete after a few seconds.'],
   [2,FIRE,'Heats and ignites what it touches. Water puts it out.'],
   [2,STEAM,'Rises, cools down, and falls back as rain.'],
@@ -1663,13 +2001,16 @@ function paintStroke(){
     if(sel.spawn){ if((++holdT)%12===0) spawnEntity(sel.spawn,teamSel,gx,gy); return; }
     if(sel.power){
       if(sel.power==='grab'&&grabbed) moveGrabbed(gx,gy);
+      else if(sel.power==='grab'&&grabbedPt){ const p=grabbedPt, nx=gx+0.5, ny=gy+0.5; p.tvx=p.tvx*0.5+(nx-p.x)*0.5; p.tvy=p.tvy*0.5+(ny-p.y)*0.5; p.x=nx; p.y=ny; p.px=nx; p.py=ny; p.lx=nx; p.ly=ny; }
       return;
     }
     if(sel.tool==='bomb') return;
-    if(sel.tool==='push') for(const e of ents) if(Math.hypot(e.x-gx,midY(e)-gy)<brush+3){ e.vx+=pdx*0.25; e.vy+=pdy*0.25; }
+    if(sel.tool==='push'){ for(const e of ents) if(Math.hypot(e.x-gx,midY(e)-gy)<brush+3){ e.vx+=pdx*0.25; e.vy+=pdy*0.25; }
+      bodiesForce(gx+0.5,gy+0.5,brush+3,p=>kick(p,pdx*0.25,pdy*0.25)); }
   }
   if(erasing||sel.tool==='erase'){
     const rr=brush+1; ents=ents.filter(e=>Math.hypot(e.x-gx,midY(e)-gy)>=rr||e===grabbed);
+    bodies=bodies.filter(b=>!b.pts.some(p=>Math.hypot(p.x-gx-0.5,p.y-gy-0.5)<rr)||(grabbedPt&&b.pts.includes(grabbedPt)));
   }
   if(!last){ paintAt(gx,gy,pdx,pdy); last=[gx,gy]; return; }
   const dx=gx-last[0], dy=gy-last[1], n=Math.max(Math.abs(dx),Math.abs(dy),1), stride=Math.max(1,brush>>1);
@@ -1679,7 +2020,7 @@ function paintStroke(){
 }
 
 // ================= WORLDS =================
-function clearAll(){ type.fill(0); life.fill(0); temp.fill(AMB); col.fill(0); VX.fill(0); VY.fill(0); ents=[]; projs=[]; fx=[]; sparks=[]; actives=[]; grabbed=null; curOrb=null; aim=null; }
+function clearAll(){ type.fill(0); life.fill(0); temp.fill(AMB); col.fill(0); VX.fill(0); VY.fill(0); ents=[]; projs=[]; fx=[]; sparks=[]; actives=[]; bodies=[]; grabbed=null; grabbedPt=null; curOrb=null; aim=null; }
 function demo(){
   clearAll();
   const ground=new Int32Array(W);
@@ -1767,6 +2108,11 @@ function powerDown(pw,gx,gy){
   else if(pw==='grab'){
     grabbed=entityAt(gx,gy,2);
     if(grabbed){ grabbed.grabbed=true; grabbed.vx=0; grabbed.vy=0; grabbed.tvx=0; grabbed.tvy=0; grabbed.stun=0; }
+    else {                                               // nothing alive there: grab the nearest body part
+      let bd=3.5;
+      for(const b of bodies) for(const p of b.pts){ const d=Math.hypot(p.x-gx-0.5,p.y-gy-0.5); if(d<bd){ bd=d; grabbedPt=p; } }
+      if(grabbedPt){ grabbedPt.held=true; grabbedPt.tvx=0; grabbedPt.tvy=0; }
+    }
   }
 }
 function powerUp(pw,gx,gy){
@@ -1788,9 +2134,10 @@ function powerUp(pw,gx,gy){
     grabbed.vx=Math.max(-4,Math.min(4,grabbed.tvx*1.5)); grabbed.vy=Math.max(-5,Math.min(5,grabbed.tvy*1.5));
     grabbed=null;
   }
+  if(grabbedPt){ const p=grabbedPt; p.held=false; p.px=p.x-Math.max(-4,Math.min(4,p.tvx*1.5)); p.py=p.y-Math.max(-4,Math.min(4,p.tvy*1.5)); grabbedPt=null; }
 }
 function moveGrabbed(gx,gy){
-  const e=grabbed, K=KINDS[e.k];
+  const e=grabbed, K={w:e.w,h:e.h};
   const nx=Math.max(K.w>>1,Math.min(W-1-(K.w>>1),gx)), ny=Math.max(K.h-1,Math.min(H-1,gy+(K.h>>1)));
   e.tvx=e.tvx*0.5+(nx-e.x)*0.5; e.tvy=e.tvy*0.5+(ny-e.y)*0.5;
   e.x=nx; e.y=ny; e.vx=0; e.vy=0;
@@ -1812,6 +2159,8 @@ const pauseBtn=document.getElementById('pause'), viewBtn=document.getElementById
 function togglePause(){ paused=!paused; pauseBtn.textContent=paused?'Play':'Pause'; pauseBtn.classList.toggle('on',paused); }
 function toggleView(){ heatView=!heatView; viewBtn.classList.toggle('on',heatView); }
 pauseBtn.onclick=togglePause; viewBtn.onclick=toggleView;
+const goreBtn=document.getElementById('gore');
+goreBtn.onclick=()=>{ gore=!gore; goreBtn.textContent='Gore: '+(gore?'on':'off'); goreBtn.classList.toggle('on',gore); };
 speedBtn.onclick=()=>{ speed=speed===1?2:speed===2?0.5:1; speedBtn.textContent=(speed===0.5?'½':speed)+'×'; };
 document.getElementById('clear').onclick=clearAll;
 document.getElementById('demo').onclick=demo;
@@ -1884,6 +2233,12 @@ function updateHud(){
   const en=entityAt(gx,gy,1);
   if(en){
     const K=KINDS[en.k]; let s='<b>'+(en.team===1||en.team===2?TEAMNAME[en.team]+' ':'')+K.name+'</b> · '+(en.dead?'dead':Math.ceil(en.hp)+'/'+en.max+' HP');
+    if(en.k!=='warden'){
+      const inj=[];
+      for(const p of ['head','armB','armF','legB','legF']) if(en.lost[p]) inj.push('no '+PART_NAME[p]); else if(en.limp[p]) inj.push('broken '+PART_NAME[p]);
+      if(en.bleed>0.01) inj.push(en.bleed>0.08?'bleeding badly':'bleeding');
+      if(inj.length) s+='<br>'+inj.join(', ');
+    }
     if(en.k==='warden'){
       const ad=Object.keys(en.adapt).filter(t=>en.adapt[t]).map(t=>DTYPES[t][0]);
       s+=ad.length?'<br>Adapted: '+ad.join(', '):'<br>Not adapted to anything yet';
@@ -1935,7 +2290,7 @@ window.sandbox={
   power:{slice,thorns,crush,lightning,fireball:launchFireball,beam:fireBeam,place:placeWell,
     orb(x,y,frames){ const o=makeOrb(x,y); o.held=true; o.pin=true; return o; },
     well(x,y,c){ placeWell(x,y,c); }},
-  get actives(){ return actives; }, get projs(){ return projs; }
+  get actives(){ return actives; }, get projs(){ return projs; }, get bodies(){ return bodies; }, hurt, sever, setGore(v){ gore=v; }
 };
 })();
 </script>
