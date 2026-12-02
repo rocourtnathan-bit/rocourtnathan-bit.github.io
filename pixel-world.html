@@ -73,6 +73,9 @@ body.titling #app{grid-template-rows:minmax(0,1fr)}
 .sizes button[aria-pressed=true]{background:var(--god);border-color:var(--god);color:#15200b}
 #tip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--dockH,96px) + 22px + env(safe-area-inset-bottom,0px));width:max-content;max-width:min(440px,calc(100% - 24px));background:var(--glass);border:2px solid var(--line2);border-radius:12px;padding:8px 14px;pointer-events:none;z-index:2;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 #tip b{display:block;font:700 17px var(--px);color:var(--god)}
+#ghint{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:var(--glass);border:2px solid var(--line2);border-radius:12px;padding:8px 14px;text-align:center;pointer-events:none}
+#ghint b{display:block;font:700 17px var(--px);color:var(--god)}
+body.globe #dock,body.globe #tip,body.titling #ghint{display:none}
 #paused{position:absolute;right:12px;top:12px;font:700 18px var(--px);background:var(--war);color:#2a0905;padding:4px 12px;border-radius:8px;pointer-events:none;box-shadow:0 4px 0 #9b2f24}
 #side{display:flex;flex-direction:column;background:var(--panel);border-left:2px solid var(--line);min-height:0}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:10px 10px 0;border-bottom:2px solid var(--line);flex:none;position:relative}
@@ -172,7 +175,8 @@ h4{font:700 16px var(--px);margin:14px 0 5px}
   header{gap:7px 9px;padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:6px}
   .ibtn{width:38px;height:38px}
   .grow{display:none}
-  .stats{font-size:15px;margin-left:auto}
+  .stats{display:none}
+  #globeBtn{margin-left:auto}
   .seg button{min-width:40px;padding:4px 8px;min-height:34px}
   #speed{order:10;flex:1 1 100%}#speed button{flex:1}
   #mid{grid-template-columns:minmax(0,1fr)}
@@ -189,7 +193,7 @@ h4{font:700 16px var(--px);margin:14px 0 5px}
   .tool{width:58px}
   #tip{font-size:13px}
   #title{background:linear-gradient(0deg,rgba(8,12,10,.97) 0,rgba(8,12,10,.9) 70%,rgba(8,12,10,.3) 100%);align-items:flex-start}
-  .tcard{margin-block:0;padding-top:18vh}
+  .tcard{margin-block:0;padding-top:44vh}
   .tlogo canvas{width:48px;height:48px}
 }
 @media (prefers-reduced-motion:reduce){#side{transition:none}.tool canvas{transition:none}}
@@ -209,6 +213,7 @@ h4{font:700 16px var(--px);margin:14px 0 5px}
       <button data-s="3" aria-pressed="false" title="Fast (2)">3x</button>
       <button data-s="10" aria-pressed="false" title="Very fast (3)">10x</button>
     </div>
+    <button class="ibtn" id="globeBtn" aria-label="Planet view" title="Planet view (G)"></button>
     <button class="btn" id="panelBtn">Panel</button>
   </header>
   <div id="mid">
@@ -216,6 +221,7 @@ h4{font:700 16px var(--px);margin:14px 0 5px}
       <canvas id="cv"></canvas>
       <div id="tip" hidden></div>
       <div id="paused" hidden>Paused</div>
+      <div id="ghint" hidden><b>Planet view</b>Drag to spin the world. Tap a place, or scroll in, to fly down there.</div>
       <nav id="dock" aria-label="God powers">
         <div class="cats" id="cats" role="tablist" aria-label="Power groups"></div>
         <div class="tlist" id="tlist"></div>
@@ -248,14 +254,14 @@ h4{font:700 16px var(--px);margin:14px 0 5px}
     <div class="tlogo"><canvas id="tlogo" width="12" height="12"></canvas><h2>Pixel<br>World</h2></div>
     <p class="tag">Shape a world, fill it with life and watch kingdoms rise, split, go to war and survive whatever you throw at them.</p>
     <div class="opt"><span>World shape</span><div class="chips" id="optShape">
-      <button data-v="continent">Continent</button><button data-v="islands">Islands</button><button data-v="archipelago">Archipelago</button><button data-v="pangaea">Pangaea</button><button data-v="lakes">Lakes</button></div></div>
+      <button data-v="globe">Globe</button><button data-v="continent">Continent</button><button data-v="islands">Islands</button><button data-v="archipelago">Archipelago</button><button data-v="pangaea">Pangaea</button><button data-v="lakes">Lakes</button></div></div>
     <div class="opt"><span>Starting kingdoms</span><div class="chips" id="optK">
       <button data-v="0">None</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div></div>
     <div class="opt"><span>Wildlife</span><div class="chips" id="optW">
       <button data-v="0.4">Few</button><button data-v="1">Normal</button><button data-v="2">Lots</button></div></div>
     <div class="opt"><span>World seed</span><div class="seedrow"><input id="optSeed" inputmode="numeric" aria-label="World seed" autocomplete="off"><button class="btn" id="reroll">New seed</button></div></div>
     <div class="tbtns"><button class="btn primary" id="startBtn">Play this world</button><button class="btn" id="contBtn" hidden>Back to my world</button></div>
-    <p class="tnote">The world behind this menu is your world. Change an option and it reshapes live.</p>
+    <p class="tnote">That planet is your world. Change an option and it reshapes live. In the game, zoom all the way out to see it again.</p>
   </div>
 </div>
 <div class="overlay" id="pause" hidden>
@@ -280,8 +286,8 @@ h4{font:700 16px var(--px);margin:14px 0 5px}
 'use strict';
 /* ================= constants ================= */
 const TS=8,MW=160,MH=110,N=MW*MH,WPX=MW*TS,HPX=MH*TS,DT=0.05,YEAR=4;
-const DEEP=0,SHAL=1,SAND=2,GRASS=3,FOREST=4,HILL=5,MOUNT=6,SNOW=7,LAVA=8,ASH=9;
-const TNAME=['Deep sea','Shallows','Beach','Meadow','Forest','Hills','Mountain','Snowy peak','Lava','Burnt land'];
+const DEEP=0,SHAL=1,SAND=2,GRASS=3,FOREST=4,HILL=5,MOUNT=6,SNOW=7,LAVA=8,ASH=9,ICE=10;
+const TNAME=['Deep sea','Shallows','Beach','Meadow','Forest','Hills','Mountain','Snowy peak','Lava','Burnt land','Polar ice'];
 const R=Math.random,ri=(a,b)=>a+Math.floor(R()*(b-a+1)),pick=a=>a[Math.floor(R()*a.length)],clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const KCOL=['#e8443a','#3a7bfd','#f5c518','#a259ff','#ff7a1a','#14c38e','#ff4fa3','#86d13a','#22c1e0','#f2f2f2','#b07a3c','#8a2e3b'];
 const HAIR=['#2b1d14','#5a3a22','#8c5a2b','#d9b45a','#161616','#a33d1f','#e0d6c8'];
@@ -313,7 +319,7 @@ let humans=[],animals=[],kingdoms=[],buildings=[],parts=[],bolts=[],logs=[];
 let simT=0,uid=1,seed=1,flash=0,logDirty=true,anyDead=false;
 const cnt={sheep:0,deer:0,wolf:0,fish:0};
 let hist=[],histT=0;
-const WALKT=[0,0,1,1,1,1,0,0,0,1];const walk=i=>i>=0&&WALKT[ter[i]]===1;
+const WALKT=[0,0,1,1,1,1,0,0,0,1,0];const walk=i=>i>=0&&WALKT[ter[i]]===1;
 const wet=i=>i>=0&&ter[i]<=SHAL;
 const tileAt=(x,y)=>{const tx=Math.floor(x/TS),ty=Math.floor(y/TS);return tx<0||ty<0||tx>=MW||ty>=MH?-1:ty*MW+tx;};
 const tI=e=>tileAt(e.x,e.y-1);
@@ -327,12 +333,15 @@ function shade(hex,a){const v=[1,3,5].map(k=>parseInt(hex.slice(k,k+2),16)).map(
 function hash(x,y,s){let h=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,982451653))|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296;}
 function vn(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
 function fbm(x,y,s){let t=0,a=1,f=1,n=0;for(let o=0;o<5;o++){t+=vn(x*f,y*f,s+o*17)*a;n+=a;a*=.5;f*=2;}return t/n;}
-const SHAPES={continent:{f:30,b:.17,fall:.42},islands:{f:14,b:.05,fall:.3},archipelago:{f:8,b:-.03,fall:.14},pangaea:{f:42,b:.33,fall:.4},lakes:{f:11,b:.15,fall:.1}};
+const SHAPES={globe:{f:17,b:-.035,globe:1},continent:{f:30,b:.17,fall:.42},islands:{f:14,b:.05,fall:.3},archipelago:{f:8,b:-.03,fall:.14},pangaea:{f:42,b:.33,fall:.4},lakes:{f:11,b:.15,fall:.1}};
 function genWorld(s,shape){
   const P=SHAPES[shape]||SHAPES.continent;
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
     const nx=x/MW*2-1,ny=y/MH*2-1,d=Math.sqrt(nx*nx+ny*ny);
-    let e=fbm(x/P.f,y/P.f,s)+fbm(x/8,y/8,s+50)*.1;e=e+P.b-d*d*P.fall;
+    let e;
+    if(P.globe){if(Math.abs(ny)>.86+(vn(x/6,y/6,s+77)-.5)*.12){ter[y*MW+x]=ICE;continue;}
+      e=fbm(x/P.f,y/P.f,s)+fbm(x/7,y/7,s+50)*.12;e=e+P.b-Math.pow(Math.abs(nx),6)*.7-Math.pow(Math.abs(ny),4)*.35;}
+    else{e=fbm(x/P.f,y/P.f,s)+fbm(x/8,y/8,s+50)*.1;e=e+P.b-d*d*P.fall;}
     if(shape==='lakes'&&(x<3||y<3||x>MW-4||y>MH-4))e=Math.min(e,.3);
     const m=fbm(x/16+300,y/16,s+9),rk=fbm(x/13+77,y/13,s+3)+(e-.6)*.5;
     ter[y*MW+x]=e<.4?DEEP:e<.47?SHAL:e<.5?SAND:rk>.74?SNOW:rk>.69?MOUNT:rk>.63?HILL:(m>.54?FOREST:GRASS);
@@ -347,12 +356,12 @@ const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16));
 const TC=[
   ['#1f4f86','#22568f','#2a629e'],['#3584c4','#3b8fd0','#4d9fdc'],['#d8c182','#e8d49a','#f3e3b2'],['#559c42','#62ae4c','#73c05a'],
   ['#3d7f35','#468b3b','#509844'],['#6f9447','#81a653','#94ba63'],['#6c6862','#857f76','#a29c91'],['#c9d3df','#dfe6ee','#f2f5f9'],
-  ['#b52a16','#d9461b','#ff7a22'],['#3c3632','#4a433d','#5b534b']
+  ['#b52a16','#d9461b','#ff7a22'],['#3c3632','#4a433d','#5b534b'],['#cfe1ee','#e2eef7','#f4f9fc']
 ].map(a=>a.map(rgb));
-const HT=[-1.6,-.45,.1,.5,.6,1.4,2.6,3.4,1.8,.5];
+const HT=[-1.6,-.45,.1,.5,.6,1.4,2.6,3.4,1.8,.5,-.2];
 const WDEEP=rgb('#163c74'),WMID=rgb('#2867a9'),WSHAL=rgb('#4aa2d8'),FOAM=rgb('#e4f6f9'),WETSAND=rgb('#c8ae70');
 const FL1=rgb('#f7e26b'),FL2=rgb('#fbf7ef'),FL3=rgb('#f08ab0'),LEAF=[rgb('#4fae4c'),rgb('#3a9140'),rgb('#2a6f32'),rgb('#6cc45a')],TRUNK=rgb('#6b4426');
-const LAVAC=rgb('#5a1a0c'),LAVAH=rgb('#ffc04a'),SNOWC=[rgb('#f4f6fa'),rgb('#d8dfe9')],ROCKL=rgb('#b3ada2'),ROCKD=rgb('#5f5b55');
+const ICEC=rgb('#a9c6dc'),LAVAC=rgb('#5a1a0c'),LAVAH=rgb('#ffc04a'),SNOWC=[rgb('#f4f6fa'),rgb('#d8dfe9')],ROCKL=rgb('#b3ada2'),ROCKD=rgb('#5f5b55');
 const PINE=['...c...','..aab..','..aab..','.aaabb.','.aaabb.','aaaabbb','...t...','...t...'];
 const wox=new Int8Array(WPX*HPX),woy=new Int8Array(WPX*HPX);
 function prepWarp(){for(let y=0;y<HPX;y++)for(let x=0;x<WPX;x++){const k=y*WPX+x;wox[k]=Math.round((vn(x/6,y/6,seed+101)-.5)*7);woy[k]=Math.round((vn(x/6,y/6,seed+202)-.5)*7);}}
@@ -369,7 +378,7 @@ function paintTile(tx,ty){
     const gx=tx*8+px,gy=ty*8+py,k=gy*WPX+gx;
     let sx=gx+wox[k],sy=gy+woy[k];sx=sx<0?0:sx>=WPX?WPX-1:sx;sy=sy<0?0:sy>=HPX?HPX-1:sy;
     const wt=ter[(sy>>3)*MW+(sx>>3)],h=hAt(sx,sy);
-    const vt=h<-.17?(wt<=SHAL?wt:SHAL):wt<=SHAL?SAND:(wt===GRASS||wt===FOREST||wt===ASH)?(h<.27?SAND:wt):wt===SAND?(h>.33?GRASS:SAND):wt;
+    const vt=wt===ICE?ICE:h<-.17?(wt<=SHAL?wt:SHAL):wt<=SHAL?SAND:(wt===GRASS||wt===FOREST||wt===ASH)?(h<.27?SAND:wt):wt===SAND?(h>.33?GRASS:SAND):wt;
     const n=hash(gx>>1,gy>>1,seed+vt)*.6+hash(gx,gy,seed)*.4;
     let r,g,b;
     if(vt<=SHAL){
@@ -384,6 +393,7 @@ function paintTile(tx,ty){
       else if(vt===LAVA){const q=hash(gx>>1,gy>>1,seed+7);if(q>.86)c=LAVAC;else if(q<.08)c=LAVAH;}
       else if(vt===ASH&&hash(gx,gy,seed+8)>.94)c=ROCKD;
       else if(vt===HILL&&hash(gx,gy,seed+9)>.985)c=ROCKL;
+      else if(vt===ICE&&hash(gx>>1,gy,seed+12)>.96)c=ICEC;
       const sh=hAt(sx+1,sy+1)-hAt(sx-1,sy-1),L=vt===LAVA?1:clamp(1+Math.round(sh*(vt>=HILL&&vt<=SNOW?1:.8)*6)/6,.66,1.34);
       r=c[0]*L;g=c[1]*L;b=c[2]*L;
     }
@@ -454,8 +464,10 @@ function newKingdom(tx,ty,founder,quiet){
   const K={id:kingdoms.length,name:gname(ri(1,2))+pick(KSUF),color,dark:shade(color,-.35),tint:color+'2a',edge:color+'d0',
     hx:-1,hy:-1,food:14,wood:6,wool:0,alive:true,war:new Set(),bl:Object.fromEntries(JK.map(j=>[j,2])),born:year(),bornT:simT,
     king:founder?founder.id:0,pop:0,jobs:{},hallHp:60,splitCD:40,rad:5,coast:false,pending:-1,mile:0,
-    nHouse:0,nFarm:0,nDock:0,nTower:0,deerN:0,sheepN:0,wolfN:0};
+    nHouse:0,nFarm:0,nDock:0,nTower:0,deerN:0,sheepN:0,wolfN:0,ext:0,land:0,lp:9,mood:'settled',reach:{},shipT:-99};
+  K.rgb=rgb(color);
   if(K.name.length>12)K.name=K.name.slice(0,10);
+  for(let k=0;k<20&&kingdoms.some(o=>o.alive&&o.name===K.name);k++)K.name=gname(ri(1,2))+pick(KSUF);
   kingdoms.push(K);
   if(tx>=0){placeHall(K,ty*MW+tx);if(!quiet&&founder)addLog(`${founder.name} founded the kingdom of ${K.name}`,K);}
   return K;
@@ -475,10 +487,10 @@ function kingdomTick(K){
   const mem=humans.filter(h=>h.k===K.id&&!h.dead);K.pop=mem.length;
   if(K.pop===0){fallK(K);return;}
   const adults=mem.filter(h=>h.age>=14);
-  K.rad=Math.min(14,4+Math.sqrt(K.pop)*1.4);
+  K.rad=Math.min(26,4+Math.sqrt(K.pop)*1.4+K.ext);
   if(!mem.some(h=>h.id===K.king)){const o=(adults.length?adults:mem).reduce((a,b)=>a.age>b.age?a:b);K.king=o.id;const t=`${o.male?'King':'Queen'} of ${K.name}`;if(K.oldKing)addLog(`${K.oldKing} died of old age. ${o.name} is the new ${t}`,K);else if(K.pop>1)addLog(`${o.name} is now ${t}`,K);K.oldKing=null;}
   if(K.hx<0){ // migrating or lost hall
-    if(!mem.some(h=>h.path&&h.onArrive==='found')){const ld=mem.find(h=>h.id===K.king)||mem[0];if(placeHall(K,tI(ld)))addLog(`${K.name} raised a new hall`,K);}
+    if(!mem.some(h=>(h.path&&h.onArrive==='found')||h.ship)){const ld=mem.find(h=>h.id===K.king)||mem[0];if(placeHall(K,tI(ld)))addLog(`${K.name} raised a new hall`,K);}
     return;
   }
   if(K.pop<=2&&!(adults.some(h=>h.male)&&adults.some(h=>!h.male))&&simT-K.bornT>40){
@@ -486,29 +498,43 @@ function kingdomTick(K){
     if(best){addLog(`The last people of ${K.name} left to join ${best.name}`,best);for(const h of mem){h.k=best.id;h.locked=false;setJob(h,null);}fallK(K,true);return;}
   }
   K.food=Math.min(K.food,40+K.pop*10);K.hallHp=Math.min(60,K.hallHp+1);
+  // land hunger: spare food and wood are spent pushing the borders outward
+  const lp=K.land/Math.max(1,K.pop),surplus=K.food-(K.pop*4+15);K.lp=lp;
+  if(surplus>0&&K.wood>=6&&K.ext<14){K.ext+=.05+Math.min(.12,surplus*.0006);K.food-=1.2;}
+  K.mood=lp<5?'crowded':surplus>0&&K.ext<14?'expanding':'settled';
   // surroundings
   K.deerN=K.sheepN=K.wolfN=0;const hx=K.hx*8+4,hy=K.hy*8+5,R2=(26*8)**2;
   for(const a of animals){if(a.dead)continue;const dx=a.x-hx,dy=a.y-hy,d2=dx*dx+dy*dy;if(d2>R2)continue;
     if(a.kind==='deer')K.deerN++;else if(a.kind==='sheep')K.sheepN++;else if(a.kind==='wolf'&&d2<(16*8)**2)K.wolfN++;}
   assignJobs(K,adults);
+  // war across water: build warships
+  if(K.war.size&&K.coast&&K.wood>=14&&simT-K.shipT>25&&ships.filter(o=>!o.dead&&o.k===K.id&&o.mode==='war').length<1+Math.floor(K.pop/16)){
+    let need=false;for(const id of K.war){const B=kingdoms[id];if(B&&B.alive&&B.hx>=0&&!landReach(K,B)){need=true;break;}}
+    if(need){const d=findDock(K);if(d>=0&&mkShip(K,'war',d)){K.wood-=14;K.shipT=simT;addLog(`${K.name} built a warship`,K);}}
+  }
   // births
   const cap=3+K.nHouse*4,hasM=adults.some(h=>h.male),hasF=adults.some(h=>!h.male);
-  if(K.pop<cap&&hasM&&hasF&&humans.length<700&&K.food>K.pop*.8+4&&R()<.15*(K.wool>=2?1.8:1)){
+  if(K.pop<cap&&hasM&&hasF&&humans.length<700&&K.food>K.pop*.8+4&&R()<(.07+.13*Math.min(1,K.food/(K.pop*6+10)))*(K.wool>=2?1.6:1)*(lp<4?.5:1)){
     const b=mkHuman(hx+ri(-3,3),hy,K.id,0);humans.push(b);K.food-=3;if(K.wool>=2)K.wool-=2;heart(b.x,b.y-8);
   }
   const ms=[20,50,100,200];if(K.mile<ms.length&&K.pop>=ms[K.mile]){addLog(`${K.name} has grown to ${ms[K.mile]} people`,K);K.mile++;}
   // split into a new kingdom
   K.splitCD--;
-  if(K.pop>=18&&K.splitCD<=0&&R()<.05&&kingdoms.filter(k=>k.alive).length<12){
-    K.splitCD=80;const site=findSite(K.hx,K.hy,18,34);
+  if((K.pop>=18||(K.pop>=11&&lp<6))&&K.splitCD<=0&&R()<(lp<6?.09:.05)&&kingdoms.filter(k=>k.alive).length<14){
+    K.splitCD=70;let site=K.coast&&R()<.5?findSite(K.hx,K.hy,22,75):-1;if(site<0)site=findSite(K.hx,K.hy,18,34);
     if(site>=0){
       const c=adults.filter(h=>h.id!==K.king&&!h.locked&&h.age<40).sort(()=>R()-.5);
       const g=c.slice(0,ri(4,6));
       if(g.length>=3&&g.some(h=>h.male)&&g.some(h=>!h.male)){
+        let sh=null;
+        if(bfs(K.hy*MW+K.hx,i=>i===site,20000,walk)<0){ // across the sea: needs a boat
+          const d=K.coast?findDock(K):-1;if(d<0)return;sh=mkShip(K,'settle',d);if(!sh)return;sh.site=site;
+          if(!launchShip(sh)){sh.dead=true;anyShipDead=true;return;}sh.state='sail';}
         const NK=newKingdom(-1,-1,g[0],true);NK.pending=site;NK.king=g[0].id;
         NK.food=Math.floor(K.food*.25)+6;K.food=Math.max(0,K.food-NK.food+6);NK.wood=Math.floor(K.wood*.25);K.wood-=NK.wood;
-        for(const h of g){h.k=NK.id;h.locked=false;setJob(h,null);h.carry=null;route(h,i=>i===site,'found',20000);}
-        addLog(`${g.length} settlers led by ${g[0].name} left ${K.name} to found ${NK.name}`,NK);
+        for(const h of g){h.k=NK.id;h.locked=false;setJob(h,null);h.carry=null;if(sh){h.ship=sh;h.path=null;sh.troops.push(h);}else route(h,i=>i===site,'found',20000);}
+        if(sh)sh.k=NK.id;
+        addLog(sh?`${g.length} settlers sailed from ${K.name} across the sea to found ${NK.name}`:`${g.length} settlers led by ${g[0].name} left ${K.name} to found ${NK.name}`,NK);
       }
     }
   }
@@ -567,7 +593,7 @@ function warTick(){
   for(let a=0;a<al.length;a++)for(let b=a+1;b<al.length;b++){
     const A=al[a],B=al[b],d=Math.hypot(A.hx-B.hx,A.hy-B.hy);
     if(A.war.has(B.id)){if(R()<.035||A.pop<3||B.pop<3)makePeace(A,B);}
-    else if(d<55&&A.pop>=6&&B.pop>=6&&A.war.size<2&&B.war.size<2&&R()<.02*(1+(A.pop+B.pop)/30)*(d<30?2:1))declareWar(A,B);
+    else if(d<(A.coast&&B.coast?80:55)&&A.pop>=6&&B.pop>=6&&A.war.size<2&&B.war.size<2&&R()<.02*(1+(A.pop+B.pop)/30)*(d<30?2:1)*((A.lp<5||B.lp<5)?2.2:1))declareWar(A,B);
   }
 }
 function recomputeTerritory(){
@@ -575,6 +601,7 @@ function recomputeTerritory(){
   const disk=(cx,cy,r,k)=>{const r2=r*r;for(let y=Math.max(0,Math.floor(cy-r));y<=Math.min(MH-1,Math.ceil(cy+r));y++)for(let x=Math.max(0,Math.floor(cx-r));x<=Math.min(MW-1,Math.ceil(cx+r));x++){const dx=x-cx,dy=y-cy;if(dx*dx+dy*dy<=r2){const i=y*MW+x;if(own[i]===-1&&ter[i]>=SAND)own[i]=k;}}};
   for(const K of kingdoms)if(K.alive&&K.hx>=0)disk(K.hx,K.hy,K.rad,K.id);
   for(const b of buildings)if(b.k>=0&&kingdoms[b.k].alive&&b.type!=='hall')disk(b.tx,b.ty,2.2,b.k);
+  for(const K of kingdoms)K.land=0;for(let i=0;i<N;i++){const k=own[i];if(k>=0)kingdoms[k].land++;}
   octx.clearRect(0,0,WPX,HPX);
   for(let i=0;i<N;i++){const k=own[i];if(k<0)continue;const K=kingdoms[k],x=i%MW,y=(i/MW)|0;
     octx.fillStyle=K.tint;octx.fillRect(x*8,y*8,8,8);octx.fillStyle=K.edge;const E=j=>own[j]!==k&&ter[j]>=SAND;
@@ -627,7 +654,7 @@ function kill(t,src,why){
   if(t.kind==='human'&&t.k>=0){const K=kingdoms[t.k];
     if(K&&K.king===t.id&&K.alive&&why==='old'){K.oldKing=`${t.male?'King':'Queen'} ${t.name}`;}
     else if(K&&K.king===t.id&&K.alive){const title=`${t.male?'King':'Queen'} ${t.name} of ${K.name}`;
-      const WHY={bolt:'was struck by lightning',lava:'was swallowed by lava',fire:'burned to death',plague:'died of plague',quake:'was crushed in an earthquake',meteor:'was killed by a meteor',tornado:'was swept away by a tornado'};const how=WHY[why]?WHY[why]:why==='old'?'died of old age':why==='bolt'?'was struck by lightning':why==='starved'?'starved':why==='drowned'?'drowned':src&&src.kind==='wolf'?'was killed by wolves':src&&src.kind==='human'?`was slain by ${src.name}${kingdoms[src.k]?' of '+kingdoms[src.k].name:''}`:'died';
+      const WHY={bolt:'was struck by lightning',lava:'was swallowed by lava',fire:'burned to death',plague:'died of plague',quake:'was crushed in an earthquake',meteor:'was killed by a meteor',tornado:'was swept away by a tornado',sank:'went down with a sinking ship'};const how=WHY[why]?WHY[why]:why==='old'?'died of old age':why==='bolt'?'was struck by lightning':why==='starved'?'starved':why==='drowned'?'drowned':src&&src.kind==='wolf'?'was killed by wolves':src&&src.kind==='human'?`was slain by ${src.name}${kingdoms[src.k]?' of '+kingdoms[src.k].name:''}`:'died';
       addLog(`${title} ${how}`,K);}}
 }
 
@@ -644,6 +671,7 @@ function arrive(h){
     case 'fish':h.act='fish';h.timer=2.5+R()*2;break;
     case 'build':h.act='build';h.timer=1;break;
     case 'siege':h.act='siege';h.timer=1;break;
+    case 'board':{const sh=h.boardShip;h.boardShip=null;if(sh&&!sh.dead&&sh.state==='board'&&sh.troops.length<6&&Math.hypot(sh.x-h.x,sh.y-h.y)<22){sh.troops.push(h);h.ship=sh;h.path=null;}else h.cool=.5;break;}
     case 'found':if(K&&K.alive&&K.hx<0){if(placeHall(K,tI(h)))addLog(`${K.name} built its first hall`,K);}break;
     default:h.cool=.3+R()*1.2;
   }
@@ -671,8 +699,9 @@ function nearestAnimal(e,kind,maxD,f){let best=null,bd=maxD*maxD;for(const a of 
 function nearestHuman(e,f,maxD){let best=null,bd=maxD*maxD;for(const o of humans){if(o.dead||o===e||!f(o))continue;const dx=o.x-e.x,dy=o.y-e.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=o;}}return best;}
 function goHall(h,action){const K=kingdoms[h.k],hi=K.hy*MW+K.hx;return route(h,i=>i===hi,action,9000);}
 function idleNear(h,cx,cy,r){
-  for(let k=0;k<8;k++){const x=cx+ri(-r,r),y=cy+ri(-r,r);if(x<0||y<0||x>=MW||y>=MH)continue;const i=y*MW+x;if(walk(i)){if(route(h,j=>j===i,'none',600))return;}}
-  h.cool=1+R();
+  const ok0=h.lost||0;
+  for(let k=0;k<8;k++){const x=cx+ri(-r,r),y=cy+ri(-r,r);if(x<0||y<0||x>=MW||y>=MH)continue;const i=y*MW+x;if(walk(i)){if(route(h,j=>j===i,'none',600)){h.lost=0;return;}}}
+  h.cool=1+R();h.lost=ok0+1;if(h.lost>6&&h.k>=0&&!h.ship){h.k=-1;h.lost=0;h.wT=simT;}
 }
 function think(h){
   const K=kingdoms[h.k];
@@ -685,7 +714,7 @@ function think(h){
   switch(h.job){
     case 'farmer':
       if(route(h,i=>{const b=bld[i];return b&&b.type==='farm'&&b.k===K.id&&b.grow>=1&&claim[i]<simT;},'harvest',3000)){claim[h.tgt]=simT+12;return;}
-      if(K.nFarm<Math.ceil(K.pop*.5)+2&&route(h,i=>claim[i]<simT&&farmSpot(i,K),'till',3000)){claim[h.tgt]=simT+12;return;}
+      if(K.nFarm<Math.ceil(K.pop*.6)+3&&route(h,i=>claim[i]<simT&&farmSpot(i,K),'till',3000)){claim[h.tgt]=simT+12;return;}
       if(route(h,i=>{const b=bld[i];return b&&b.type==='farm'&&b.k===K.id&&b.grow<1&&claim[i]<simT&&R()<.3;},'tend',3000)){claim[h.tgt]=simT+6;return;}
       break;
     case 'lumberjack':
@@ -715,7 +744,10 @@ function think(h){
       if(K.war.size){
         const en=nearestHuman(h,o=>K.war.has(o.k),22*8);if(en){startChase(h,en,'attack');return;}
         let tgt=null,bd=1e9;for(const id of K.war){const B=kingdoms[id];if(B&&B.alive&&B.hx>=0){const d=Math.hypot(B.hx-K.hx,B.hy-K.hy);if(d<bd){bd=d;tgt=B;}}}
-        if(tgt){const hi=tgt.hy*MW+tgt.hx;if(tI(h)===hi){h.act='siege';h.tgt=hi;h.timer=1;return;}if(route(h,i=>i===hi,'siege',16000))return;}
+        if(tgt){const hi=tgt.hy*MW+tgt.hx;if(tI(h)===hi){h.act='siege';h.tgt=hi;h.timer=1;return;}
+          if(h.rK!==tgt.id||simT-h.rT>10){h.rK=tgt.id;h.rT=simT;h.rV=bfs(tI(h),i=>i===hi,20000,walk)>=0;}
+          if(h.rV){if(route(h,i=>i===hi,'siege',20000))return;}
+          else{const sh=ships.find(o=>!o.dead&&o.k===K.id&&o.mode==='war'&&o.state==='board'&&o.troops.length<6);if(sh&&route(h,i=>i===sh.dock,'board',8000)){h.boardShip=sh;return;}}}
       }
       const w=nearestAnimal(hallP,'wolf',9*8);if(w){startChase(h,w,'attack');return;}
       idleNear(h,K.hx,K.hy,Math.round(K.rad));return;}
@@ -755,10 +787,11 @@ function doChase(h,dt){
 }
 function updHuman(h,dt){
   h.age+=dt/YEAR;h.hunger+=dt*1.9;
-  if(h.hunger>=92&&h.k>=0&&kingdoms[h.k]&&kingdoms[h.k].food>=1&&(kingdoms[h.k].hx<0||h.path&&h.onArrive==='found')){kingdoms[h.k].food-=1;h.hunger-=60;}
+  if(h.hunger>=92&&h.k>=0&&kingdoms[h.k]&&kingdoms[h.k].food>=1&&(kingdoms[h.k].hx<0||h.ship||h.lost>0||(h.job==='soldier'&&kingdoms[h.k].war.size>0)||h.path&&h.onArrive==='found')){kingdoms[h.k].food-=1;h.hunger-=60;}
   if(h.hunger>=100){h.hunger=100;h.hp-=dt*.6;if(h.hp<=0){kill(h,null,'starved');return;}}
   else if(h.hp<h.maxHp&&!(h.sick>0))h.hp=Math.min(h.maxHp,h.hp+dt*.15);
   if(h.age>h.maxAge){kill(h,null,'old');return;}
+  if(h.ship){if(h.ship.dead){h.ship=null;kill(h,null,'sank');return;}h.x=h.ship.x;h.y=h.ship.y;h.moving=false;return;}
   if(h.air>0){airStep(h,dt);return;}
   if(h.sick>0&&sickStep(h,dt))return;
   const ti=tI(h);
@@ -948,6 +981,64 @@ const DIS={
 const ONCE=new Set(['meteor','volcano','quake','tornado','flood','plague']);
 const RAD={bless:4,bolt:1,meteor:3,volcano:2,flood:8,plague:5,fire:1,tornado:1,quake:0};
 
+/* ================= ships ================= */
+let ships=[],anyShipDead=false;
+function waterNext(i){const x=i%MW;for(const j of [x>0?i-1:-1,x<MW-1?i+1:-1,i-MW,i+MW])if(j>=0&&j<N&&wet(j))return j;return -1;}
+function landNext(i){const x=i%MW;for(const j of [x>0?i-1:-1,x<MW-1?i+1:-1,i-MW,i+MW])if(j>=0&&j<N&&walk(j))return j;return -1;}
+function landReach(K,B){const c=K.reach[B.id];if(c&&simT-c.t<15)return c.v;const v=bfs(K.hy*MW+K.hx,i=>i===B.hy*MW+B.hx,20000,walk)>=0;K.reach[B.id]={t:simT,v};return v;}
+function findDock(K){for(const b of buildings)if(b.k===K.id&&b.type==='dock'&&waterNext(b.i)>=0)return b.i;
+  return bfs(K.hy*MW+K.hx,i=>own[i]===K.id&&walk(i)&&waterNext(i)>=0,4000,walk);}
+function mkShip(K,mode,dock){const w=waterNext(dock);if(w<0)return null;
+  const s={kind:'ship',id:uid++,k:K.id,mode,x:tcx(w),y:tcy(w)-1,dir:1,hp:14,maxHp:14,path:null,pi:0,state:'board',wait:16,dock,home:w,troops:[],atkCD:0,dead:false,target:-1,site:-1};
+  ships.push(s);return s;}
+function shipRoute(s,goal){const e=bfs(tileAt(s.x,s.y),goal,N,wet);if(e<0)return false;s.path=pathTo(e);s.pi=0;if(!s.path.length)s.path=null;return true;}
+function sinkShip(s,by){if(s.dead)return;s.dead=true;anyShipDead=true;for(const h of s.troops)if(!h.dead){h.ship=null;kill(h,null,'sank');}s.troops=[];
+  blast(s.x,s.y-4,['#7a5232','#f3eee2','#d6f0f4','#4d3320'],30,90);const K=kingdoms[s.k];
+  if(K&&s.mode==='war')addLog(`A warship of ${K.name} was sunk${by&&kingdoms[by.k]?' by '+kingdoms[by.k].name:''}`,K);}
+function launchShip(s){
+  const K=kingdoms[s.k];
+  if(s.mode==='settle'){const sx=s.site%MW,sy=(s.site/MW)|0;return shipRoute(s,i=>Math.abs(i%MW-sx)<=7&&Math.abs(((i/MW)|0)-sy)<=7&&landNext(i)>=0);}
+  let B=null,bd=1e9;for(const id of K.war){const o=kingdoms[id];if(o&&o.alive&&o.hx>=0&&!landReach(K,o)){const d=Math.hypot(o.hx-K.hx,o.hy-K.hy);if(d<bd){bd=d;B=o;}}}
+  if(!B)return false;s.target=B.id;
+  return shipRoute(s,i=>{const j=landNext(i);return j>=0&&(own[j]===B.id||Math.hypot(j%MW-B.hx,((j/MW)|0)-B.hy)<10);});
+}
+function unloadShip(s){
+  const t=tileAt(s.x,s.y),x0=t%MW;let land=-1;
+  for(const j of [x0>0?t-1:-1,x0<MW-1?t+1:-1,t-MW,t+MW])if(j>=0&&j<N&&walk(j)&&(land<0||(s.mode==='war'&&own[j]===s.target)))land=j;
+  if(land<0)land=bfs(t,walk,80,()=>true);if(land<0)return false;
+  const K=kingdoms[s.k],n=s.troops.filter(h=>!h.dead).length;
+  for(const h of s.troops){if(h.dead)continue;h.ship=null;h.x=tcx(land)+ri(-2,2);h.y=tcy(land);h.path=null;h.act=null;h.timer=0;h.cool=.2;h.rT=-99;
+    if(s.mode==='settle'&&s.site>=0)route(h,i=>i===s.site,'found',20000);}
+  if(n&&s.mode==='war'&&K&&kingdoms[s.target])addLog(`${K.name} landed ${n} soldiers on the shores of ${kingdoms[s.target].name}`,K);
+  s.troops=[];return true;
+}
+function updShip(s,dt){
+  const K=kingdoms[s.k];if(!K||!K.alive){if(s.mode==='settle'&&s.troops.length){unloadShip(s);}sinkShip(s,null);return;}
+  const ti=tileAt(s.x,s.y);if(!wet(ti)){const e=ti>=0?bfs(ti,wet,60,()=>true):-1;if(e>=0){s.x=tcx(e);s.y=tcy(e)-1;s.path=null;}else{sinkShip(s,null);return;}}
+  if((s.atkCD-=dt)<=0&&s.mode==='war'&&K.war.size){
+    let foe=null,bd=52*52;for(const o of ships){if(o.dead||!K.war.has(o.k))continue;const d=(o.x-s.x)**2+(o.y-s.y)**2;if(d<bd){bd=d;foe=o;}}
+    if(!foe)foe=nearestHuman(s,o=>K.war.has(o.k)&&!o.ship,34);
+    if(foe){s.atkCD=1.6;parts.push({type:'line',x:s.x,y:s.y-4,x2:foe.x,y2:foe.y-3,life:.18,max:.18,col:'#ffe9b0'});burst(s.x+s.dir*5,s.y-4,'#d8d8d8',3);
+      if(foe.kind==='ship'){foe.hp-=2.5;burst(foe.x,foe.y-4,'#ff8a2a',4);if(foe.hp<=0)sinkShip(foe,s);}else hit(foe,3,null);}
+  }
+  if(s.path){
+    const i=s.path[s.pi],tx=tcx(i),ty=tcy(i)-1,dx=tx-s.x,dy=ty-s.y,d=Math.hypot(dx,dy),st=26*dt;if(dx>.05)s.dir=1;else if(dx<-.05)s.dir=-1;
+    if(d<=st){s.x=tx;s.y=ty;if(++s.pi>=s.path.length)s.path=null;}else{s.x+=dx/d*st;s.y+=dy/d*st;}
+    if(R()<dt*5&&parts.length<1400)parts.push({type:'px',x:s.x-s.dir*7,y:s.y+1,vx:-s.dir*4,vy:0,g:0,life:.9,max:.9,col:'#e4f6f9'});
+    if(s.path)return;
+  }
+  if(s.state==='sail'){unloadShip(s);s.state='home';if(!shipRoute(s,j=>j===s.home))s.state='idle';return;}
+  if(s.state==='home'){if(s.mode==='settle'){s.dead=true;anyShipDead=true;return;}s.state='board';s.wait=16;return;}
+  if(s.state==='board'){
+    if(s.mode==='settle'){if(launchShip(s))s.state='sail';else{unloadShip(s);s.dead=true;anyShipDead=true;}return;}
+    if(!K.war.size){if(s.troops.length)unloadShip(s);s.state='idle';return;}
+    s.wait-=dt;
+    const n=s.troops.length;
+    if(n>=5||(s.wait<=0&&n>=3)||(s.wait<=-20&&n>0)){if(launchShip(s)){s.state='sail';const B=kingdoms[s.target];addLog(`A warship of ${K.name} set sail for ${B?B.name:'the enemy'} with ${n} soldiers`,K);}else s.wait=10;}
+    else if(s.wait<=-40)s.wait=16;
+  }else if(s.state==='idle'&&K.war.size){s.state='board';s.wait=16;}
+}
+
 /* ================= particles ================= */
 function burst(x,y,col,n){for(let k=0;k<n;k++)parts.push({type:'px',x,y,vx:(R()-.5)*30,vy:-R()*30,life:.5+R()*.3,max:.8,col,g:80});}
 function heart(x,y){parts.push({type:'heart',x,y,vx:0,vy:-8,life:1.4,max:1.4,g:0});}
@@ -979,6 +1070,8 @@ function step(dt){
       if((f&&R()<.3)||R()<.004)setTer(i,FOREST);}}
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.g||0)*dt;p.life-=dt;if(p.life<=0&&p.end){const f=p.end;p.end=null;f();}}
   if(parts.length)parts=parts.filter(p=>p.life>0);
+  for(const sh of ships)if(!sh.dead)updShip(sh,dt);
+  if(anyShipDead){anyShipDead=false;ships=ships.filter(o=>!o.dead);}
   if(anyDead){anyDead=false;humans=humans.filter(h=>!h.dead);animals=animals.filter(a=>!a.dead);}
 }
 
@@ -1064,6 +1157,18 @@ function drawBuilding(c,b,t){
   }
 }
 
+function drawShip(c,s,x,y,t,m){
+  const d=s.dir,K=kingdoms[s.k],col=K?K.color:'#cccccc',P=(cl,dx,dy,w,hh)=>{if(m){if(cl[0]==='r')return;c.fillStyle=m;}else c.fillStyle=cl;c.fillRect(d>0?x+dx:x-dx-w+1,y+dy,w,hh);};
+  y+=Math.floor(t*2+s.id)&1;
+  P('rgba(10,30,60,.35)',-7,2,15,1);
+  P('#4d3320',-5,1,11,1);P('#6b4426',-6,0,13,1);P('#7a5232',-6,-1,14,1);P('#8f6a42',-6,-2,2,1);P('#8f6a42',6,-3,2,2);
+  if(s.mode==='war'){P('#1b1410',-3,0,1,1);P('#1b1410',0,0,1,1);P('#1b1410',3,0,1,1);}
+  P('#4a2f1a',0,-12,1,10);
+  P('#f3eee2',-4,-11,4,7);P('#ddd6c6',1,-11,3,7);
+  if(s.mode==='war'){P(col,-4,-9,8,2);}else P('#d8c182',-4,-6,8,1);
+  P(col,1,-13,3,1);P(col,1,-12,2,1);
+  for(let k=0;k<Math.min(3,s.troops.length);k++)if(!m)P(s.troops[k].skin,-4+k*2,-3,1,1);
+}
 /* ================= sprite caches ================= */
 function mkSpr(rows,pal){const c=document.createElement('canvas');c.width=rows[0].length;c.height=rows.length;const x=c.getContext('2d');
   rows.forEach((r,y)=>{for(let i=0;i<r.length;i++){const ch=r[i];if(ch!=='.'){x.fillStyle=pal[ch];x.fillRect(i,y,1,1);}}});return c;}
@@ -1136,6 +1241,7 @@ function resize(){
 const OC='#211912';
 function drawObj(o,t,OL){
   if(o.b){drawBuilding(ctx,o.b,t);return;}
+  if(o.s){const sx=Math.round(o.s.x),sy=Math.round(o.s.y);if(OL){drawShip(ctx,o.s,sx-1,sy,t,OC);drawShip(ctx,o.s,sx+1,sy,t,OC);drawShip(ctx,o.s,sx,sy-1,t,OC);}drawShip(ctx,o.s,sx,sy,t);return;}
   const e=o.a||o.h,x=Math.round(e.x),y=Math.round(e.y-(e.lift||0)),fn=o.a?drawAnimal:drawHuman;
   if(OL){fn(ctx,e,x-1,y,t,OC);fn(ctx,e,x+1,y,t,OC);fn(ctx,e,x,y-1,t,OC);fn(ctx,e,x,y+1,t,OC);}
   fn(ctx,e,x,y,t);
@@ -1162,7 +1268,8 @@ function render(t){
   const L=[];
   for(const b of buildings)if(!((b.type==='farm'||b.type==='dock'||b.type==='ruin')&&b.prog>=1)&&inV({x:b.tx*8,y:b.ty*8}))L.push({y:b.ty*8+7.5,b});
   for(const a of animals)if(a.kind!=='fish'&&inV(a))L.push({y:a.y,a});
-  for(const h of humans)if(inV(h))L.push({y:h.y,h});
+  for(const h of humans)if(inV(h)&&!h.ship)L.push({y:h.y,h});
+  for(const sh of ships)if(inV(sh))L.push({y:sh.y+3,s:sh});
   L.sort((p,q)=>p.y-q.y);
   // draw row by row so trees and peaks overlap creatures correctly
   const OL=SET.outlines&&S>=3,wind=t*1.3;let p=0;
@@ -1212,6 +1319,7 @@ function render(t){
     n=0;for(let k=0;k<lavas.length;k+=2){if(n++>300)break;Lt(tcx(lavas[k]),tcy(lavas[k]),22,.9);}
     for(const ev of events){if(ev.k==='volcano')Lt(ev.cx*8+4,ev.cy*8,72,1);else if(ev.k==='meteor'){const qq=1-ev.t/ev.max;Lt(ev.x+140*(1-qq),ev.y-180*(1-qq),44,1);}}
     for(const b of bolts)Lt(b.x,b.y,100,1);
+    for(const sh of ships)Lt(sh.x,sh.y-6,11,.8);
     lx.globalAlpha=1;lx.globalCompositeOperation='source-over';
     ctx.drawImage(lc,0,0,cv.width,cv.height);
   }else if(dusk>0){ctx.fillStyle=`rgba(255,140,70,${dusk*.09})`;ctx.fillRect(0,0,cv.width,cv.height);}
@@ -1233,6 +1341,51 @@ function render(t){
   ctx.setTransform(1,0,0,1,0,0);
   if(SET.vignette)ctx.drawImage(vg,0,0);
   if(flash>0){ctx.fillStyle=`rgba(240,255,220,${flash})`;ctx.fillRect(0,0,cv.width,cv.height);}
+}
+
+/* ================= globe view ================= */
+let globeOn=true,globeRot=R(),gDrag=null,gR=0,gPx=null,gRow=null,gU=null,gSh=null,gImg=null;
+const gc=document.createElement('canvas'),gx=gc.getContext('2d'),GTILT=.38;
+const STARS=Array.from({length:200},()=>[R(),R(),R()]);
+const CLOUDT=new Float32Array(256*128);
+for(let y=0;y<128;y++)for(let x=0;x<256;x++){const f=x/256;CLOUDT[y*256+x]=fbm(x/16,y/9,4242)*(1-f)+fbm((x-256)/16,y/9,4242)*f;}
+function globeLayout(){const W=cv.width,H=cv.height,ph=isPhone();let D,cx,cy;
+  if(titleOpen&&!ph){D=Math.min(W*.5,H*.8);cx=W*.67;cy=H/2;}else if(titleOpen){D=Math.min(W*.84,H*.38);cx=W/2;cy=H*.23;}else{D=Math.min(W,H)*.82;cx=W/2;cy=H/2;}
+  return {D,cx,cy,R:clamp(Math.round(D/(2.6*dpr)),90,300)};}
+function prepGlobe(Rr){gR=Rr;gc.width=gc.height=Rr;gImg=gx.createImageData(Rr,Rr);const n=Rr*Rr;gRow=new Int32Array(n);gU=new Float32Array(n);gSh=new Float32Array(n);gPx=new Uint8Array(n);
+  const c=Math.cos(GTILT),sn=Math.sin(GTILT),Lx=-.55,Ly=-.45,Lz=.7,Ll=Math.hypot(Lx,Ly,Lz);
+  for(let j=0;j<Rr;j++)for(let i=0;i<Rr;i++){const k=j*Rr+i,nx=(i+.5)/Rr*2-1,ny=(j+.5)/Rr*2-1,r2=nx*nx+ny*ny;if(r2>1)continue;gPx[k]=1;
+    const z=Math.sqrt(1-r2),yy=ny*c-z*sn,zz=ny*sn+z*c,lat=Math.asin(clamp(yy,-1,1)),lon=Math.atan2(nx,zz);
+    gRow[k]=clamp(Math.floor((lat/Math.PI+.5)*HPX),0,HPX-1);gU[k]=lon/(2*Math.PI);gSh[k]=clamp((nx*Lx+ny*Ly+z*Lz)/Ll,0,1);}}
+function globeProj(wx,wy){let u=wx/WPX-globeRot;u-=Math.round(u);const lon=u*2*Math.PI,lat=(wy/HPX-.5)*Math.PI,c=Math.cos(GTILT),sn=Math.sin(GTILT);
+  const X=Math.cos(lat)*Math.sin(lon),Y=Math.sin(lat),Z=Math.cos(lat)*Math.cos(lon),ny=Y*c+Z*sn,z=-Y*sn+Z*c;return z>0?[(X+1)/2,(ny+1)/2]:null;}
+function globePick(sx,sy){const {D,cx,cy}=globeLayout(),nx=(sx-cx)/(D/2),ny=(sy-cy)/(D/2),r2=nx*nx+ny*ny;if(r2>1)return null;
+  const z=Math.sqrt(1-r2),c=Math.cos(GTILT),sn=Math.sin(GTILT),yy=ny*c-z*sn,zz=ny*sn+z*c,lat=Math.asin(clamp(yy,-1,1));let u=Math.atan2(nx,zz)/(2*Math.PI)+globeRot;u-=Math.floor(u);
+  return {x:u*WPX,y:(lat/Math.PI+.5)*HPX};}
+function renderGlobe(t){
+  const L0=globeLayout(),{D,cx,cy}=L0;if(L0.R!==gR)prepGlobe(L0.R);
+  const W=cv.width,H=cv.height;ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#03050b';ctx.fillRect(0,0,W,H);
+  for(const [sx,sy,b] of STARS){ctx.globalAlpha=.25+.6*b*(.6+.4*Math.sin(t*1.3+b*40));ctx.fillStyle=b>.9?'#ffe7b8':'#dfe8ff';const z=Math.max(1,Math.round(dpr*(b>.88?2:1)));ctx.fillRect(Math.floor(sx*W),Math.floor(sy*H),z,z);}
+  ctx.globalAlpha=1;
+  const ag=ctx.createRadialGradient(cx,cy,D*.46,cx,cy,D*.64);ag.addColorStop(0,'rgba(120,195,255,.55)');ag.addColorStop(.4,'rgba(90,160,255,.18)');ag.addColorStop(1,'rgba(90,160,255,0)');
+  ctx.fillStyle=ag;ctx.beginPath();ctx.arc(cx,cy,D*.64,0,7);ctx.fill();
+  const T=tImg.data,O=gImg.data,n=gR*gR,cOff=t*.004;
+  for(let k=0;k<n;k++){const o=k*4;if(!gPx[k]){O[o+3]=0;continue;}
+    let u=gU[k]+globeRot;u-=Math.floor(u);const px=(u*WPX)|0,py=gRow[k],q=(py*WPX+px)*4;let r=T[q],g=T[q+1],b=T[q+2];
+    if(SET.borders){const ow=own[(py>>3)*MW+(px>>3)];if(ow>=0){const kc=kingdoms[ow].rgb;r=r*.55+kc[0]*.45;g=g*.55+kc[1]*.45;b=b*.55+kc[2]*.45;}}
+    if(SET.clouds){let cu=u+cOff;cu-=Math.floor(cu);const cl=CLOUDT[((py*128/HPX)|0)*256+((cu*256)|0)];if(cl>.55){const a=Math.min(.8,(cl-.55)*6);r+=(246-r)*a;g+=(249-g)*a;b+=(253-b)*a;}}
+    const Lm=.25+.95*gSh[k];O[o]=r*Lm;O[o+1]=g*Lm;O[o+2]=b*Lm;O[o+3]=255;}
+  gx.putImageData(gImg,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(gc,Math.round(cx-D/2),Math.round(cy-D/2),Math.round(D),Math.round(D));
+  const z=Math.max(4,Math.round(D/gR*2.2));
+  for(const K of kingdoms){if(!K.alive||K.hx<0)continue;const p=globeProj(K.hx*8+4,K.hy*8+4);if(!p)continue;const sx=Math.round(cx+(p[0]-.5)*D),sy=Math.round(cy+(p[1]-.5)*D);
+    ctx.fillStyle='#0b0d12';ctx.fillRect(sx-z/2-dpr,sy-z/2-dpr,z+2*dpr,z+2*dpr);ctx.fillStyle=K.color;ctx.fillRect(sx-z/2,sy-z/2,z,z);}
+  for(const sh of ships){const p=globeProj(sh.x,sh.y);if(!p)continue;ctx.fillStyle='#f3eee2';ctx.fillRect(Math.round(cx+(p[0]-.5)*D)-dpr,Math.round(cy+(p[1]-.5)*D)-dpr,2*dpr,2*dpr);}
+  ctx.imageSmoothingEnabled=true;ctx.globalCompositeOperation='lighter';
+  for(const i of lavas){const p=globeProj(tcx(i),tcy(i));if(!p)continue;ctx.globalAlpha=.5;ctx.drawImage(GLOW,cx+(p[0]-.5)*D-z,cy+(p[1]-.5)*D-z,z*2,z*2);}
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  const rg=ctx.createRadialGradient(cx-D*.12,cy-D*.12,D*.2,cx,cy,D*.5);rg.addColorStop(0,'rgba(0,0,0,0)');rg.addColorStop(.8,'rgba(0,8,25,.12)');rg.addColorStop(1,'rgba(0,8,25,.45)');
+  ctx.fillStyle=rg;ctx.beginPath();ctx.arc(cx,cy,D*.5,0,7);ctx.fill();ctx.imageSmoothingEnabled=false;
 }
 
 /* ================= god powers ================= */
@@ -1264,7 +1417,7 @@ const TOOLS=[
 ];
 let tool='look',hintT=0;
 const LEVEL=[DEEP,SHAL,SAND,GRASS,HILL,MOUNT,SNOW];
-function lvl(t){return t===FOREST||t===ASH?3:t===LAVA?5:LEVEL.indexOf(t);}
+function lvl(t){return t===FOREST||t===ASH?3:t===LAVA?5:t===ICE?2:LEVEL.indexOf(t);}
 let bsz=1;
 const PAINT={p_water:SHAL,p_sand:SAND,p_grass:GRASS,p_forest:FOREST,p_hill:HILL,p_mount:MOUNT,p_snow:SNOW};
 function brushAt(tx,ty,r,fn){const r2=r*r+r;for(let y=ty-r;y<=ty+r;y++)for(let x=tx-r;x<=tx+r;x++)if(x>=0&&y>=0&&x<MW&&y<MH&&(x-tx)**2+(y-ty)**2<=r2)fn(y*MW+x);}
@@ -1294,7 +1447,8 @@ function spark(x,y){for(let k=0;k<6;k++)parts.push({type:'spark',x:x+(R()-.5)*10
 function nope(x,y){burst(x,y,'#ff6b5b',5);}
 function selectAt(wx,wy){
   let best=null,bd=8*8;
-  for(const e of humans){const d=(e.x-wx)**2+(e.y-5-wy)**2;if(d<bd){bd=d;best=e;}}
+  for(const e of ships){const d=(e.x-wx)**2+(e.y-6-wy)**2;if(d<bd*2){bd=d;best=e;}}
+  for(const e of humans){if(e.ship)continue;const d=(e.x-wx)**2+(e.y-5-wy)**2;if(d<bd){bd=d;best=e;}}
   for(const e of animals){const d=(e.x-wx)**2+(e.y-3-wy)**2;if(d<bd){bd=d;best=e;}}
   if(best){sel={e:best};follow=null;showInspect();return;}
   const ti=tileAt(wx,wy);let k=-1;
@@ -1309,6 +1463,7 @@ const ptrs=new Map();let drag=null,pinch=null;
 function toWorld(cx,cy){const r=cv.getBoundingClientRect();return {x:cam.x+(cx-r.left)*dpr/cam.s,y:cam.y+(cy-r.top)*dpr/cam.s};}
 function zoomAt(ns,cx,cy){ns=clamp(Math.round(ns),1,16);if(ns===cam.s)return;const w=toWorld(cx,cy);cam.s=ns;const r=cv.getBoundingClientRect();cam.x=w.x-(cx-r.left)*dpr/ns;cam.y=w.y-(cy-r.top)*dpr/ns;clampCam();}
 cv.addEventListener('pointerdown',e=>{
+  if(globeOn){cv.setPointerCapture(e.pointerId);gDrag={x:e.clientX,y:e.clientY,rot:globeRot,moved:false};return;}
   cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:cam.s,mx:(a.x+b.x)/2,my:(a.y+b.y)/2};drag=null;return;}
   const pan=tool==='look'||e.button===1||e.button===2;
@@ -1316,9 +1471,11 @@ cv.addEventListener('pointerdown',e=>{
   if(!pan&&e.button===0){const w=toWorld(e.clientX,e.clientY);applyTool(w.x,w.y);drag.last=performance.now();drag.lt=tileAt(w.x,w.y);}
 });
 cv.addEventListener('pointermove',e=>{
+  if(globeOn){if(gDrag){const dx=e.clientX-gDrag.x;if(Math.abs(dx)+Math.abs(e.clientY-gDrag.y)>5)gDrag.moved=true;globeRot=gDrag.rot-dx*dpr/(globeLayout().D*2.2);}return;}
   const w=toWorld(e.clientX,e.clientY),ti=tileAt(w.x,w.y);hover=ti>=0?{tx:ti%MW,ty:(ti/MW)|0}:null;
   if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch&&ptrs.size>=2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    if(cam.s<=1&&d/pinch.d<.7){pinch=null;ptrs.clear();drag=null;enterGlobe();return;}
     cam.x-=(mx-pinch.mx)*dpr/cam.s;cam.y-=(my-pinch.my)*dpr/cam.s;pinch.mx=mx;pinch.my=my;zoomAt(pinch.s*d/pinch.d,mx,my);clampCam();return;}
   if(!drag)return;
   if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>5)drag.moved=true;
@@ -1327,13 +1484,17 @@ cv.addEventListener('pointermove',e=>{
     if((terra&&ti!==drag.lt)||(!terra&&now-drag.last>(tool==='bolt'?350:110))){applyTool(w.x,w.y);drag.last=now;drag.lt=ti;}}
 });
 const endPtr=e=>{
+  if(globeOn){if(gDrag&&!gDrag.moved&&e.type==='pointerup'){const r=cv.getBoundingClientRect(),p=globePick((e.clientX-r.left)*dpr,(e.clientY-r.top)*dpr);if(p)exitGlobe(p);}gDrag=null;ptrs.clear();drag=null;pinch=null;return;}
   if(drag&&drag.pan&&!drag.moved&&tool==='look'&&e.type==='pointerup'&&ptrs.size===1){const w=toWorld(e.clientX,e.clientY);selectAt(w.x,w.y);}
   ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(ptrs.size===0)drag=null;
 };
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('pointerleave',()=>{hover=null;});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(cam.s+(e.deltaY<0?1:-1)*(cam.s>=6?2:1),e.clientX,e.clientY);},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();
+  if(globeOn){if(e.deltaY<0){const r=cv.getBoundingClientRect();exitGlobe(globePick((e.clientX-r.left)*dpr,(e.clientY-r.top)*dpr)||globePick(globeLayout().cx,globeLayout().cy));}return;}
+  if(e.deltaY>0&&cam.s<=1){enterGlobe();return;}
+  zoomAt(cam.s+(e.deltaY<0?1:-1)*(cam.s>=6?2:1),e.clientX,e.clientY);},{passive:false});
 window.addEventListener('keydown',e=>{
   if(e.target.closest&&e.target.closest('input,textarea'))return;
   if(titleOpen)return;
@@ -1345,6 +1506,7 @@ window.addEventListener('keydown',e=>{
   else if(k==='arrowup'||k==='w'){cam.y-=m;clampCam();follow=null;}else if(k==='arrowdown'||k==='s'){cam.y+=m;clampCam();follow=null;}
   else if(k==='+'||k==='='){const r=cv.getBoundingClientRect();zoomAt(cam.s+1,r.left+r.width/2,r.top+r.height/2);}
   else if(k==='-'){const r=cv.getBoundingClientRect();zoomAt(cam.s-1,r.left+r.width/2,r.top+r.height/2);}
+  else if(k==='g'){if(globeOn)exitGlobe(globePick(globeLayout().cx,globeLayout().cy));else enterGlobe();}
   else if(k==='1')setSpeed(1);else if(k==='2')setSpeed(3);else if(k==='3')setSpeed(10);
 });
 
@@ -1357,6 +1519,7 @@ $('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 function iconCanvas(draw,w,h){const c=document.createElement('canvas');c.width=w||14;c.height=h||14;const x=c.getContext('2d');draw(x);return c;}
 const PIX={
   look:['..xxxx......','.xwwwwx.....','xwwbwwwx....','xwbwwwwx....','xwwwwwwx....','xwwwwwwx....','.xwwwwx.....','..xxxxoo....','.......oo...','........oo..','.........oo.','..........o.'],
+  globe:['...xxxxx....','..xBBgBBx...','.xBggBBBBx..','xBBggBBgBBx.','xBBBgBBggBx.','xgBBBBBggBx.','xggBBBBBBBx.','xBgggBBBBBx.','.xBBggBBBx..','..xBBBBBx...','...xxxxx....','............'],
   menu:['............','............','.xxxxxxxxxx.','.xxxxxxxxxx.','............','............','.xxxxxxxxxx.','.xxxxxxxxxx.','............','............','.xxxxxxxxxx.','.xxxxxxxxxx.'],
   raise:['.....v......','....vvv.....','...vvvvv....','.....v......','.....v......','............','....ggg.....','...gggdd....','..gggggdd...','.ggggggddd..','sssssssssss.','............'],
   lower:['.....v......','.....v......','...vvvvv....','....vvv.....','.....v......','............','sss.....sss.','sss.....sss.','.ssbbbbbss..','..sbbbbbs...','...bbbbb....','............'],
@@ -1412,7 +1575,7 @@ $('dock').addEventListener('click',e=>{
 tlist.addEventListener('pointerover',e=>{const b=e.target.closest('.tool');if(b&&e.pointerType==='mouse')showTip(b.dataset.t,true);});
 tlist.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){clearTimeout(tipT);tipT=setTimeout(()=>{tip.hidden=true;},250);}});
 buildTools();
-{const lg=$('logo').getContext('2d');drawPix(lg,PIX.bless,0,0);$('tlogo').getContext('2d').drawImage($('logo'),0,0);$('menuBtn').appendChild(toolIcon('menu'));}
+{const lg=$('logo').getContext('2d');drawPix(lg,PIX.bless,0,0);$('tlogo').getContext('2d').drawImage($('logo'),0,0);$('menuBtn').appendChild(toolIcon('menu'));$('globeBtn').appendChild(toolIcon('globe'));}
 const wildDiv=$('wild');
 wildDiv.innerHTML=['sheep','deer','wolf','fish'].map(k=>`<div data-w="${k}"></div>`).join('');
 for(const k of ['sheep','deer','wolf','fish']){const d=wildDiv.querySelector(`[data-w=${k}]`);d.appendChild(toolIcon(k));d.insertAdjacentHTML('beforeend',`<b id="w_${k}">0</b><span>${k==='wolf'?'Wolves':ANI[k].n}</span>`);}
@@ -1431,6 +1594,7 @@ const bar=(l,v,c,txt)=>`<div class="bar"><span>${l}</span><i><u style="width:${M
 function doing(h){
   if(h.dead)return 'Has died';
   if(h.air>0)return 'Flying through the air';
+  if(h.ship)return h.ship.mode==='war'?'Sailing to war on a warship':'Sailing to a new land';
   if(h.chase){const t=h.chase;if(h.mode==='shear')return 'Going to shear a sheep';
     if(t.kind==='human')return `Fighting ${t.name}`;if(t.kind==='deer')return 'Hunting a deer';if(t.kind==='wolf')return 'Fighting a wolf';if(t.kind==='sheep')return 'Butchering a sheep for food';}
   const A={chop:'Chopping a tree',harvest:'Harvesting wheat',till:'Plowing a new field',tend:'Tending the crops',fish:'Fishing',build:'Building',shear:'Shearing a sheep',siege:'Attacking the enemy castle',eat:'Eating'};
@@ -1442,6 +1606,7 @@ function doing(h){
   return 'Resting';
 }
 function portrait(e){const c=$('port');if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+  if(e.kind==='ship'){const o={...e,dir:1};for(const [dx,dy] of [[1,0],[-1,0],[0,-1]])drawShip(x,o,8+dx,14+dy,0,OC);drawShip(x,o,8,14,0);return;}
   const o={...e,dir:1,moving:false,act:null,lift:0};if(e.kind==='human'){drawHuman(x,o,6,15,0,OC);drawHuman(x,o,7,15,0,OC);drawHuman(x,o,6,14,0,OC);drawHuman(x,o,5,15,0,OC);drawHuman(x,o,6,16,0,OC);drawHuman(x,o,6,15,0);}
   else{const ax=e.kind==='wolf'?7:6;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])drawAnimal(x,o,ax+dx,13+dy,0,OC);drawAnimal(x,o,ax,13,0);}}
 function selHTML(){
@@ -1459,6 +1624,11 @@ function selHTML(){
     ${e.age>=14&&ok?`<h4>Job</h4><div class="jobs"><button data-job="auto" aria-pressed="${!e.locked}">Auto</button>${JK.map(j=>`<button data-job="${j}" aria-pressed="${e.locked&&e.job===j}"><i style="background:${JOBS[j].c}"></i>${JOBS[j].n}</button>`).join('')}</div><p class="small">Auto lets the kingdom decide. Picking a job locks it.</p>`:''}
     <div class="row"><button class="btn" data-act="follow">${follow===e?'Stop following':'Follow'}</button>${ok?`<button class="btn" data-act="kingdom">See ${K.name}</button>`:''}</div></div>`;
   }
+  if(e.kind==='ship'){const K=kingdoms[e.k],war=e.mode==='war',T=kingdoms[e.target];
+    const st=e.state==='sail'?(war?`Sailing to attack ${T?T.name:'the enemy'}`:'Carrying settlers to a new land'):e.state==='home'?'Sailing home':e.state==='board'?(war?'Waiting at the dock for soldiers':'Loading settlers'):'Anchored at home';
+    return `<div class="card"${K?` style="border-color:${K.color}"`:''}><div class="who"><canvas id="port" width="17" height="17"></canvas><div><h3>${war?'Warship':'Settler ship'}</h3><p>${K?'of '+K.name:''}</p></div></div>
+    <p class="doing">${st}</p>${bar('Hull',e.hp/e.maxHp,'#7bd85a')}<p class="small">${e.troops.length} ${war?'soldiers':'settlers'} aboard</p>
+    <div class="row"><button class="btn" data-act="follow">${follow===e?'Stop following':'Follow'}</button></div></div>`;}
   const A=ANI[e.kind];
   return `<div class="card"><div class="who"><canvas id="port" width="13" height="17"></canvas><div><h3>${e.age<A.adult?'Young ':''}${A.n}</h3><p>${Math.floor(e.age)} years old${e.kind==='deer'&&e.male&&e.age>=A.adult?', stag':''}</p></div></div>
   <p class="doing">${e.air>0?'Flying through the air':e.kind==='wolf'?(e.target?`Hunting ${e.target.kind==='human'?e.target.name:'a '+e.target.kind}`:'Roaming'):e.flee>0?'Running away':e.kind==='fish'?'Swimming':'Grazing'}</p>
@@ -1470,7 +1640,7 @@ function kingdomHTML(K){
   const others=kingdoms.filter(o=>o.alive&&o!==K),sick=humans.filter(h=>h.k===K.id&&h.sick>0).length;
   return `<div class="card" style="border-color:${K.color}"><div class="who"><div><h3 style="color:${K.color}">${K.name}</h3><p>${rulerTitle(K)}, founded year ${K.born}</p></div></div>
   <div class="res"><div><b>${K.pop}</b><span>of ${3+K.nHouse*4} homes</span></div><div><b>${Math.floor(K.food)}</b><span>Food</span></div><div><b>${Math.floor(K.wood)}</b><span>Wood</span></div>
-  <div><b>${Math.floor(K.wool)}</b><span>Wool</span></div><div><b>${K.nHouse}</b><span>Houses</span></div><div><b>${K.nFarm}</b><span>Fields</span></div></div>${sick?`<p class="small" style="color:#9fe07a">${sick} sick with plague</p>`:''}
+  <div><b>${K.land}</b><span>Land</span></div><div><b>${K.nHouse}</b><span>Houses</span></div><div><b>${K.nFarm}</b><span>Fields</span></div></div><p class="small" style="margin-top:0">${K.mood==='crowded'?'Crowded and hungry for more land, so settlers will leave soon':K.mood==='expanding'?'Rich in food, pushing its borders outward':'Settled. More spare food would let it grow'}. ${Math.floor(K.wool)} wool${ships.some(o=>o.k===K.id&&o.mode==='war')?`, ${ships.filter(o=>o.k===K.id&&o.mode==='war').length} warships`:''}.</p>${sick?`<p class="small" style="color:#9fe07a">${sick} sick with plague</p>`:''}
   <h4>Jobs</h4><p class="small" style="margin:0 0 4px">Use − and + to tell the kingdom what you want more of.</p>
   ${JK.map(j=>`<div class="jr"><span><i style="background:${JOBS[j].c}"></i>${JOBS[j].n}</span><b>${K.jobs[j]||0}</b><button data-bias="${j}" data-d="-1" aria-label="Fewer ${JOBS[j].n}s">−</button><span class="dots">${[1,2,3,4].map(n=>`<s class="${K.bl[j]>=n?'on':''}"></s>`).join('')}</span><button data-bias="${j}" data-d="1" aria-label="More ${JOBS[j].n}s">+</button></div>`).join('')}
   ${others.length?`<h4>Relations</h4>${others.map(o=>`<div class="rel"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${o.color}"></i> ${o.name}${K.war.has(o.id)?' <span class="w">at war</span>':''}</span><button data-war="${o.id}">${K.war.has(o.id)?'Force peace':'Start war'}</button></div>`).join('')}`:''}
@@ -1506,10 +1676,10 @@ function refreshSide(force){
   if(pane==='inspect'){$('sel').innerHTML=selHTML();if(sel&&sel.e&&!sel.e.dead)portrait(sel.e);}
   else if(pane==='kingdoms'){const al=kingdoms.filter(K=>K.alive).sort((a,b)=>b.pop-a.pop);
     $('klist').innerHTML=al.length?al.map(K=>{const wars=[...K.war].map(i=>kingdoms[i].name);
-      return `<button class="kitem${sel&&sel.K===K?' on':''}" data-k="${K.id}"><i style="background:${K.color}"></i><span><b>${K.name}</b><small>${wars.length?`<span class="w">At war with ${wars.join(', ')}</span>`:K.hx<0?'Settlers on the move':`${Math.floor(K.food)} food, ${Math.floor(K.wood)} wood`}</small></span><em>${K.pop}</em></button>`;}).join(''):'<p class="empty">No kingdoms yet. Drop some humans on a meadow.</p>';}
+      return `<button class="kitem${sel&&sel.K===K?' on':''}" data-k="${K.id}"><i style="background:${K.color}"></i><span><b>${K.name}</b><small>${wars.length?`<span class="w">At war with ${wars.join(', ')}</span>`:K.hx<0?'Settlers on the move':`${K.land} land, ${Math.floor(K.food)} food${K.mood==='crowded'?', crowded':''}`}</small></span><em>${K.pop}</em></button>`;}).join(''):'<p class="empty">No kingdoms yet. Drop some humans on a meadow.</p>';}
   else if(pane==='world'){
     const al=kingdoms.filter(K=>K.alive),wars=al.reduce((s,K)=>s+K.war.size,0)/2,sick=humans.filter(h=>h.sick>0).length;
-    $('wstats').innerHTML=`<div><b>${humans.length}</b><span>People</span></div><div><b>${al.length}</b><span>Kingdoms</span></div><div><b>${buildings.filter(b=>b.type==='house').length}</b><span>Houses</span></div><div><b>${wars}</b><span>Wars</span></div><div><b>${fires.length}</b><span>Fires</span></div><div><b>${sick}</b><span>Sick</span></div>`;
+    $('wstats').innerHTML=`<div><b>${humans.length}</b><span>People</span></div><div><b>${al.length}</b><span>Kingdoms</span></div><div><b>${ships.length}</b><span>Ships</span></div><div><b>${wars}</b><span>Wars</span></div><div><b>${fires.length}</b><span>Fires</span></div><div><b>${sick}</b><span>Sick</span></div>`;
     for(const k of ['sheep','deer','wolf','fish'])$('w_'+k).textContent=cnt[k];drawChart();}
   else if(pane==='log'&&logDirty){logDirty=false;$('log').innerHTML=logs.slice(0,60).map(l=>`<li style="border-left-color:${l.col}"><span>Year ${l.y}</span>${l.text}</li>`).join('');}
 }
@@ -1519,7 +1689,7 @@ function refreshTop(){$('sYear').textContent='Year '+year();$('sPop').textConten
     if(lab==='Night'){c.fillStyle='#e8ecf6';c.fillRect(4,2,5,9);c.fillRect(3,3,1,7);c.fillRect(2,4,1,5);c.fillStyle='#0e1411';c.fillRect(6,2,3,7);c.fillRect(7,9,2,1);c.fillStyle='#ffffff';c.fillRect(10,2,1,1);c.fillRect(11,8,1,1);}
     else{const col=lab==='Day'?'#ffd84a':'#ff9a4a';c.fillStyle=col;c.fillRect(4,4,5,5);c.fillRect(5,3,3,7);c.fillRect(3,5,7,3);c.fillRect(6,0,1,2);c.fillRect(6,11,1,2);c.fillRect(0,6,2,1);c.fillRect(11,6,2,1);c.fillRect(2,2,1,1);c.fillRect(10,2,1,1);c.fillRect(2,10,1,1);c.fillRect(10,10,1,1);}}}
 // ---- title screen ----
-const OPT={shape:'continent',kingdoms:3,wild:1,seed:ri(1,999999)};
+const OPT={shape:'globe',kingdoms:3,wild:1,seed:ri(1,999999)};
 function markOpts(){for(const [id,key] of [['optShape','shape'],['optK','kingdoms'],['optW','wild']])for(const b of $(id).children)b.setAttribute('aria-pressed',String(String(OPT[key])===b.dataset.v));$('optSeed').value=OPT.seed;}
 function seedFrom(s){s=String(s).trim();if(/^\d+$/.test(s))return Math.max(1,parseInt(s,10)%1000000000);let h=7;for(const ch of s)h=(Math.imul(h,31)+ch.charCodeAt(0))|0;return (h>>>0)%1000000000||1;}
 function regen(){newWorld(OPT);$('contBtn').hidden=true;setSpeed(1);overview();}
@@ -1528,12 +1698,15 @@ for(const [id,key,num] of [['optShape','shape',0],['optK','kingdoms',1],['optW',
   $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;OPT[key]=num?+b.dataset.v:b.dataset.v;markOpts();regen();});
 $('reroll').addEventListener('click',()=>{OPT.seed=ri(1,999999);markOpts();regen();});
 $('optSeed').addEventListener('change',e=>{OPT.seed=seedFrom(e.target.value);markOpts();regen();});
-function openTitle(fromGame){titleOpen=true;document.body.classList.add('titling');$('title').hidden=false;$('contBtn').hidden=!fromGame;tip.hidden=true;markOpts();$('paused').hidden=true;if(!fromGame)overview();setTimeout(()=>$('startBtn').focus({preventScroll:true}),0);}
-function closeTitle(){titleOpen=false;document.body.classList.remove('titling');$('title').hidden=true;setSpeed(1);
+function openTitle(fromGame){titleOpen=true;globeOn=true;document.body.classList.add('titling');$('title').hidden=false;$('contBtn').hidden=!fromGame;tip.hidden=true;markOpts();$('paused').hidden=true;if(!fromGame)overview();setTimeout(()=>$('startBtn').focus({preventScroll:true}),0);}
+function closeTitle(){titleOpen=false;globeOn=false;document.body.classList.remove('globe');$('ghint').hidden=true;document.body.classList.remove('titling');$('title').hidden=true;setSpeed(1);
   const K0=kingdoms.filter(K=>K.alive&&K.hx>=0).sort((a,b)=>b.pop-a.pop)[0];cam.s=clamp(Math.round(3*dpr),2,8);
   if(K0)centerOn(K0.hx*8+4,K0.hy*8+4);else centerOn(WPX/2,HPX/2);setTool(kingdoms.length?'look':'human');if(!kingdoms.length){cat='life';buildTools();setTool('human');}}
 $('startBtn').addEventListener('click',closeTitle);
-$('contBtn').addEventListener('click',()=>{titleOpen=false;document.body.classList.remove('titling');$('title').hidden=true;setSpeed(speedBeforePause||1);});
+function enterGlobe(){if(globeOn)return;globeOn=true;globeRot=(cam.x+cv.width/cam.s/2)/WPX;follow=null;hover=null;document.body.classList.add('globe');$('ghint').hidden=false;tip.hidden=true;}
+function exitGlobe(p){if(!globeOn)return;globeOn=false;document.body.classList.remove('globe');$('ghint').hidden=true;cam.s=Math.max(2,Math.round(2*dpr));if(p)centerOn(p.x,p.y);}
+$('globeBtn').addEventListener('click',()=>{if(globeOn)exitGlobe(globePick(globeLayout().cx,globeLayout().cy));else enterGlobe();});
+$('contBtn').addEventListener('click',()=>{titleOpen=false;globeOn=false;document.body.classList.remove('titling');$('title').hidden=true;setSpeed(speedBeforePause||1);});
 // ---- pause menu ----
 const SETS=[['daynight','Day and night','Nights fall and towns light up'],['clouds','Cloud shadows','Shadows drift over the land'],['outlines','Character outlines','Dark edges make people and animals pop'],['borders','Kingdom borders','Coloured territory lines'],['vignette','Soft vignette','Darkens the screen edges'],['tips','Power tips','Show what a power does when you pick it']];
 function renderSets(){$('setList').innerHTML=SETS.map(([k,n,d])=>`<div class="sw"><span><b>${n}</b><small>${d}</small></span><button role="switch" aria-checked="${SET[k]}" data-set="${k}" aria-label="${n}"></button></div>`).join('');}
@@ -1549,7 +1722,7 @@ $('pause').addEventListener('click',e=>{if(e.target.id==='pause')closePause();})
 function newWorld(o){
   o=o||OPT;seed=o.seed||ri(1,999999);
   simT=0;uid=1;humans=[];animals=[];kingdoms=[];buildings=[];parts=[];bolts=[];logs=[];bld=new Array(N).fill(null);own.fill(-1);claim.fill(0);sel=null;follow=null;
-  fireT.fill(0);lavaT.fill(0);floodO.fill(-1);crater.fill(0);fires=[];lavas=[];events=[];shake=0;lastFireLog=-99;hist=[];histT=0;tK=tT=tW=tG=0;
+  fireT.fill(0);lavaT.fill(0);floodO.fill(-1);crater.fill(0);ships=[];fires=[];lavas=[];events=[];shake=0;lastFireLog=-99;hist=[];histT=0;tK=tT=tW=tG=0;
   genWorld(seed,o.shape);prepWarp();paintAll();initClouds();
   const land=[];for(let i=0;i<N;i++)if(walk(i))land.push(i);
   const w=o.wild??1,put=(kind,n,f)=>{n=Math.round(n*w);for(let k=0,tries=0;k<n&&tries<n*40;tries++){const i=pick(land);if(f&&!f(i))continue;animals.push(mkAnimal(kind,tcx(i),tcy(i)));k++;}};
@@ -1585,8 +1758,9 @@ function frame(now){
   for(const b of bolts)b.t-=rdt;if(bolts.length)bolts=bolts.filter(b=>b.t>0);
   if(flash>0)flash=Math.max(0,flash-rdt*1.6);
   if(shake>0)shake=Math.max(0,shake-rdt*1.8);
-  if(titleOpen&&!RM){const px=cam.x,py=cam.y;cam.x+=drift.x*rdt*9;cam.y+=drift.y*rdt*9;clampCam();if(cam.x===px)drift.x=-drift.x;if(cam.y===py)drift.y=-drift.y;}
-  render(now/1000);
+  if(globeOn&&!gDrag&&!RM)globeRot+=rdt*(titleOpen?.012:.007);
+  if(!globeOn&&titleOpen&&!RM){const px=cam.x,py=cam.y;cam.x+=drift.x*rdt*9;cam.y+=drift.y*rdt*9;clampCam();if(cam.x===px)drift.x=-drift.x;if(cam.y===py)drift.y=-drift.y;}
+  if(globeOn)renderGlobe(now/1000);else render(now/1000);
   if((uiT+=rdt)>.4){uiT=0;if(!titleOpen){refreshSide(false);}refreshTop();}
   requestAnimationFrame(frame);
 }
