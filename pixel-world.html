@@ -44,6 +44,11 @@ h1 canvas{width:26px;height:26px;image-rendering:pixelated}
 .tool small{font-size:13px;color:var(--mute)}
 .tool[aria-pressed=true] small{color:var(--ink)}
 .sep{height:2px;background:var(--line);margin:4px 6px;flex:none}
+.cats{display:grid;gap:3px;flex:none;margin-bottom:6px}
+.cats button{background:#16201b;border:2px solid var(--line);border-radius:6px;padding:4px 2px;font:500 13px var(--px);cursor:pointer;min-height:30px}
+.cats button[aria-selected=true]{background:var(--god);border-color:var(--god);color:#16210c}
+.cats button:focus-visible{outline:2px solid var(--god);outline-offset:1px}
+.tlist{display:flex;flex-direction:column;gap:3px}
 #stage{position:relative;min-height:0;overflow:hidden;background:#1d4a80;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
 #hint{position:absolute;left:12px;top:12px;max-width:min(420px,calc(100% - 24px));background:rgba(17,24,20,.88);border:2px solid var(--line);border-radius:8px;padding:7px 11px;pointer-events:none;font-size:14px}
@@ -112,8 +117,10 @@ h4{font:700 15px var(--px);margin:12px 0 4px}
   .only-m{display:inline-block}
   .hide-m{display:none}
   #mid{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
-  #tools{flex-direction:row;order:2;overflow-x:auto;overflow-y:hidden;border-right:0;border-top:2px solid var(--line);padding:6px max(10px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
+  #tools{flex-direction:column;gap:5px;order:2;overflow:hidden;border-right:0;border-top:2px solid var(--line);padding:6px max(10px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
   .tool{min-width:58px}
+  .cats{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+  .tlist{flex-direction:row;overflow-x:auto}
   .sep{width:2px;height:auto;margin:6px 2px}
   #side{position:absolute;left:0;right:0;bottom:0;max-height:62%;z-index:5;border-left:0;border-top:2px solid var(--god);border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .25s;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgba(0,0,0,.4)}
   #side.open{transform:none}
@@ -163,8 +170,8 @@ h4{font:700 15px var(--px);margin:12px 0 4px}
 'use strict';
 /* ================= constants ================= */
 const TS=8,MW=160,MH=110,N=MW*MH,WPX=MW*TS,HPX=MH*TS,DT=0.05,YEAR=4;
-const DEEP=0,SHAL=1,SAND=2,GRASS=3,FOREST=4,HILL=5,MOUNT=6,SNOW=7;
-const TNAME=['Deep sea','Shallows','Beach','Meadow','Forest','Hills','Mountain','Snowy peak'];
+const DEEP=0,SHAL=1,SAND=2,GRASS=3,FOREST=4,HILL=5,MOUNT=6,SNOW=7,LAVA=8,ASH=9;
+const TNAME=['Deep sea','Shallows','Beach','Meadow','Forest','Hills','Mountain','Snowy peak','Lava','Burnt land'];
 const R=Math.random,ri=(a,b)=>a+Math.floor(R()*(b-a+1)),pick=a=>a[Math.floor(R()*a.length)],clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const KCOL=['#e8443a','#3a7bfd','#f5c518','#a259ff','#ff7a1a','#14c38e','#ff4fa3','#86d13a','#22c1e0','#f2f2f2','#b07a3c','#8a2e3b'];
 const HAIR=['#2b1d14','#5a3a22','#8c5a2b','#d9b45a','#161616','#a33d1f','#e0d6c8'];
@@ -189,11 +196,13 @@ const gname=n=>{let s='';for(let i=0;i<n;i++)s+=pick(SY);return cap1(s);};
 
 /* ================= state ================= */
 const ter=new Uint8Array(N),own=new Int16Array(N),claim=new Float32Array(N);
+const fireT=new Float32Array(N),lavaT=new Float32Array(N),floodO=new Int8Array(N).fill(-1),crater=new Uint8Array(N);
+let fires=[],lavas=[],events=[],shake=0,lastFireLog=-99;
 let bld=new Array(N).fill(null);
 let humans=[],animals=[],kingdoms=[],buildings=[],parts=[],bolts=[],logs=[];
 let simT=0,uid=1,seed=1,flash=0,logDirty=true,anyDead=false;
 const cnt={sheep:0,deer:0,wolf:0,fish:0};
-const walk=i=>i>=0&&ter[i]>=SAND&&ter[i]<=HILL;
+const WALKT=[0,0,1,1,1,1,0,0,0,1];const walk=i=>i>=0&&WALKT[ter[i]]===1;
 const wet=i=>i>=0&&ter[i]<=SHAL;
 const tileAt=(x,y)=>{const tx=Math.floor(x/TS),ty=Math.floor(y/TS);return tx<0||ty<0||tx>=MW||ty>=MH?-1:ty*MW+tx;};
 const tI=e=>tileAt(e.x,e.y-1);
@@ -223,10 +232,11 @@ const oc=document.createElement('canvas');oc.width=WPX;oc.height=HPX;const octx=
 const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16));
 const TC=[
   ['#1f4f86','#22568f','#2a629e'],['#3584c4','#3b8fd0','#4d9fdc'],['#d8c182','#e8d49a','#f3e3b2'],['#559c42','#62ae4c','#73c05a'],
-  ['#468a3a','#4f9a41','#5aa84a'],['#6f9447','#81a653','#94ba63'],['#6c6862','#857f76','#a29c91'],['#6c6862','#857f76','#a29c91']
+  ['#468a3a','#4f9a41','#5aa84a'],['#6f9447','#81a653','#94ba63'],['#6c6862','#857f76','#a29c91'],['#6c6862','#857f76','#a29c91'],
+  ['#b52a16','#d9461b','#ff7a22'],['#3c3632','#4a433d','#5b534b']
 ].map(a=>a.map(rgb));
 const FOAM=rgb('#d6f0f4'),FL1=rgb('#f7e26b'),FL2=rgb('#fbf7ef'),LEAF=[rgb('#4fae4c'),rgb('#3a9140'),rgb('#2a6f32'),rgb('#6cc45a')],TRUNK=rgb('#6b4426');
-const SNOWC=[rgb('#f4f6fa'),rgb('#d8dfe9')],ROCKL=rgb('#b3ada2'),ROCKD=rgb('#5f5b55');
+const LAVAC=rgb('#5a1a0c'),SNOWC=[rgb('#f4f6fa'),rgb('#d8dfe9')],ROCKL=rgb('#b3ada2'),ROCKD=rgb('#5f5b55');
 const PINE=['...c...','..aab..','..aab..','.aaabb.','.aaabb.','aaaabbb','...t...','...t...'];
 const OAK=['..cab..','.caabb.','aaaabbb','aaaabbb','.aabbb.','..bbb..','...t...','...t...'];
 let dirty=null;
@@ -259,6 +269,8 @@ function paintTile(tx,ty){
   if(t===HILL){
     for(let py=0;py<8;py++)for(let px=0;px<8;px++){const dx=(px-3.5)/3.8,dy=(py-5)/2.8;if(dx*dx+dy*dy<1){const s=dx+dy;put(tx*8+px,ty*8+py,s<-.3?pal[2]:s>.5?pal[0]:pal[1]);}}
   }
+  if(t===ASH){for(let k=0;k<3;k++){const px=(hash(tx,ty,seed+40+k)*7)|0,py=(hash(ty,tx,seed+50+k)*6)|0;put(tx*8+px,ty*8+py+1,TRUNK);put(tx*8+px,ty*8+py,ROCKD);}}
+  if(t===LAVA){for(let k=0;k<4;k++){const px=(hash(tx,ty,seed+60+k)*7)|0,py=(hash(ty,tx,seed+70+k)*7)|0;put(tx*8+px,ty*8+py,LAVAC);put(tx*8+px+1,ty*8+py,LAVAC);}}
   if(t===MOUNT||t===SNOW){
     for(let py=0;py<8;py++)for(let px=0;px<8;px++){const w=(py+1)*.55;if(Math.abs(px-3.5)<=w){
       let c=px<3.5?ROCKL:ROCKD;if(t===SNOW&&py<4)c=px<3.5?SNOWC[0]:SNOWC[1];else if(t===MOUNT&&py<1)c=SNOWC[0];
@@ -268,7 +280,7 @@ function paintTile(tx,ty){
   if(!dirty)dirty={x0,y0,x1,y1};else{dirty.x0=Math.min(dirty.x0,x0);dirty.y0=Math.min(dirty.y0,y0);dirty.x1=Math.max(dirty.x1,x1);dirty.y1=Math.max(dirty.y1,y1);}
 }
 function setTer(i,t){
-  if(ter[i]===t)return;ter[i]=t;const tx=i%MW,ty=(i/MW)|0;
+  if(ter[i]===t)return;ter[i]=t;if(t<=SHAL)fireT[i]=0;if(t!==LAVA)lavaT[i]=0;const tx=i%MW,ty=(i/MW)|0;
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=tx+dx,y=ty+dy;if(x>=0&&y>=0&&x<MW&&y<MH&&(Math.abs(dx)+Math.abs(dy)<2))paintTile(x,y);}
   const b=bld[i];if(b&&(!walk(i)))removeBuilding(b,true);
 }
@@ -468,7 +480,7 @@ function mkAnimal(kind,x,y,age){
   return {kind,id:uid++,x,y,age:age??R()*A.life*.5,maxAge:A.life*(.8+R()*.4),hp:A.hp,maxHp:A.hp,hunger:R()*30,dir:R()<.5?1:-1,
     tx:null,ty:null,idle:R()*3,breed:5+R()*A.bi,flee:0,fx:0,fy:0,target:null,atkCD:0,wool:1,male:R()<.5,moving:false,sense:R(),dead:false};
 }
-const spd=h=>(h.age<14?9:h.job==='soldier'?14:13)*(h.hunger>=100?.7:1);
+const spd=h=>(h.age<14?9:h.job==='soldier'?14:13)*(h.hunger>=100?.7:1)*(h.sick>0?.7:1);
 function stepToward(e,tx,ty,sp,dt,ok){
   const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);if(d<.01)return true;
   const s=Math.min(d,sp*dt),nx=e.x+dx/d*s,ny=e.y+dy/d*s;
@@ -502,7 +514,7 @@ function kill(t,src,why){
   if(t.kind==='human'&&t.k>=0){const K=kingdoms[t.k];
     if(K&&K.king===t.id&&K.alive&&why==='old'){K.oldKing=`${t.male?'King':'Queen'} ${t.name}`;}
     else if(K&&K.king===t.id&&K.alive){const title=`${t.male?'King':'Queen'} ${t.name} of ${K.name}`;
-      const how=why==='old'?'died of old age':why==='bolt'?'was struck by lightning':why==='starved'?'starved':why==='drowned'?'drowned':src&&src.kind==='wolf'?'was killed by wolves':src&&src.kind==='human'?`was slain by ${src.name}${kingdoms[src.k]?' of '+kingdoms[src.k].name:''}`:'died';
+      const WHY={bolt:'was struck by lightning',lava:'was swallowed by lava',fire:'burned to death',plague:'died of plague',quake:'was crushed in an earthquake',meteor:'was killed by a meteor',tornado:'was swept away by a tornado'};const how=WHY[why]?WHY[why]:why==='old'?'died of old age':why==='bolt'?'was struck by lightning':why==='starved'?'starved':why==='drowned'?'drowned':src&&src.kind==='wolf'?'was killed by wolves':src&&src.kind==='human'?`was slain by ${src.name}${kingdoms[src.k]?' of '+kingdoms[src.k].name:''}`:'died';
       addLog(`${title} ${how}`,K);}}
 }
 
@@ -632,10 +644,14 @@ function updHuman(h,dt){
   h.age+=dt/YEAR;h.hunger+=dt*1.9;
   if(h.hunger>=92&&h.k>=0&&kingdoms[h.k]&&kingdoms[h.k].food>=1&&(kingdoms[h.k].hx<0||h.path&&h.onArrive==='found')){kingdoms[h.k].food-=1;h.hunger-=60;}
   if(h.hunger>=100){h.hunger=100;h.hp-=dt*.6;if(h.hp<=0){kill(h,null,'starved');return;}}
-  else if(h.hp<h.maxHp)h.hp=Math.min(h.maxHp,h.hp+dt*.15);
+  else if(h.hp<h.maxHp&&!(h.sick>0))h.hp=Math.min(h.maxHp,h.hp+dt*.15);
   if(h.age>h.maxAge){kill(h,null,'old');return;}
+  if(h.air>0){airStep(h,dt);return;}
+  if(h.sick>0&&sickStep(h,dt))return;
   const ti=tI(h);
-  if(!walk(ti)){const e=bfs(ti,walk,80,()=>true);if(e>=0){h.x=tcx(e);h.y=tcy(e);h.path=null;}else{kill(h,null,'drowned');return;}}
+  if(ti>=0&&ter[ti]===LAVA){kill(h,null,'lava');return;}
+  if(ti>=0&&fireT[ti]>0){h.hp-=dt*2.5;if(h.hp<=0){kill(h,null,'fire');return;}}
+  if(!walk(ti)){const e=bfs(ti,walk,300,()=>true);if(e>=0){h.x=tcx(e);h.y=tcy(e);h.path=null;}else{kill(h,null,'drowned');return;}}
   h.moving=false;if(h.atkCD>0)h.atkCD-=dt;
   if(h.chase){doChase(h,dt);return;}
   if(h.path){
@@ -652,6 +668,8 @@ function updHuman(h,dt){
 function updAnimal(a,dt){
   const A=ANI[a.kind];a.age+=dt/YEAR;
   if(a.age>a.maxAge){kill(a,null);return;}
+  if(a.air>0){airStep(a,dt);return;}
+  {const t0=tI(a);if(t0>=0&&ter[t0]===LAVA){kill(a,null);return;}if(t0>=0&&fireT[t0]>0&&a.kind!=='fish'){a.hp-=dt*2.5;if(a.hp<=0){kill(a,null);return;}}}
   const ok=a.kind==='fish'?wet:walk,ti=tI(a);
   if(!ok(ti)){const e=ti>=0?bfs(ti,ok,60,()=>true):-1;if(e>=0){a.x=tcx(e);a.y=tcy(e);}else{kill(a,null);return;}}
   a.moving=false;if(a.atkCD>0)a.atkCD-=dt;a.sense-=dt;
@@ -669,6 +687,7 @@ function updAnimal(a,dt){
   if(a.kind!=='fish'&&a.sense<=0){a.sense=.4;
     const w=nearestAnimal(a,'wolf',a.kind==='deer'?40:32);let th=w;
     if(!th&&a.kind==='deer'){th=nearestHuman(a,o=>o.age>=14,20);}
+    if(!th)th=danger(a);
     if(th){a.flee=2;a.fx=th.x;a.fy=th.y;}}
   if(a.flee>0){a.flee-=dt;const dx=a.x-a.fx,dy=a.y-a.fy,d=Math.hypot(dx,dy)||1;
     if(!stepToward(a,a.x+dx/d*10,a.y+dy/d*10,A.fsp,dt,ok))stepToward(a,a.x-dy/d*10,a.y+dx/d*10,A.fsp,dt,ok);return;}
@@ -688,6 +707,134 @@ function wanderA(a,dt,sp,ok){
   if(!stepToward(a,a.tx,a.ty,sp,dt,ok)||Math.hypot(a.tx-a.x,a.ty-a.y)<1){a.tx=null;a.idle=R()*3+(a.kind==='fish'?0:1);}
 }
 
+/* ================= nature: fire, lava, disasters ================= */
+function burnable(i){const t=ter[i];return t===FOREST||t===GRASS||(bld[i]&&bld[i].type!=='ruin'&&WALKT[t]===1);}
+function ignite(i,dur){if(i<0||i>=N||fireT[i]>0||!burnable(i)||fires.length>2500)return false;fireT[i]=dur;fires.push(i);return true;}
+function addLava(i,dur){if(i<0)return;if(ter[i]===LAVA){lavaT[i]=Math.max(lavaT[i],dur);return;}fireT[i]=0;floodO[i]=-1;setTer(i,LAVA);lavaT[i]=dur;lavas.push(i);}
+function hurtHall(b,amt){const K=kingdoms[b.k];if(!K||!K.alive){removeBuilding(b);return;}K.hallHp-=amt;burst(tcx(b.i),tcy(b.i)-6,'#9a958c',4);if(K.hallHp<=0){K.hallHp=60;removeBuilding(b,true);}}
+function wreck(b,amt){if(b.type==='hall'){hurtHall(b,amt||30);return;}removeBuilding(b);burst(tcx(b.i),tcy(b.i)-4,'#b8915c',5);
+  if(b.type!=='ruin'&&b.type!=='farm'&&walk(b.i)){const r=placeBuilding('ruin',b.tx,b.ty,-1,1);r.decay=60+R()*60;}}
+function fling(e,fx,fy,pw,dmg,why){const a=Math.atan2(e.y-fy,e.x-fx)+(R()-.5)*.8;e.air=.7+R()*.4;e.airMax=e.air;e.avx=Math.cos(a)*pw;e.avy=Math.sin(a)*pw;e.path=null;
+  if(e.kind==='human'){e.chase=null;e.act=null;e.timer=0;}e.hp-=dmg;if(e.hp<=0)kill(e,null,why);}
+function airStep(e,dt){e.air-=dt;e.x=clamp(e.x+e.avx*dt,2,WPX-2);e.y=clamp(e.y+e.avy*dt,4,HPX-2);e.lift=e.air>0?Math.sin(Math.PI*e.air/e.airMax)*14:0;e.moving=true;}
+function sickStep(h,dt){h.sick-=dt;h.hp-=dt*.5;if(h.hp<=0){kill(h,null,'plague');return true;}
+  if(h.sick<=0){h.sick=0;h.immune=true;return false;}
+  if((h.cough=(h.cough||0)-dt)<=0){h.cough=1;if(parts.length<1500)parts.push({type:'px',x:h.x+(R()-.5)*4,y:h.y-9,vx:0,vy:-8,g:0,life:.8,max:.8,col:'#8fe05a'});
+    for(const o of humans){if(o.dead||o.sick>0||o.immune||o===h)continue;if(Math.abs(o.x-h.x)<10&&Math.abs(o.y-h.y)<10&&R()<.45){o.sick=12+R()*18;o.cough=1;}}}
+  return false;}
+function danger(a){
+  for(const e of events){if(e.k==='tornado'&&Math.hypot(e.x-a.x,e.y-a.y)<60)return {x:e.x,y:e.y};if(e.k==='quake'&&Math.hypot(e.x-a.x,e.y-a.y)<90)return {x:e.x,y:e.y};}
+  const tx=Math.floor(a.x/8),ty=Math.floor(a.y/8);
+  for(let y=ty-2;y<=ty+2;y++)for(let x=tx-2;x<=tx+2;x++){if(x<0||y<0||x>=MW||y>=MH)continue;const i=y*MW+x;if(fireT[i]>0||ter[i]===LAVA)return {x:tcx(i),y:tcy(i)};}
+  return null;
+}
+function where(x,y){let best=null,bd=24;for(const K of kingdoms)if(K.alive&&K.hx>=0){const d=Math.hypot(K.hx*8-x,K.hy*8-y)/8;if(d<bd){bd=d;best=K;}}return best;}
+const place=K=>K?`near ${K.name}`:'in the wilds';
+function blast(x,y,cols,n,v){for(let k=0;k<n;k++)parts.push({type:'px',x,y,vx:(R()-.5)*v,vy:-R()*v*.8,g:120,life:.6+R()*.5,max:1.1,col:pick(cols)});}
+function natureStep(dt){
+  if(fires.length){const nf=[];
+    for(const i of fires){if(fireT[i]<=0)continue;if(!burnable(i)){fireT[i]=0;continue;}
+      fireT[i]-=dt;const x=i%MW;
+      for(const j of [x>0?i-1:-1,x<MW-1?i+1:-1,i-MW,i+MW]){if(j<0||j>=N||fireT[j]>0)continue;const t=ter[j];
+        if(t===FOREST){if(R()<dt*.2)ignite(j,2.4+R()*1.2);}else if(bld[j]&&bld[j].type!=='ruin'){if(R()<dt*.25)ignite(j,4);}else if(t===GRASS&&R()<dt*.04)ignite(j,1.2);}
+      if(R()<dt*1.2&&parts.length<1500)parts.push({type:'smoke',x:tcx(i)+(R()-.5)*6,y:tcy(i)-6,vx:(R()-.5)*5,vy:-12,g:-2,life:1.4,max:1.4,col:R()<.5?'#55504b':'#77716a'});
+      if(fireT[i]<=0){fireT[i]=0;const b=bld[i];if(b)wreck(b,25);if(ter[i]===FOREST||ter[i]===GRASS)setTer(i,ASH);}else nf.push(i);}
+    fires=nf;}
+  if(lavas.length){const nl=[];
+    for(const i of lavas){if(ter[i]!==LAVA)continue;lavaT[i]-=dt;const x=i%MW;
+      for(const j of [x>0?i-1:-1,x<MW-1?i+1:-1,i-MW,i+MW]){if(j<0||j>=N)continue;
+        if(ter[j]===FOREST||ter[j]===GRASS||bld[j]){if(R()<dt*.4)ignite(j,3);}
+        else if(wet(j)&&R()<dt*.5&&parts.length<1500)parts.push({type:'smoke',x:tcx(j),y:tcy(j)-4,vx:(R()-.5)*6,vy:-14,g:-2,life:1,max:1,col:'#e8eef2'});}
+      if(lavaT[i]<=0){setTer(i,crater[i]?MOUNT:R()<.2?MOUNT:HILL);crater[i]=0;}else nl.push(i);}
+    lavas=nl;}
+  for(const e of events)eventStep(e,dt);
+  if(events.length)events=events.filter(e=>!e.done);
+}
+function eventStep(e,dt){
+  switch(e.k){
+    case 'meteor':e.t-=dt;if(e.t<=0){e.done=true;meteorHit(e);}break;
+    case 'volcano':{
+      e.t-=dt;e.acc+=dt;e.fb+=dt;shake=Math.max(shake,.3);const cx=e.cx*8+4,cy=e.cy*8+2;
+      while(e.acc>.16){e.acc-=.16;
+        for(let k=0;k<6;k++){const s=pick(e.flow),x=s%MW,y=(s/MW)|0,d=[[1,0],[-1,0],[0,1],[0,-1]][ri(0,3)],nx=x+d[0],ny=y+d[1];
+          if(nx<0||ny<0||nx>=MW||ny>=MH)continue;const j=ny*MW+nx,dd=Math.hypot(nx-e.cx,ny-e.cy);
+          if(dd>9||ter[j]===LAVA||ter[j]===DEEP||ter[j]===SNOW||(ter[j]===MOUNT&&dd>2.5))continue;
+          addLava(j,14+R()*14);e.flow.push(j);break;}}
+      if(e.fb>.35){e.fb=0;const a=R()*6.283,r=2+R()*6,tx=e.cx+Math.round(Math.cos(a)*r),ty=e.cy+Math.round(Math.sin(a)*r);
+        if(tx>=0&&ty>=0&&tx<MW&&ty<MH){const j=ty*MW+tx,T=.9,g=120,x1=tcx(j),y1=tcy(j);
+          parts.push({type:'rock',x:cx,y:cy-4,vx:(x1-cx)/T,vy:(y1-cy+4)/T-.5*g*T,g,life:T,max:T,end:()=>{ignite(j,3);burst(x1,y1-2,'#ff8a2a',4);}});}}
+      if(parts.length<1500)for(let k=0;k<2;k++)parts.push({type:'smoke',x:cx+(R()-.5)*4,y:cy-6,vx:(R()-.5)*8,vy:-14-R()*10,g:-3,life:2+R(),max:3,col:R()<.5?'#4a4540':'#6a645d'});
+      if(e.t<=0)e.done=true;break;}
+    case 'quake':{
+      e.t-=dt;e.acc+=dt;shake=Math.max(shake,.7);
+      if(e.acc>.25){e.acc=0;
+        const near=buildings.filter(b=>b.type!=='ruin'&&Math.abs(b.tx-e.cx)<=11&&Math.abs(b.ty-e.cy)<=11);
+        if(near.length){const b=pick(near);if(b.type==='farm')b.grow=0;else if(b.type==='hall')hurtHall(b,6);else if(R()<.55)wreck(b);}
+        if(parts.length<1500)for(let k=0;k<6;k++)parts.push({type:'smoke',x:e.x+(R()-.5)*160,y:e.y+(R()-.5)*120,vx:(R()-.5)*6,vy:-6,g:0,life:1,max:1,col:'#a08a6a'});}
+      for(const h of humans){if(!h.dead&&Math.abs(h.x-e.x)<88&&Math.abs(h.y-e.y)<88&&R()<dt*.25){h.hp-=2;burst(h.x,h.y-4,'#a08a6a',2);if(h.hp<=0)kill(h,null,'quake');}}
+      if(e.t<=0){e.done=true;recomputeTerritory();}break;}
+    case 'tornado':{
+      e.t-=dt;e.a+=(R()-.5)*dt*3;e.x+=Math.cos(e.a)*22*dt;e.y+=Math.sin(e.a)*22*dt;
+      if(e.x<8||e.x>WPX-8){e.a=Math.PI-e.a;e.x=clamp(e.x,8,WPX-8);}if(e.y<8||e.y>HPX-8){e.a=-e.a;e.y=clamp(e.y,8,HPX-8);}
+      const tx=Math.floor(e.x/8),ty=Math.floor(e.y/8);
+      brushAt(tx,ty,1,i=>{if(ter[i]===FOREST&&R()<dt*3){setTer(i,GRASS);burst(tcx(i),tcy(i)-4,'#3a9140',4);}const b=bld[i];if(b&&R()<dt*2.5)wreck(b,dt*400);});
+      for(const o of humans.concat(animals)){if(o.dead||o.air>0)continue;if(Math.abs(o.x-e.x)<10&&Math.abs(o.y-e.y)<10)fling(o,e.x,e.y+4,30+R()*25,3,'tornado');}
+      if(parts.length<1500)for(let k=0;k<2;k++)parts.push({type:'px',x:e.x+(R()-.5)*14,y:e.y-R()*24,vx:(R()-.5)*50,vy:-20,g:40,life:.5,max:.5,col:pick(['#8a857c','#6b4426','#4f9a41'])});
+      if(e.t<=0)e.done=true;break;}
+    case 'flood':{
+      if(e.t>0){e.t-=dt;if(e.r<e.max){e.r=Math.min(e.max,e.r+dt*3);const r=Math.ceil(e.r);
+          for(let y=e.cy-r;y<=e.cy+r;y++)for(let x=e.cx-r;x<=e.cx+r;x++){if(x<0||y<0||x>=MW||y>=MH||(x-e.cx)**2+(y-e.cy)**2>e.r*e.r)continue;const i=y*MW+x;
+            if(floodO[i]>=0)continue;const t=ter[i];if(!(t===SAND||t===GRASS||t===FOREST||t===ASH))continue;const b=bld[i];if(b&&(b.type==='hall'||b.type==='tower'))continue;
+            floodO[i]=t;setTer(i,SHAL);e.tiles.push(i);if(R()<.25)parts.push({type:'px',x:tcx(i),y:tcy(i)-3,vx:(R()-.5)*20,vy:-20,g:60,life:.5,max:.5,col:'#d6f0f4'});}}}
+      else{const n=Math.max(1,Math.ceil(e.tiles.length*dt*.6));for(let k=0;k<n;k++){const i=e.tiles.pop();if(i==null)break;if(ter[i]===SHAL&&floodO[i]>=0)setTer(i,floodO[i]);floodO[i]=-1;}
+        if(!e.tiles.length){e.done=true;recomputeTerritory();}}
+      break;}
+  }
+}
+function meteorHit(e){
+  const ti=tileAt(e.x,e.y);if(ti<0)return;const tx=ti%MW,ty=(ti/MW)|0,water=wet(ti);
+  shake=Math.max(shake,1.4);flash=.55;
+  brushAt(tx,ty,5,i=>{const d=Math.hypot(i%MW-tx,((i/MW)|0)-ty),b=bld[i];
+    if(d<=2.7&&b)wreck(b,60);
+    if(d<=1.2){if(water)setTer(i,DEEP);else addLava(i,12+R()*10);}
+    else if(d<=2.7){if(!wet(i)&&ter[i]!==LAVA)setTer(i,ASH);}
+    else if(R()<.45)ignite(i,3);});
+  for(const o of humans.concat(animals)){if(o.dead)continue;const d=Math.hypot(o.x-e.x,o.y-e.y);if(d<26)kill(o,null,'meteor');else if(d<60)fling(o,e.x,e.y,40,3,'meteor');}
+  blast(e.x,e.y-3,water?['#d6f0f4','#4d9fdc','#ffffff']:['#ff8a2a','#ffd84a','#5a4a3a','#8a857c'],50,140);
+  recomputeTerritory();const K=where(e.x,e.y);addLog(`A meteor struck ${place(K)}`,K);
+}
+const DIS={
+  bolt(wx,wy,ti,tx,ty){
+    bolts.push({x:wx,y:wy,t:.3,seed:ri(1,1e6)});flash=.35;
+    for(const e of humans)if(Math.hypot(e.x-wx,e.y-wy)<12)kill(e,null,'bolt');
+    for(const e of animals)if(Math.hypot(e.x-wx,e.y-wy)<12)kill(e,null);
+    brushAt(tx,ty,1,i=>{const b=bld[i];if(b)wreck(b,35);ignite(i,3);});
+    burst(wx,wy-2,'#ffb02e',14);burst(wx,wy-2,'#3a3a3a',8);},
+  meteor(wx,wy){events.push({k:'meteor',x:wx,y:wy,t:.9,max:.9});},
+  volcano(wx,wy,ti,tx,ty){
+    if(ter[ti]===DEEP){nope(wx,wy);return;}
+    brushAt(tx,ty,2,i=>{if(!wet(i)||Math.hypot(i%MW-tx,((i/MW)|0)-ty)<1.5)setTer(i,MOUNT);});
+    for(const o of humans.concat(animals))if(Math.hypot(o.x-tcx(ti),o.y-tcy(ti))<20)kill(o,null,'lava');
+    crater[ti]=1;addLava(ti,45);events.push({k:'volcano',cx:tx,cy:ty,t:16,acc:0,fb:0,flow:[ti]});shake=Math.max(shake,1);
+    recomputeTerritory();const K=where(wx,wy);addLog(`A volcano erupted ${place(K)}`,K);},
+  quake(wx,wy,ti,tx,ty){
+    const a=R()*Math.PI;let off=0;
+    for(let s=-13;s<=13;s++){off+=(R()-.5)*.9;const x=Math.round(tx+Math.cos(a)*s-Math.sin(a)*off),y=Math.round(ty+Math.sin(a)*s+Math.cos(a)*off);
+      if(x<0||y<0||x>=MW||y>=MH)continue;const i=y*MW+x,l=lvl(ter[i]);
+      if(ter[i]!==LAVA&&l>=2)setTer(i,LEVEL[Math.max(1,l-2)]);
+      if(R()<.3){const j=clamp(y+ri(-1,1),0,MH-1)*MW+clamp(x+ri(-1,1),0,MW-1),m=lvl(ter[j]);if(ter[j]!==LAVA&&m>=2&&m<=4)setTer(j,LEVEL[m+1]);}}
+    events.push({k:'quake',x:wx,y:wy,cx:tx,cy:ty,t:4,acc:0});recomputeTerritory();const K=where(wx,wy);addLog(`An earthquake shook the land ${place(K)}`,K);},
+  tornado(wx,wy){events.push({k:'tornado',x:wx,y:wy,a:R()*6.283,t:14});const K=where(wx,wy);addLog(`A tornado touched down ${place(K)}`,K);},
+  fire(wx,wy,ti,tx,ty){let n=0;brushAt(tx,ty,1,i=>{if(ignite(i,3+R()*2))n++;});if(!n){nope(wx,wy);return;}
+    if(simT-lastFireLog>15){lastFireLog=simT;const K=where(wx,wy);addLog(`A wildfire started ${place(K)}`,K);}},
+  flood(wx,wy,ti,tx,ty){events.push({k:'flood',cx:tx,cy:ty,r:0,max:8,t:22,tiles:[]});const K=where(wx,wy);addLog(`A great flood rose ${place(K)}`,K);},
+  plague(wx,wy){let n=0;for(const h of humans)if(!h.dead&&!(h.sick>0)&&Math.hypot(h.x-wx,h.y-wy)<44){h.sick=14+R()*16;h.cough=R();h.immune=false;n++;}
+    for(let k=0;k<14;k++)parts.push({type:'px',x:wx+(R()-.5)*50,y:wy+(R()-.5)*36,vx:0,vy:-10,g:0,life:1.2,max:1.2,col:'#8fe05a'});
+    if(n){const K=where(wx,wy);addLog(`A plague broke out ${place(K)}`,K);}else nope(wx,wy);}
+};
+const ONCE=new Set(['meteor','volcano','quake','tornado','flood','plague']);
+const RAD={bless:4,bolt:1,meteor:3,volcano:2,flood:8,plague:5,fire:1,tornado:1,quake:0};
+
 /* ================= particles ================= */
 function burst(x,y,col,n){for(let k=0;k<n;k++)parts.push({type:'px',x,y,vx:(R()-.5)*30,vy:-R()*30,life:.5+R()*.3,max:.8,col,g:80});}
 function heart(x,y){parts.push({type:'heart',x,y,vx:0,vy:-8,life:1.4,max:1.4,g:0});}
@@ -701,6 +848,7 @@ function step(dt){
   for(const h of humans)if(!h.dead)updHuman(h,dt);
   for(const a of animals)if(!a.dead)updAnimal(a,dt);
   for(const b of buildings){if(b.type==='farm'&&b.grow<1)b.grow=Math.min(1,b.grow+dt/32);}
+  natureStep(dt);
   if((tK+=dt)>=1){tK=0;
     for(const K of kingdoms){K.nHouse=K.nFarm=K.nDock=K.nTower=0;}
     for(let j=buildings.length-1;j>=0;j--){const b=buildings[j];
@@ -710,10 +858,10 @@ function step(dt){
   if((tT+=dt)>=2){tT=0;recomputeTerritory();}
   if((tW+=dt)>=5){tW=0;warTick();}
   if((tG+=dt)>=1){tG=0;
-    for(let k=0;k<40;k++){const i=ri(0,N-1);if(ter[i]!==GRASS||bld[i]||own[i]>=0)continue;
+    for(let k=0;k<120;k++){const i=ri(0,N-1);if(ter[i]===ASH){if(R()<.6)setTer(i,GRASS);continue;}if(k>=40)continue;if(ter[i]!==GRASS||bld[i]||own[i]>=0)continue;
       const x=i%MW;let f=0;if(x>0&&ter[i-1]===FOREST)f++;if(x<MW-1&&ter[i+1]===FOREST)f++;if(i>=MW&&ter[i-MW]===FOREST)f++;if(i<N-MW&&ter[i+MW]===FOREST)f++;
       if((f&&R()<.3)||R()<.004)setTer(i,FOREST);}}
-  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.g||0)*dt;p.life-=dt;}
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.g||0)*dt;p.life-=dt;if(p.life<=0&&p.end){const f=p.end;p.end=null;f();}}
   if(parts.length)parts=parts.filter(p=>p.life>0);
   if(anyDead){anyDead=false;humans=humans.filter(h=>!h.dead);animals=animals.filter(a=>!a.dead);}
 }
@@ -721,17 +869,17 @@ function step(dt){
 /* ================= drawing sprites ================= */
 const F=(c,col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
 function drawHuman(c,h,x,y,t){
-  const K=kingdoms[h.k],shirt=K&&K.alive?K.color:'#cfc6ad',dk=K&&K.alive?K.dark:'#8d8673',d=h.dir;
+  const SK=h.sick>0?'#a9cf82':h.skin,K=kingdoms[h.k],shirt=K&&K.alive?K.color:'#cfc6ad',dk=K&&K.alive?K.dark:'#8d8673',d=h.dir;
   const P=(col,dx,dy,w,hh)=>{c.fillStyle=col;c.fillRect(d>0?x+dx:x-dx-w+1,y+dy,w,hh);};
-  if(h.age<14){P('rgba(0,0,0,.22)',-1,0,3,1);P('#3a2c24',-1,-1,1,1);P('#3a2c24',1,-1,1,1);P(shirt,-1,-3,3,2);P(h.skin,-1,-5,3,2);P(h.hair,-1,-6,3,1);return;}
+  if(h.age<14){P('rgba(0,0,0,.22)',-1,0,3,1);P('#3a2c24',-1,-1,1,1);P('#3a2c24',1,-1,1,1);P(shirt,-1,-3,3,2);P(SK,-1,-5,3,2);P(h.hair,-1,-6,3,1);return;}
   const st=h.moving?(Math.floor(t*8+h.id)&1):0,sw=h.act&&h.act!=='eat'&&(Math.floor(t*5+h.id)&1)?-1:0;
   P('rgba(0,0,0,.25)',-2,0,5,1);
   P('#3a2c24',-1,-2,1,st?1:2);P('#3a2c24',1,-2,1,st?2:1);
   P(h.job==='soldier'?'#5d636e':'#4b3a2c',-1,-3,3,1);
   P(shirt,-1,-6,3,3);P(dk,1,-6,1,3);
   if(h.job==='soldier'){P('#a7adb6',-1,-6,3,1);P(shirt,-3,-6,1,3);}
-  P(h.skin,-2,-5,1,2);P(h.skin,2,-5,1,2);
-  P(h.skin,-1,-8,3,2);P('#1b1b1b',1,-8,1,1);
+  P(SK,-2,-5,1,2);P(SK,2,-5,1,2);
+  P(SK,-1,-8,3,2);P('#1b1b1b',1,-8,1,1);
   switch(h.job){
     case 'farmer':P('#e3c35a',-2,-9,5,1);P('#e3c35a',-1,-10,3,1);P('#7a5634',3,-10+sw,1,7);P('#a9afb7',2,-10+sw,1,1);break;
     case 'fisher':P('#3d6fb6',-1,-9,3,1);P('#3d6fb6',1,-9,2,1);P('#7a5634',3,-8,1,4);P('#7a5634',4,-10,1,2);if(h.act==='fish')P('#dfe8ee',5,-10,1,9);break;
@@ -802,7 +950,7 @@ function drawBuilding(c,b,t){
 
 /* ================= camera + render ================= */
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
-let dpr=1;const cam={x:0,y:0,s:3};let hover=null,sel=null,follow=null;
+const RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;let dpr=1;const cam={x:0,y:0,s:3};let hover=null,sel=null,follow=null;
 function clampCam(){
   const vw=cv.width/cam.s,vh=cv.height/cam.s;
   cam.x=vw>=WPX?(WPX-vw)/2:clamp(cam.x,-vw*.2,WPX-vw*.8);cam.y=vh>=HPX?(HPX-vh)/2:clamp(cam.y,-vh*.2,HPX-vh*.8);
@@ -814,7 +962,7 @@ function render(t){
   flushTerrain();
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#1d4a80';ctx.fillRect(0,0,cv.width,cv.height);
   if(follow){if(follow.dead)follow=null;else{const tx=follow.x-cv.width/cam.s/2,ty=follow.y-cv.height/cam.s/2;cam.x+=(tx-cam.x)*.12;cam.y+=(ty-cam.y)*.12;clampCam();}}
-  const S=cam.s,ox=Math.round(cam.x*S),oy=Math.round(cam.y*S);
+  const S=cam.s,sk=shake>0&&!RM?shake*3*dpr:0,ox=Math.round(cam.x*S+(R()-.5)*sk*2),oy=Math.round(cam.y*S+(R()-.5)*sk*2);
   ctx.setTransform(S,0,0,S,-ox,-oy);ctx.imageSmoothingEnabled=false;
   ctx.drawImage(tc,0,0);
   const vx0=cam.x-16,vy0=cam.y-16,vx1=cam.x+cv.width/S+16,vy1=cam.y+cv.height/S+24;
@@ -823,6 +971,8 @@ function render(t){
   ctx.fillStyle='rgba(220,242,255,.55)';
   for(let y=ty0;y<=ty1;y++)for(let x=tx0;x<=tx1;x++){const i=y*MW+x;if(ter[i]<=SHAL&&hash(x,y,fr)>.965)ctx.fillRect(x*8+(hash(x,y,9)*5|0),y*8+(hash(y,x,4)*7|0),2,1);}
   ctx.drawImage(oc,0,0);
+  const fr2=Math.floor(t*6);
+  for(const i of lavas){const x=(i%MW)*8,y=((i/MW)|0)*8;if(x<vx0||x>vx1||y<vy0||y>vy1)continue;for(let k=0;k<3;k++){const h=hash(i,k,fr2);F(ctx,h>.5?'#ffd84a':'#ffb02e',x+(((h*97)|0)%7),y+(((h*53)|0)%7),1+(k&1),1);}}
   const inV=e=>e.x>vx0&&e.x<vx1&&e.y>vy0&&e.y<vy1;
   for(const b of buildings)if((b.type==='farm'||b.type==='dock'||b.type==='ruin')&&b.prog>=1&&inV({x:b.tx*8,y:b.ty*8}))drawBuilding(ctx,b,t);
   for(const a of animals)if(a.kind==='fish'&&inV(a))drawAnimal(ctx,a,Math.round(a.x),Math.round(a.y),t);
@@ -831,21 +981,34 @@ function render(t){
   for(const a of animals)if(a.kind!=='fish'&&inV(a))L.push({y:a.y,a});
   for(const h of humans)if(inV(h))L.push({y:h.y,h});
   L.sort((p,q)=>p.y-q.y);
-  for(const o of L){if(o.b)drawBuilding(ctx,o.b,t);else if(o.a)drawAnimal(ctx,o.a,Math.round(o.a.x),Math.round(o.a.y),t);else drawHuman(ctx,o.h,Math.round(o.h.x),Math.round(o.h.y),t);}
-  for(const p of parts){ctx.globalAlpha=clamp(p.life/p.max,0,1);
+  for(const o of L){if(o.b)drawBuilding(ctx,o.b,t);else if(o.a)drawAnimal(ctx,o.a,Math.round(o.a.x),Math.round(o.a.y-(o.a.lift||0)),t);else drawHuman(ctx,o.h,Math.round(o.h.x),Math.round(o.h.y-(o.h.lift||0)),t);}
+  const fr3=Math.floor(t*10);
+  for(const i of fires){const x=(i%MW)*8,y=((i/MW)|0)*8;if(x<vx0||x>vx1||y<vy0||y>vy1)continue;
+    for(let k=0;k<4;k++){const hh=2+((hash(i,k,fr3)*6)|0),fx=x+k*2;F(ctx,'#e2483a',fx,y+8-hh,2,hh);F(ctx,'#ff8a2a',fx,y+9-hh,2,Math.max(1,hh-2));F(ctx,'#ffd84a',fx+(k&1),y+7,1,1);}}
+  for(const p of parts){ctx.globalAlpha=p.type==='rock'?1:clamp(p.life/p.max,0,1);
     if(p.type==='px')F(ctx,p.col,Math.round(p.x),Math.round(p.y),1,1);
     else if(p.type==='heart'){const x=Math.round(p.x)-2,y=Math.round(p.y);F(ctx,'#ff5f8f',x,y,2,1);F(ctx,'#ff5f8f',x+3,y,2,1);F(ctx,'#ff5f8f',x,y+1,5,1);F(ctx,'#ff5f8f',x+1,y+2,3,1);F(ctx,'#ff5f8f',x+2,y+3,1,1);}
     else if(p.type==='spark'){F(ctx,p.col,Math.round(p.x),Math.round(p.y)-1,1,3);F(ctx,p.col,Math.round(p.x)-1,Math.round(p.y),3,1);}
+    else if(p.type==='smoke')F(ctx,p.col,Math.round(p.x),Math.round(p.y),2,2);
+    else if(p.type==='rock'){F(ctx,'#ff8a2a',Math.round(p.x)-1,Math.round(p.y)-1,3,3);F(ctx,'#ffd84a',Math.round(p.x),Math.round(p.y)-1,1,1);}
     else if(p.type==='line'){ctx.strokeStyle=p.col;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x2,p.y2);ctx.stroke();}}
   ctx.globalAlpha=1;
   // selection
   const se=sel&&sel.e&&!sel.e.dead?sel.e:null;
   if(se){const bob=Math.floor(t*4)&1,x=Math.round(se.x),y=Math.round(se.y)-(se.kind==='human'?17:14)-bob;F(ctx,'#b6f24a',x-2,y,5,1);F(ctx,'#b6f24a',x-1,y+1,3,1);F(ctx,'#b6f24a',x,y+2,1,1);}
   if(sel&&sel.K&&sel.K.alive&&sel.K.hx>=0){const x=sel.K.hx*8+4,y=sel.K.hy*8-22-(Math.floor(t*4)&1);F(ctx,'#b6f24a',x-2,y,5,1);F(ctx,'#b6f24a',x-1,y+1,3,1);F(ctx,'#b6f24a',x,y+2,1,1);}
+  for(const e of events){
+    if(e.k==='meteor'){const q=1-e.t/e.max,mx=e.x+140*(1-q),my=e.y-180*(1-q);
+      F(ctx,'rgba(0,0,0,.3)',Math.round(e.x-1-q*3),Math.round(e.y-1),Math.round(2+q*6),2);
+      ctx.strokeStyle='rgba(255,170,60,.85)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mx+24,my-30);ctx.lineTo(mx,my);ctx.stroke();
+      F(ctx,'#ff8a2a',Math.round(mx)-2,Math.round(my)-2,5,5);F(ctx,'#ffd84a',Math.round(mx)-1,Math.round(my)-1,3,3);}
+    else if(e.k==='tornado'){F(ctx,'rgba(0,0,0,.25)',Math.round(e.x)-8,Math.round(e.y),16,2);
+      for(let k=0;k<12;k++){const w=2+k*1.1,yy=e.y-k*2.6,xx=e.x+Math.sin(t*9+k*.7)*(1+k*.25);ctx.fillStyle=k%2?'rgba(160,158,154,.9)':'rgba(112,110,112,.9)';ctx.fillRect(Math.round(xx-w),Math.round(yy)-3,Math.round(w*2),3);}}
+  }
   // bolts
   for(const b of bolts){ctx.strokeStyle='#f6ffd8';ctx.lineWidth=2;ctx.beginPath();let x=b.x,y=b.y-120;ctx.moveTo(x,y);while(y<b.y){y+=10;x+=(hash(x|0,y|0,b.seed)-.5)*14;ctx.lineTo(y>=b.y?b.x:x,Math.min(y,b.y));}ctx.stroke();}
   // brush
-  if(hover&&tool!=='look'){const r=tool==='bless'?4:tool==='bolt'||tool==='raise'||tool==='lower'||tool==='tree'?1:0;
+  if(hover&&tool!=='look'){const r=PAINT[tool]!=null||tool==='raise'||tool==='lower'?bsz:(RAD[tool]||0);
     ctx.strokeStyle='rgba(182,242,74,.9)';ctx.lineWidth=1/S*Math.max(1,Math.round(S/3));ctx.strokeRect((hover.tx-r)*8,(hover.ty-r)*8,(2*r+1)*8,(2*r+1)*8);}
   ctx.setTransform(1,0,0,1,0,0);
   if(flash>0){ctx.fillStyle=`rgba(240,255,220,${flash})`;ctx.fillRect(0,0,cv.width,cv.height);}
@@ -854,43 +1017,56 @@ function render(t){
 /* ================= god powers ================= */
 const TOOLS=[
   {id:'look',n:'Look',d:'Drag to move around. Tap a person, animal or castle to inspect it and give jobs.'},
-  {id:'human',n:'Human',d:'Drop people on land. Alone they found a kingdom. Near one, they join it.'},
-  {id:'sheep',n:'Sheep',d:'Shepherds shear them for wool, which helps babies arrive.'},
-  {id:'deer',n:'Deer',d:'Live in forests. Hunters bring them home as meat.'},
-  {id:'wolf',n:'Wolf',d:'Hunt sheep and deer. Very hungry wolves attack people.'},
-  {id:'fish',n:'Fish',d:'Drop into water. Fishers catch them for food.'},
-  {sep:1},
-  {id:'tree',n:'Forest',d:'Grow trees. Lumberjacks cut them for wood to build houses.'},
-  {id:'raise',n:'Raise',d:'Lift the land: sea to beach, meadow to hills, hills to mountains.'},
-  {id:'lower',n:'Lower',d:'Sink the land. Lower a shore to flood it.'},
-  {id:'bless',n:'Bless',d:'Ripen crops, heal people and gift food to a kingdom.'},
-  {id:'bolt',n:'Smite',d:'Lightning. Kills what it hits and burns buildings.'}
+  {id:'human',cat:'life',n:'Human',d:'Drop people on land. Alone they found a kingdom. Near one, they join it.'},
+  {id:'sheep',cat:'life',n:'Sheep',d:'Shepherds shear them for wool, which helps babies arrive.'},
+  {id:'deer',cat:'life',n:'Deer',d:'Live in forests. Hunters bring them home as meat.'},
+  {id:'wolf',cat:'life',n:'Wolf',d:'Hunt sheep and deer. Very hungry wolves attack people.'},
+  {id:'fish',cat:'life',n:'Fish',d:'Drop into water. Fishers catch them for food.'},
+  {id:'bless',cat:'life',n:'Bless',d:'Ripen crops, heal and cure people, put out fires and gift food.'},
+  {id:'raise',cat:'land',n:'Raise',d:'Lift the land one step: sea to beach, meadow to hills, hills to mountains.'},
+  {id:'lower',cat:'land',n:'Lower',d:'Sink the land one step. Lower a shore to let the sea in.'},
+  {id:'p_water',cat:'land',n:'Water',d:'Paint water. Wide strokes turn deep in the middle.'},
+  {id:'p_sand',cat:'land',n:'Beach',d:'Paint sand. People can walk and build on it.'},
+  {id:'p_grass',cat:'land',n:'Meadow',d:'Paint meadow, the only land farmers can plow.'},
+  {id:'p_forest',cat:'land',n:'Forest',d:'Paint forest: wood for builders, home for deer.'},
+  {id:'p_hill',cat:'land',n:'Hills',d:'Paint hills. Walkable, but no fields.'},
+  {id:'p_mount',cat:'land',n:'Mountain',d:'Paint mountains. Nobody can cross them, so they make natural borders.'},
+  {id:'p_snow',cat:'land',n:'Snow',d:'Paint snowy peaks.'},
+  {id:'bolt',cat:'dis',n:'Lightning',d:'Kills what it hits, smashes buildings and sets things alight.'},
+  {id:'meteor',cat:'dis',n:'Meteor',d:'A meteor falls and leaves a burning crater. In the sea it makes a deep hole.'},
+  {id:'volcano',cat:'dis',n:'Volcano',d:'Lava pours out, burns forests and cools into rock. On a coast it builds new land.'},
+  {id:'quake',cat:'dis',n:'Quake',d:'Splits the ground along a fault and knocks buildings down.'},
+  {id:'tornado',cat:'dis',n:'Tornado',d:'A twister wanders off on its own, tearing up trees and flinging creatures.'},
+  {id:'fire',cat:'dis',n:'Wildfire',d:'Set land alight. Drag to spread it. It races through forests.'},
+  {id:'flood',cat:'dis',n:'Flood',d:'Water rises over low land, washing away fields and houses, then drains.'},
+  {id:'plague',cat:'dis',n:'Plague',d:'Sickens people nearby. It spreads fastest in crowded towns. Bless cures it.'}
 ];
 let tool='look',hintT=0;
 const LEVEL=[DEEP,SHAL,SAND,GRASS,HILL,MOUNT,SNOW];
-function lvl(t){return t===FOREST?3:LEVEL.indexOf(t);}
+function lvl(t){return t===FOREST||t===ASH?3:t===LAVA?5:LEVEL.indexOf(t);}
+let bsz=1;
+const PAINT={p_water:SHAL,p_sand:SAND,p_grass:GRASS,p_forest:FOREST,p_hill:HILL,p_mount:MOUNT,p_snow:SNOW};
+function brushAt(tx,ty,r,fn){const r2=r*r+r;for(let y=ty-r;y<=ty+r;y++)for(let x=tx-r;x<=tx+r;x++)if(x>=0&&y>=0&&x<MW&&y<MH&&(x-tx)**2+(y-ty)**2<=r2)fn(y*MW+x);}
 function applyTool(wx,wy){
   const ti=tileAt(wx,wy);if(ti<0)return;const tx=ti%MW,ty=(ti/MW)|0;
-  const brush=(r,fn)=>{for(let y=ty-r;y<=ty+r;y++)for(let x=tx-r;x<=tx+r;x++)if(x>=0&&y>=0&&x<MW&&y<MH&&(x-tx)**2+(y-ty)**2<=r*r+1)fn(y*MW+x);};
+  const brush=(r,fn)=>brushAt(tx,ty,r,fn);
   const sx=wx,sy=Math.floor(wy/8)*8+5+(R()*2|0);
+  if(PAINT[tool]!=null){const T=PAINT[tool];
+    brush(bsz,i=>{if(T===FOREST&&bld[i])return;floodO[i]=-1;crater[i]=0;setTer(i,T);});
+    if(T===SHAL)brush(bsz+1,i=>{if(ter[i]!==SHAL)return;const x=i%MW,y=(i/MW)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<MW&&yy<MH&&!wet(yy*MW+xx))return;}setTer(i,DEEP);});
+    recomputeTerritory();return;}
+  if(DIS[tool]){DIS[tool](wx,wy,ti,tx,ty);return;}
   switch(tool){
     case 'human':if(walk(ti)&&humans.length<700){const h=mkHuman(sx,sy,-1,ri(17,30));humans.push(h);spark(sx,sy-6);}else nope(wx,wy);break;
     case 'sheep':case 'deer':case 'wolf':if(walk(ti)){animals.push(mkAnimal(tool,sx,sy,ANI[tool].adult+1+R()*4));spark(sx,sy-6);}else nope(wx,wy);break;
     case 'fish':if(wet(ti)){for(let k=0;k<3;k++)animals.push(mkAnimal('fish',sx+(R()-.5)*6,sy,2));spark(sx,sy-4);}else nope(wx,wy);break;
-    case 'tree':brush(1,i=>{if((ter[i]===GRASS||ter[i]===SAND)&&!bld[i])setTer(i,FOREST);});break;
-    case 'raise':brush(1,i=>{const l=lvl(ter[i]);if(l<6)setTer(i,LEVEL[l+1]);});recomputeTerritory();break;
-    case 'lower':brush(1,i=>{const l=lvl(ter[i]);if(l>0)setTer(i,LEVEL[l-1]);});recomputeTerritory();break;
+    case 'raise':brush(bsz,i=>{const l=lvl(ter[i]);if(l<6)setTer(i,LEVEL[l+1]);});recomputeTerritory();break;
+    case 'lower':brush(bsz,i=>{const l=lvl(ter[i]);if(l>0)setTer(i,LEVEL[l-1]);});recomputeTerritory();break;
     case 'bless':{
-      brush(4,i=>{const b=bld[i];if(b&&b.type==='farm')b.grow=1;});
-      for(const h of humans)if(Math.hypot(h.x-wx,h.y-wy)<36){h.hp=h.maxHp;h.hunger=0;}
+      brush(4,i=>{const b=bld[i];if(b&&b.type==='farm')b.grow=1;fireT[i]=0;});
+      for(const h of humans)if(Math.hypot(h.x-wx,h.y-wy)<36){h.hp=h.maxHp;h.hunger=0;h.sick=0;}
       const k=own[ti];if(k>=0&&kingdoms[k].alive)kingdoms[k].food+=20;
       for(let n=0;n<14;n++)parts.push({type:'spark',x:wx+(R()-.5)*60,y:wy+(R()-.5)*50,vx:0,vy:-12,life:1+R(),max:2,col:'#fff4a0'});break;}
-    case 'bolt':{
-      bolts.push({x:wx,y:wy,t:.3,seed:ri(1,1e6)});flash=.35;
-      for(const e of humans)if(Math.hypot(e.x-wx,e.y-wy)<12)kill(e,null,'bolt');
-      for(const e of animals)if(Math.hypot(e.x-wx,e.y-wy)<12)kill(e,null);
-      brush(1,i=>{if(ter[i]===FOREST)setTer(i,GRASS);const b=bld[i];if(b){if(b.type==='hall'){const K=kingdoms[b.k];if(K){K.hallHp-=35;if(K.hallHp<=0)removeBuilding(b,true);}}else removeBuilding(b);}});
-      burst(wx,wy-2,'#ffb02e',14);burst(wx,wy-2,'#3a3a3a',8);break;}
   }
 }
 function spark(x,y){for(let k=0;k<6;k++)parts.push({type:'spark',x:x+(R()-.5)*10,y:y+(R()-.5)*8,vx:0,vy:-10,life:.6+R()*.4,max:1,col:'#b6f24a'});}
@@ -926,7 +1102,7 @@ cv.addEventListener('pointermove',e=>{
   if(!drag)return;
   if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>5)drag.moved=true;
   if(drag.pan){if(drag.moved){follow=null;cam.x=drag.cx-(e.clientX-drag.sx)*dpr/cam.s;cam.y=drag.cy-(e.clientY-drag.sy)*dpr/cam.s;clampCam();}}
-  else{const now=performance.now(),terra=tool==='raise'||tool==='lower'||tool==='tree';
+  else if(!ONCE.has(tool)){const now=performance.now(),terra=tool==='raise'||tool==='lower'||tool==='fire'||PAINT[tool]!=null;
     if((terra&&ti!==drag.lt)||(!terra&&now-drag.last>(tool==='bolt'?350:110))){applyTool(w.x,w.y);drag.last=now;drag.lt=ti;}}
 });
 const endPtr=e=>{
@@ -960,27 +1136,55 @@ const PIX={
   raise:['.....v......','....vvv.....','...vvvvv....','.....v......','.....v......','............','....ggg.....','...gggdd....','..gggggdd...','.ggggggddd..','sssssssssss.','............'],
   lower:['.....v......','.....v......','...vvvvv....','....vvv.....','.....v......','............','sss.....sss.','sss.....sss.','.ssbbbbbss..','..sbbbbbs...','...bbbbb....','............'],
   bless:['.....y......','.....y......','....yyy.....','yyyyyWyyyy..','....yyy.....','.....y......','.....y.....y','..........yy','.y........y.','yyy.........','.y..........','............'],
+  meteor:['..........y.','.........yf.','........yf..','.......ff...','....rff.....','...rrfy.....','..rrffyy....','..rffyyy....','...ryyy.....','............','............','............'],
+  volcano:['....k..k....','...k.kk.k...','.....ff.....','....frrf....','....qffq....','...qqrqqq...','...qqfqqq...','..qqqrqqqq..','..qqqfqqqq..','.qqqqqqqqqq.','qqqqqqqqqqqq','............'],
+  quake:['............','..q......q..','.qq..qq..qq.','............','ggggggzggggg','nnnnnzznnnnn','nnnnnzznnnnn','nnnzzznnnnnn','nnnznnnnnnnn','nnnzznnnnnnn','nnnnznnnnnnn','............'],
+  tornado:['kkkkkkkkkk..','.qqqqqqqqq..','..kkkkkkk...','...qqqqq....','....kkkk....','....qqq.....','.....kk.....','.....q......','....k.......','....q.......','...n.n......','..nnnnn.....'],
+  fire:['.....r......','....rr......','....rfr..r..','...rffr.rr..','..rrfyfrrfr.','..rffyyffr..','.rfyyyyyfr..','.rfyyWyyfr..','..rfyyyfr...','...rrrrr....','..nnnnnnn...','............'],
+  flood:['............','..L.....L...','.LBL...LBL..','LBBBL.LBBBL.','BBBBBBBBBBBB','BLBBBBLBBBBB','BBBBBBBBBBBB','BBBLBBBBBLBB','BBBBBBBBBBBB','BBBBBBBBBBBB','............','............'],
+  plague:['...GGGGGG...','..GGGGGGGG..','.GGGGGGGGGG.','.GGzzGGzzGG.','.GGzzGGzzGG.','.GGGGzzGGGG.','..GGGGGGGG..','...GzGzGG...','...GGGGGG...','.G........G.','G.G......G.G','............'],
   bolt:['......yyy...','.....yyy....','....yyy.....','...yyyyyy...','......yy....','.....yy.....','....yy......','...yy.......','..y.........','.y..........','............','............']
 };
-const PC={x:'#e9e2cf',w:'#9fd3ff',b:'#ffffff',o:'#8a6236',g:'#4fae4c',d:'#2a6f32',t:'#6b4426',v:'#b6f24a',s:'#d8c182',y:'#ffd84a',W:'#ffffff'};
+const PC={x:'#e9e2cf',w:'#9fd3ff',b:'#ffffff',o:'#8a6236',g:'#4fae4c',d:'#2a6f32',t:'#6b4426',v:'#b6f24a',s:'#d8c182',y:'#ffd84a',W:'#ffffff',f:'#ff8a2a',r:'#e2483a',k:'#5a5550',q:'#8a857c',n:'#7c5130',z:'#2b1d14',G:'#7bd85a',B:'#3b8fd0',L:'#9fd3ff'};
 function drawPix(c,rows,ox,oy){rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]!=='.'){c.fillStyle=PC[r[x]];c.fillRect(ox+x,oy+y,1,1);}});}
+function terrIcon(c,t){const pal=TC[t];
+  for(let y=1;y<13;y++)for(let x=1;x<13;x++){const n=hash(x>>1,y>>1,t+5)*.6+hash(x,y,t)*.4;c.fillStyle=`rgb(${n<.3?pal[0]:n>.75?pal[2]:pal[1]})`;c.fillRect(x,y,1,1);}
+  if(t===FOREST)PINE.forEach((r,y)=>{for(let x=0;x<7;x++){const ch=r[x];if(ch==='.')continue;c.fillStyle=`rgb(${ch==='t'?TRUNK:ch==='a'?LEAF[0]:ch==='b'?LEAF[2]:LEAF[3]})`;c.fillRect(x+3,y+3,1,1);}});
+  if(t===HILL)for(let y=0;y<12;y++)for(let x=0;x<12;x++){const dx=(x-5.5)/5,dy=(y-8)/3.6;if(dx*dx+dy*dy<1){c.fillStyle=`rgb(${dx+dy<-.3?pal[2]:dx+dy>.5?pal[0]:pal[1]})`;c.fillRect(x+1,y+1,1,1);}}
+  if(t===MOUNT||t===SNOW)for(let y=0;y<11;y++)for(let x=0;x<12;x++){if(Math.abs(x-5.5)<=(y+1)*.55){c.fillStyle=`rgb(${(t===SNOW&&y<5)||y<1?(x<5.5?SNOWC[0]:SNOWC[1]):x<5.5?ROCKL:ROCKD})`;c.fillRect(x+1,y+2,1,1);}}
+}
 function toolIcon(id){
   return iconCanvas(c=>{
     if(PIX[id]){drawPix(c,PIX[id],1,1);return;}
+    if(PAINT[id]!=null){terrIcon(c,PAINT[id]);return;}
     if(id==='human')drawHuman(c,{age:25,job:'farmer',dir:1,skin:'#f1c6a0',hair:'#5a3a22',male:true,k:-1,id:0},7,13,0);
     else if(id==='fish'){c.fillStyle='#3b8fd0';c.fillRect(0,4,14,10);drawAnimal(c,{kind:'fish',dir:1,age:5,id:1},7,10,0);drawAnimal(c,{kind:'fish',dir:-1,age:5,id:3},6,13,0);}
     else drawAnimal(c,{kind:id,dir:1,age:9,id:0,male:true,wool:1},id==='wolf'?8:6,12,0);
   });
 }
 const tb=$('tools');
-for(const T of TOOLS){
-  if(T.sep){const s=document.createElement('div');s.className='sep';tb.appendChild(s);continue;}
-  const b=document.createElement('button');b.className='tool';b.dataset.t=T.id;b.title=T.d;b.setAttribute('aria-pressed',String(T.id===tool));
-  b.appendChild(toolIcon(T.id));const s=document.createElement('small');s.textContent=T.n;b.appendChild(s);tb.appendChild(b);
+const CATS=[['life','Life'],['land','Land'],['dis','Disasters']];let cat='life';
+const icons={};const icon=id=>icons[id]||(icons[id]=toolIcon(id));
+function toolBtn(id,label,title){const b=document.createElement('button');b.className='tool';b.dataset.t=id;b.title=title;b.setAttribute('aria-pressed',String(id===tool));
+  b.appendChild(icon(id));const s=document.createElement('small');s.textContent=label;b.appendChild(s);return b;}
+function buildTools(){
+  tb.innerHTML='';const cats=document.createElement('div');cats.className='cats';cats.setAttribute('role','tablist');
+  cats.innerHTML=CATS.map(([id,n])=>`<button role="tab" data-cat="${id}" aria-selected="${id===cat}">${n}</button>`).join('');
+  const list=document.createElement('div');list.className='tlist';
+  list.appendChild(toolBtn('look','Look',TOOLS[0].d));
+  for(const T of TOOLS)if(T.cat===cat)list.appendChild(toolBtn(T.id,T.n,T.d));
+  if(cat==='land'){const b=document.createElement('button');b.className='tool';b.dataset.size='1';b.title='Brush size for painting and raising land';
+    b.appendChild(iconCanvas(c=>{const n=[2,5,8,12][bsz],o=Math.floor(7-n/2);c.fillStyle='#b6f24a';c.fillRect(o,o,n,n);if(n>4){c.fillStyle='#18221d';c.fillRect(o+1,o+1,n-2,n-2);}}));
+    const s=document.createElement('small');s.textContent='Size '+['S','M','L','XL'][bsz];b.appendChild(s);list.appendChild(b);}
+  tb.appendChild(cats);tb.appendChild(list);
 }
-function setTool(id){tool=id;for(const b of tb.querySelectorAll('.tool'))b.setAttribute('aria-pressed',String(b.dataset.t===id));
+function setTool(id){tool=id;for(const b of tb.querySelectorAll('.tool[data-t]'))b.setAttribute('aria-pressed',String(b.dataset.t===id));
   const T=TOOLS.find(t=>t.id===id),hn=$('hint');hn.innerHTML=`<b>${T.n}</b>${T.d}`;hn.hidden=false;clearTimeout(hintT);hintT=setTimeout(()=>{hn.hidden=true;},7000);cv.style.cursor=id==='look'?'grab':'crosshair';}
-tb.addEventListener('click',e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t);});
+tb.addEventListener('click',e=>{
+  const c=e.target.closest('[data-cat]');if(c){cat=c.dataset.cat;buildTools();return;}
+  const z=e.target.closest('[data-size]');if(z){bsz=(bsz+1)%4;buildTools();return;}
+  const b=e.target.closest('.tool');if(b)setTool(b.dataset.t);});
+buildTools();
 {const lg=$('logo').getContext('2d');drawPix(lg,PIX.bless,0,0);}
 const wildDiv=$('wild');
 wildDiv.innerHTML=['sheep','deer','wolf','fish'].map(k=>`<div data-w="${k}"></div>`).join('');
@@ -1016,7 +1220,7 @@ function selHTML(){
     const ruler=ok&&K.king===e.id?`${e.male?'King':'Queen'} of ${K.name}`:`${role}${ok?' of '+K.name:''}`;
     return `<div class="card"><div class="who"><canvas id="port" width="13" height="16"></canvas><div><h3>${e.name}</h3><p>${ruler}, ${Math.floor(e.age)} years old</p></div></div>
     <p class="doing">${doing(e)}</p>${bar('Health',e.hp/e.maxHp,'#7bd85a')}${bar('Hunger',e.hunger/100,'#f0a33c')}
-    ${e.carry?`<p class="small">Carrying ${e.carry.n} ${e.carry.t}</p>`:''}
+    ${e.carry?`<p class="small">Carrying ${e.carry.n} ${e.carry.t}</p>`:''}${e.sick>0?'<p class="small" style="color:#9fe07a">Sick with plague. Bless to cure.</p>':''}
     ${e.age>=14&&ok?`<h4>Job</h4><div class="jobs"><button data-job="auto" aria-pressed="${!e.locked}">Auto</button>${JK.map(j=>`<button data-job="${j}" aria-pressed="${e.locked&&e.job===j}"><i style="background:${JOBS[j].c}"></i>${JOBS[j].n}</button>`).join('')}</div><p class="small">Auto lets the kingdom decide. Picking a job locks it.</p>`:''}
     <div class="row"><button class="btn" data-act="follow">${follow===e?'Stop following':'Follow'}</button>${ok?`<button class="btn" data-act="kingdom">See ${K.name}</button>`:''}</div></div>`;
   }
@@ -1028,10 +1232,10 @@ function selHTML(){
 }
 function kingdomHTML(K){
   if(!K.alive)return `<div class="card"><h3 style="font:700 20px var(--px);margin:0">${K.name} is no more</h3></div>`;
-  const others=kingdoms.filter(o=>o.alive&&o!==K);
+  const others=kingdoms.filter(o=>o.alive&&o!==K),sick=humans.filter(h=>h.k===K.id&&h.sick>0).length;
   return `<div class="card" style="border-color:${K.color}"><div class="who"><div><h3 style="color:${K.color}">${K.name}</h3><p>${rulerTitle(K)}, founded year ${K.born}</p></div></div>
   <div class="res"><div><b>${K.pop}</b><span>of ${3+K.nHouse*4} homes</span></div><div><b>${Math.floor(K.food)}</b><span>Food</span></div><div><b>${Math.floor(K.wood)}</b><span>Wood</span></div>
-  <div><b>${Math.floor(K.wool)}</b><span>Wool</span></div><div><b>${K.nHouse}</b><span>Houses</span></div><div><b>${K.nFarm}</b><span>Fields</span></div></div>
+  <div><b>${Math.floor(K.wool)}</b><span>Wool</span></div><div><b>${K.nHouse}</b><span>Houses</span></div><div><b>${K.nFarm}</b><span>Fields</span></div></div>${sick?`<p class="small" style="color:#9fe07a">${sick} sick with plague</p>`:''}
   <h4>Jobs</h4><p class="small" style="margin:0 0 4px">Use − and + to tell the kingdom what you want more of.</p>
   ${JK.map(j=>`<div class="jr"><span><i style="background:${JOBS[j].c}"></i>${JOBS[j].n}</span><b>${K.jobs[j]||0}</b><button data-bias="${j}" data-d="-1" aria-label="Fewer ${JOBS[j].n}s">−</button><span class="dots">${[1,2,3,4].map(n=>`<s class="${K.bl[j]>=n?'on':''}"></s>`).join('')}</span><button data-bias="${j}" data-d="1" aria-label="More ${JOBS[j].n}s">+</button></div>`).join('')}
   ${others.length?`<h4>Relations</h4>${others.map(o=>`<div class="rel"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${o.color}"></i> ${o.name}${K.war.has(o.id)?' <span class="w">at war</span>':''}</span><button data-war="${o.id}">${K.war.has(o.id)?'Force peace':'Start war'}</button></div>`).join('')}`:''}
@@ -1062,7 +1266,7 @@ function refreshTop(){$('sYear').textContent=year();$('sPop').textContent=humans
 
 /* ================= world setup ================= */
 function newWorld(){
-  seed=ri(1,1e6);simT=0;uid=1;humans=[];animals=[];kingdoms=[];buildings=[];parts=[];bolts=[];logs=[];bld=new Array(N).fill(null);own.fill(-1);claim.fill(0);sel=null;follow=null;
+  seed=ri(1,1e6);simT=0;uid=1;humans=[];animals=[];kingdoms=[];buildings=[];parts=[];bolts=[];logs=[];bld=new Array(N).fill(null);own.fill(-1);claim.fill(0);sel=null;follow=null;fireT.fill(0);lavaT.fill(0);floodO.fill(-1);crater.fill(0);fires=[];lavas=[];events=[];shake=0;lastFireLog=-99;
   genWorld(seed);paintAll();
   const land=[];for(let i=0;i<N;i++)if(walk(i))land.push(i);
   const put=(kind,n,f)=>{for(let k=0,tries=0;k<n&&tries<n*40;tries++){const i=pick(land);if(f&&!f(i))continue;animals.push(mkAnimal(kind,tcx(i),tcy(i)));k++;}};
@@ -1103,6 +1307,7 @@ function frame(now){
   if(speed>0){acc+=rdt*speed;let n=0;while(acc>=DT&&n<40){step(DT);acc-=DT;n++;}if(n>=40)acc=0;}
   for(const b of bolts)b.t-=rdt;if(bolts.length)bolts=bolts.filter(b=>b.t>0);
   if(flash>0)flash=Math.max(0,flash-rdt*1.6);
+  if(shake>0)shake=Math.max(0,shake-rdt*1.8);
   render(now/1000);
   if((uiT+=rdt)>.4){uiT=0;refreshSide(false);refreshTop();}
   requestAnimationFrame(frame);
