@@ -1,0 +1,1993 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ragdoll Room</title>
+<style>
+:root{--bg:#0d0f13;--panel:#15171d;--chip:#1d2027;--line:#2a2d36;--ink:#e8e9ee;--mute:#8a8f9c;--accent:#ffcf4a;--good:#4ade80;--warn:#facc15;--bad:#ef4444}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:600 13px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#app{display:flex;flex-direction:column;height:100%;height:100dvh}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#111318}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+#hud{position:absolute;left:12px;bottom:10px;font-size:12px;color:#c9ccd4;pointer-events:none;text-shadow:0 1px 2px #000}
+#hud b{color:#fff}
+#toast{position:absolute;left:50%;top:40%;transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:6px 12px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#hint{position:absolute;left:16px;top:14px;max-width:min(360px,calc(100% - 300px));color:#d7dae2;pointer-events:none;transition:opacity .6s;font-weight:500;font-size:12px;line-height:1.45;background:rgba(10,12,16,.6);border:1px solid #2a2d36;padding:8px 11px;border-radius:10px}
+#hint b{color:#fff}
+/* vitals sheet */
+#vitals{position:absolute;right:12px;top:12px;width:250px;background:rgba(12,14,19,.86);border:1px solid #2c303a;border-radius:12px;backdrop-filter:blur(4px);font-weight:500;font-size:12px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#vitals .vh{display:flex;align-items:center;gap:8px;padding:9px 10px 7px;border-bottom:1px solid #232631}
+#vitals .vh b{font-size:13px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:10.5px;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:999px;text-transform:uppercase;background:#1f3a2a;color:var(--good);white-space:nowrap}
+.pill.warn{background:#3a321b;color:var(--warn)}.pill.bad{background:#3d1d1d;color:#ff7a7a}.pill.dead{background:#26272c;color:#9aa0ad}
+#vmin{border:0;background:#22252e;color:#c9ccd4;width:22px;height:22px;border-radius:6px;font:inherit;cursor:pointer;line-height:1}
+#vitals .vb{padding:8px 10px 10px}
+#vitals.min .vb{display:none}
+.hrrow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.heart{color:#ff4d5e;font-size:18px;display:inline-block;transition:transform .12s}
+.heart.beat{transform:scale(1.35)}
+.bpm{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:#fff;min-width:44px}
+.bpm small{font-size:10px;color:var(--mute);font-weight:600;margin-left:2px}
+#ecg{width:100%;height:46px;display:block;background:#07120b;border-radius:6px;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:84px 1fr 38px;align-items:center;gap:6px;margin:4px 0;color:#c3c7d0}
+.bar i{height:7px;background:#232630;border-radius:4px;overflow:hidden;display:block}
+.bar u{display:block;height:100%;width:50%;border-radius:4px;background:var(--good);transition:width .25s}
+.bar span{text-align:right;font-variant-numeric:tabular-nums;color:#fff}
+.vrow{display:flex;justify-content:space-between;color:#c3c7d0;margin:6px 0 4px}
+.vrow b{color:#fff;font-variant-numeric:tabular-nums}
+.vgrid{display:grid;grid-template-columns:70px 1fr;gap:8px;margin-top:6px;align-items:start}
+#diagram{width:70px;height:96px;display:block;background:#0f1117;border-radius:6px}
+#injuries{list-style:none;font-size:11px;color:#c3c7d0;line-height:1.35;max-height:96px;overflow:hidden}
+#injuries li{margin-bottom:2px}
+#injuries li.r{color:#ff8a8a}#injuries li.y{color:#f5d76e}#injuries li.p{color:#c4b5fd}
+#vempty{padding:10px;color:var(--mute);font-weight:500}
+/* toolbar */
+#bar{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:7px}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px}
+.row::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;padding:5px 11px;border-radius:999px;border:0;background:transparent;color:var(--mute);font:inherit;cursor:pointer}
+.tab.on{background:#2a2d36;color:var(--ink)}
+.tool{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:8px 11px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer;font:inherit}
+.tool:hover{border-color:#40444f}
+.tool i{width:13px;height:13px;border-radius:3px;display:block}
+.tool.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#desc{flex:1 1 220px;min-width:0;color:var(--mute);font-weight:500}
+#desc b{color:var(--ink);font-weight:700}
+label{display:flex;align-items:center;gap:6px;color:var(--mute)}
+input[type=range]{width:80px;accent-color:var(--accent)}
+.btn{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;cursor:pointer}
+.btn:hover{border-color:#40444f}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+@media (max-width:700px){
+  #desc{flex-basis:100%;font-size:12px}
+  #vitals{width:188px;right:8px;top:8px}
+  #vitals .vb{padding:6px 8px 8px}
+  .bar{grid-template-columns:62px 1fr 32px;font-size:11px}
+  .vgrid{display:none}
+  #hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hint"><b>Spawn people from the People tab</b>, then try the Hands, Weapons and Powers.<br>Click a person to see their vitals. Drag body parts to move them.</div>
+    <div id="vitals">
+      <div class="vh"><b id="vName">Vitals</b><span id="vStatus" class="pill">—</span><button id="vmin" title="Minimize">–</button></div>
+      <div class="vb">
+        <div id="vempty">Click a person to see their vitals.</div>
+        <div id="vfull" style="display:none">
+          <div class="hrrow"><span class="heart" id="vHeart">&#9829;</span><span class="bpm"><span id="vBpm">0</span><small>BPM</small></span></div>
+          <canvas id="ecg" width="460" height="92"></canvas>
+          <div class="bar"><label>Blood</label><i><u id="bBlood"></u></i><span id="tBlood"></span></div>
+          <div class="bar"><label>Pain</label><i><u id="bPain"></u></i><span id="tPain"></span></div>
+          <div class="bar"><label>Conscious</label><i><u id="bCon"></u></i><span id="tCon"></span></div>
+          <div class="bar"><label>Oxygen</label><i><u id="bO2"></u></i><span id="tO2"></span></div>
+          <div class="vrow"><span>Body temperature</span><b id="vTemp"></b></div>
+          <div class="vgrid"><canvas id="diagram" width="140" height="192"></canvas><ul id="injuries"></ul></div>
+        </div>
+      </div>
+    </div>
+    <div id="hud"></div>
+    <div id="toast"></div>
+  </div>
+  <div id="bar">
+    <div class="row" id="tabs"></div>
+    <div class="row" id="tools"></div>
+    <div id="ctl">
+      <div id="desc"></div>
+      <label>Size <input id="size" type="range" min="1" max="12" value="4"></label>
+      <button class="btn" id="speed" title="Slow motion">1×</button>
+      <button class="btn" id="pause" title="Pause (Space)">Pause</button>
+      <button class="btn on" id="gore" title="Blood and losing limbs">Gore: on</button>
+      <button class="btn" id="clearPeople">Remove bodies</button>
+      <button class="btn" id="reset">Reset room</button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+'use strict';
+const R=Math.random, AMB=20, GRAV=0.25, MAXV=8, AIR_RELAX=0.03;
+const ROWS=140;                 // the room is always 140 cells tall, so people stay a good size on any screen
+const G=0.11;                   // ragdoll gravity (cells per step^2)
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const K_NONE=0,K_STATIC=1,K_POWDER=2,K_LIQUID=3,K_GAS=4,K_FIRE=5;
+
+// ================= MATERIALS =================
+const EMPTY=0,WALL=1,WOOD=2,METAL=3,GLASS=4,WATER=5,BLOOD=6,OIL=7,ACID=8,LAVA=9,FIRE=10,SMOKE=11,STEAM=12,ICE=13,ASH=14,BATTERY=15,THORN=16,STONE=17;
+const N=18;
+const NAME=[], COLOR=new Uint32Array(N), KIND=new Uint8Array(N), DENS=new Float32Array(N),
+  COND=new Float32Array(N), HC=new Float32Array(N), FLAM=new Float32Array(N), IGN=new Float32Array(N),
+  T0=new Float32Array(N), ACTIVE=new Uint8Array(N), DISP=new Uint8Array(N), SLIDE=new Float32Array(N),
+  BURN=new Uint8Array(N), UNITS=new Uint8Array(N), LIGHT=new Uint8Array(N);
+function def(id,name,kind,color,o){
+  o=o||{};
+  NAME[id]=name; KIND[id]=kind; COLOR[id]=color;
+  DENS[id]=o.dens||0; COND[id]=o.cond!==undefined?o.cond:0.03; HC[id]=o.hc||2;
+  FLAM[id]=o.flam||0; IGN[id]=o.ign||0; T0[id]=o.t0!==undefined?o.t0:AMB;
+  ACTIVE[id]=o.active!==undefined?(o.active?1:0):(kind===K_POWDER||kind===K_LIQUID||kind===K_GAS||kind===K_FIRE?1:0);
+  DISP[id]=o.disp||0; SLIDE[id]=o.slide!==undefined?o.slide:1; BURN[id]=o.burn||0; UNITS[id]=o.units||1; LIGHT[id]=o.light?1:0;
+}
+def(EMPTY,'Air',K_NONE,0x000000,{cond:.008,hc:1});
+def(WALL,'Concrete',K_STATIC,0x6a6e76,{cond:.02,hc:3});
+def(WOOD,'Wood',K_STATIC,0x8a5a32,{cond:.02,hc:3,flam:.05,ign:300,burn:70,units:2,active:1});
+def(METAL,'Metal',K_STATIC,0x9aa3ad,{cond:.2,hc:1.2,active:1});
+def(GLASS,'Glass',K_STATIC,0xbfe3ea,{cond:.06});
+def(WATER,'Water',K_LIQUID,0x2f74d0,{dens:2,cond:.12,hc:4,disp:6});
+def(BLOOD,'Blood',K_LIQUID,0x7e0a12,{dens:2.05,cond:.12,hc:4,disp:3});
+def(OIL,'Oil',K_LIQUID,0x4a3320,{dens:1,cond:.05,disp:4,flam:.35,ign:220,burn:25});
+def(ACID,'Acid',K_LIQUID,0x9cff3a,{dens:2.4,cond:.1,hc:3,disp:5});
+def(LAVA,'Lava',K_LIQUID,0xff5a1f,{dens:3,cond:.12,hc:5,disp:2,t0:1200});
+def(FIRE,'Fire',K_FIRE,0xff8a1f,{cond:0,t0:750});
+def(SMOKE,'Smoke',K_GAS,0x3a3c44,{cond:.01,hc:1});
+def(STEAM,'Steam',K_GAS,0xc9d5e2,{cond:.02,hc:1,t0:110});
+def(ICE,'Ice',K_STATIC,0xa9dcf5,{cond:.12,hc:2,t0:-20,active:1});
+def(ASH,'Ash',K_POWDER,0x8a8883,{dens:1.1,cond:.02,slide:.7,light:1});
+def(BATTERY,'Battery',K_STATIC,0xe0c341,{cond:.05,active:1});
+def(THORN,'Spikes',K_STATIC,0xd6cdb8,{cond:.02,active:1});
+def(STONE,'Stone',K_POWDER,0x84817c,{dens:6,cond:.08,hc:2.5,slide:.25});
+const ACIDPROOF=new Uint8Array(N); [EMPTY,WALL,GLASS,ACID].forEach(t=>ACIDPROOF[t]=1);
+const C_WATER=COLOR[WATER];
+const isWet=t=>t===WATER;
+
+// ================= GRID =================
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const off=document.createElement('canvas'), offCtx=off.getContext('2d');
+const glowCv=document.createElement('canvas'), glowCtx=glowCv.getContext('2d');
+let W=0,H=0,type=null,life,shade,temp,col,VX,VY,stamp,frame,tick=1;
+let img,buf,gW,gH,gImg,gBuf,gAcc,depthS=new Int16Array(1);
+const DX=[0,0,-1,1], DY=[-1,1,0,0];
+const WALL_T=3, CEIL_T=3, FLOOR_T=8;     // thickness of the room's walls, ceiling and floor
+const isFrame=(x,y)=>x<WALL_T||x>=W-WALL_T||y<CEIL_T||y>=H-FLOOR_T;
+
+function alloc(nw,nh){
+  const old=type?{W,H,type,life,shade,temp,col,frame}:null;
+  W=nw; H=nh; const n=W*H;
+  type=new Uint8Array(n); life=new Uint8Array(n); shade=new Uint8Array(n); temp=new Float32Array(n).fill(AMB);
+  col=new Uint32Array(n); VX=new Float32Array(n); VY=new Float32Array(n); stamp=new Uint16Array(n); frame=new Uint8Array(n);
+  for(let i=0;i<n;i++) shade[i]=(R()*4)|0;
+  if(old){                                   // keep what was built, anchored to the floor
+    const cw=Math.min(old.W,W), ch=Math.min(old.H,H);
+    for(let y=0;y<ch;y++){
+      const sy=old.H-1-y, dy=H-1-y;
+      for(let x=0;x<cw;x++){
+        const s=sy*old.W+x, d=dy*W+x;
+        if(old.frame[s]) continue;
+        type[d]=old.type[s]; life[d]=old.life[s]; temp[d]=old.temp[s]; col[d]=old.col[s]; shade[d]=old.shade[s];
+      }
+    }
+    const sh=H-old.H;
+    for(const r of rags) for(const p of r.pts){ p.y+=sh; p.py+=sh; p.ly+=sh; p.x=Math.min(W-WALL_T-1,p.x); p.px=Math.min(W-WALL_T-1,p.px); p.lx=p.x; }
+    for(const r of rags) if(r.npc){ r.npc.root.y+=sh; r.npc.root.x=Math.min(W-WALL_T-3,r.npc.root.x); }
+  }
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(isFrame(x,y)){ const i=y*W+x; type[i]=WALL; frame[i]=1; temp[i]=AMB; }
+  off.width=W; off.height=H; img=offCtx.createImageData(W,H); buf=new Uint32Array(img.data.buffer);
+  depthS=new Int16Array(W);
+  gW=Math.ceil(W/4); gH=Math.ceil(H/4); glowCv.width=gW; glowCv.height=gH;
+  gImg=glowCtx.createImageData(gW,gH); gBuf=new Uint32Array(gImg.data.buffer); gAcc=new Float32Array(gW*gH*3);
+}
+function resize(){
+  const r=cv.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+  if(r.width<2||r.height<2) return;
+  cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr);
+  const scale=r.height/ROWS, nw=Math.max(70,Math.round(r.width/scale));
+  if(nw!==W||ROWS!==H) alloc(nw,ROWS);
+  makeBg();
+}
+
+// ================= CELL HELPERS =================
+function set(i,t){
+  type[i]=t; life[i]=t===FIRE?20+R()*30|0:t===SMOKE?40+R()*60|0:0;
+  col[i]=t===WATER?C_WATER:0;
+  VX[i]=0; VY[i]=0; shade[i]=(R()*4)|0; stamp[i]=tick;
+}
+function spawn(i,t){ if(frame[i]) return; set(i,t); temp[i]=T0[t]; }
+function swapCells(i,j){
+  let a=type[i]; type[i]=type[j]; type[j]=a;
+  a=life[i]; life[i]=life[j]; life[j]=a;
+  a=shade[i]; shade[i]=shade[j]; shade[j]=a;
+  a=col[i]; col[i]=col[j]; col[j]=a;
+  let f=temp[i]; temp[i]=temp[j]; temp[j]=f;
+  f=VX[i]; VX[i]=VX[j]; VX[j]=f;
+  f=VY[i]; VY[i]=VY[j]; VY[j]=f;
+  stamp[i]=tick; stamp[j]=tick;
+}
+// move particle at i into j; whatever was at j ends up at i with no velocity
+function moveTo(i,j){ swapCells(i,j); VX[i]=0; VY[i]=0; }
+const open=u=>u===EMPTY||KIND[u]===K_GAS||KIND[u]===K_FIRE;
+function canEnter(t,u){
+  if(open(u)) return true;
+  return KIND[u]===K_LIQUID && DENS[t]>DENS[u];
+}
+function rndNb(x,y){
+  const k=(R()*4)|0, nx=x+DX[k], ny=y+DY[k];
+  return (nx<0||ny<0||nx>=W||ny>=H)?-1:ny*W+nx;
+}
+// per-channel average of two 0xRRGGBB colors; randomly rounds up or down so repeated mixing doesn't drift darker
+const avgCol=(a,b)=>R()<0.5?(a&b)+(((a^b)&0xfefefe)>>>1):(a|b)-(((a^b)&0xfefefe)>>>1);
+const clampV=v=>v>MAXV?MAXV:v<-MAXV?-MAXV:v;
+
+// ================= PHYSICS =================
+// generic mover for powders and liquids: gravity, momentum, splashing, sliding, flowing
+function move(x,y,i,t){
+  const liq=KIND[t]===K_LIQUID;
+  let vx=VX[i], vy=VY[i]+GRAV;
+  if(LIGHT[t]){
+    if(vy>0.6) vy=0.6;
+    const r=R();
+    if(r<0.35){ VY[i]=vy; return; }                     // drifts down slowly
+    if(r<0.55 && y+1<H){                                // flutters sideways
+      const d=R()<0.5?-1:1, nx=x+d;
+      if(nx>=0&&nx<W&&open(type[i+W+d])){ moveTo(i,i+W+d); VY[i+W+d]=vy; return; }
+    }
+  }
+  vy=clampV(vy);
+  const vy0=vy;
+  let landed=false;
+  if(vy>=0){
+    let steps=Math.floor(vy+R()); if(steps<1) steps=1;
+    for(let s=0;s<steps;s++){
+      if(y+1>=H){ landed=true; break; }
+      const j=i+W, u=type[j];
+      if(open(u)){ moveTo(i,j); i=j; y++; }
+      else if(canEnter(t,u)){ if(R()<0.5){ moveTo(i,j); i=j; y++; } vy*=0.5; break; } // sinking through a lighter liquid
+      else { landed=true; break; }
+    }
+  } else {
+    const steps=Math.floor(-vy+R());
+    for(let s=0;s<steps;s++){
+      if(y<=0){ vy=0; break; }
+      const j=i-W;
+      if(open(type[j])){ moveTo(i,j); i=j; y--; } else { vy=0; break; }
+    }
+  }
+  if(vx>=1||vx<=-1){
+    const d=vx>0?1:-1, steps=Math.floor(Math.abs(vx)+R());
+    for(let s=0;s<steps;s++){
+      const nx=x+d;
+      if(nx<0||nx>=W){ vx=0; break; }
+      const j=i+d;
+      if(open(type[j])){ moveTo(i,j); i=j; x=nx; } else { vx*=-0.2; break; }
+    }
+    vx*=landed?(liq?0.9:0.6):0.97;
+  } else if(!liq) vx=0;
+
+  if(landed){
+    vy=0;
+    if(liq){
+      if(vy0>3&&Math.abs(vx)<1) vx=(R()<0.5?-1:1)*Math.min(3,vy0*0.4); // splash
+      if(Math.abs(vx)<1){
+        let d=vx>0?1:vx<0?-1:(R()<0.5?-1:1), done=false;
+        if(y+1<H){
+          for(let p=0;p<2&&!done;p++){
+            const dd=p?-d:d, nx=x+dd;
+            if(nx<0||nx>=W) continue;
+            const j=i+W+dd;
+            if(open(type[j])){ moveTo(i,j); i=j; x=nx; y++; d=dd; done=true; }
+          }
+        }
+        if(!done){
+          const disp=DISP[t];
+          for(let p=0;p<2&&!done;p++){
+            const dd=p?-d:d; let tgt=-1, tx=x;
+            for(let s=1;s<=disp;s++){
+              const nx=x+dd*s; if(nx<0||nx>=W) break;
+              const j=i+dd*s; if(!open(type[j])) break;
+              tgt=j; tx=nx;
+              if(y+1<H&&open(type[j+W])) break;          // stop at a ledge so it pours over
+            }
+            if(tgt>=0){ moveTo(i,tgt); i=tgt; x=tx; d=dd; done=true; }
+          }
+        }
+        vx=done?d*0.5:0;
+      }
+    } else if(y+1<H && R()<SLIDE[t]){
+      const d=R()<0.5?-1:1;
+      for(let p=0;p<2;p++){
+        const dd=p?-d:d, nx=x+dd;
+        if(nx<0||nx>=W) continue;
+        const j=i+W+dd, u=type[j];
+        if(canEnter(t,u)&&(open(u)||R()<0.3)){ moveTo(i,j); i=j; break; }
+      }
+    }
+  }
+  VX[i]=vx; VY[i]=vy;
+}
+
+function gas(x,y,i,t){
+  if(t===SMOKE){ const l=life[i]-1; if(l<=0){ set(i,EMPTY); return; } life[i]=l; }
+  else if(t===STEAM) temp[i]+=(AMB-temp[i])*0.003;
+  const rise=0.65, r=R();
+  let j=-1, up=false;
+  if(r<rise){ if(y>0){ const d=((R()*3)|0)-1, nx=x+d; if(nx>=0&&nx<W){ j=i-W+d; up=true; } } }
+  else { const d=r<rise+(1-rise)/2?-1:1, nx=x+d; if(nx>=0&&nx<W) j=i+d; }
+  if(j<0) return;
+  const u=type[j];
+  if(u===EMPTY||(KIND[u]===K_GAS&&u!==t&&R()<0.3)||(up&&KIND[u]===K_LIQUID&&R()<0.4)) swapCells(i,j);
+}
+
+
+// ================= FIRE, HEAT, CELL BEHAVIOUR =================
+function ignite(x,y,j){
+  const t=type[j], b=BURN[t]||10;
+  set(j,FIRE); life[j]=100+b; col[j]=t|(UNITS[t]<<8); temp[j]=950;   // life>100 = burning in place
+}
+function fire(x,y,i){
+  let l=life[i]-1;
+  if(l===100){
+    const f=col[i]&255, u=col[i]>>>8;
+    if(u>1){ col[i]=f|((u-1)<<8); l=100+BURN[f]; }
+    else { if(f===WOOD&&R()<0.35){ set(i,ASH); temp[i]=400; return; } col[i]=0; l=20+R()*20|0; }
+  }
+  if(l<=0){ set(i,R()<0.35?SMOKE:EMPTY); return; }
+  life[i]=l;
+  const anchored=l>100, T=anchored?950:750;
+  temp[i]=T;
+  for(let k=0;k<4;k++){
+    const nx=x+DX[k], ny=y+DY[k];
+    if(nx<0||ny<0||nx>=W||ny>=H) continue;
+    const j=ny*W+nx, u=type[j];
+    if(isWet(u)){ set(i,STEAM); temp[i]=105; return; }
+    if(u!==EMPTY&&u!==FIRE&&!frame[j]) temp[j]+=(T-temp[j])*0.08/HC[u];
+    const f=FLAM[u]; if(f&&R()<f) ignite(nx,ny,j);
+  }
+  if(!anchored){
+    if(y>0&&R()<0.4){ const d=((R()*3)|0)-1, nx=x+d; if(nx>=0&&nx<W){ const j=i-W+d; if(type[j]===EMPTY) swapCells(i,j); } }
+  } else if(y>0&&R()<0.06&&type[i-W]===EMPTY){ set(i-W,FIRE); life[i-W]=10+R()*20|0; temp[i-W]=700; }
+}
+function thermal(x,y,i,t){
+  const T=temp[i], ig=IGN[t];
+  if(ig&&T>ig){ ignite(x,y,i); return true; }
+  switch(t){
+    case WATER: if(T>=100){ set(i,STEAM); temp[i]=105; return true; } if(T<=0&&R()<0.03){ set(i,ICE); return true; } break;
+    case ICE: if(T>0&&R()<0.006){ set(i,WATER); temp[i]=1; return true; } break;
+    case STEAM: if(T<95&&R()<0.03){ set(i,WATER); temp[i]=Math.min(T,60); return true; } break;
+    case LAVA: if(T<520&&R()<0.05){ set(i,STONE); return true; } break;
+    case BLOOD: if(T>=100){ set(i,R()<0.3?ASH:STEAM); temp[i]=105; return true; } break;
+  }
+  return false;
+}
+function update(x,y,i,t){
+  switch(t){
+    case WATER: {
+      if(R()<0.25){ const j=rndNb(x,y); if(j>=0&&isWet(type[j])&&col[i]!==col[j]){ const c=avgCol(col[i],col[j]); col[i]=c; col[j]=c; } }
+      move(x,y,i,t); return;
+    }
+    case BLOOD: {
+      const j=rndNb(x,y);
+      if(j>=0&&isWet(type[j])&&R()<0.05){ const c=avgCol(col[j],0x7e0a12); col[j]=c; set(i,WATER); col[i]=c; return; }   // turns water red
+      if(R()<0.0004){ set(i,EMPTY); return; }                                                                               // slowly dries
+      move(x,y,i,t); return;
+    }
+    case ACID: {
+      const j=rndNb(x,y);
+      if(j>=0){
+        const u=type[j];
+        if(isWet(u)){ if(R()<0.004){ set(i,WATER); return; } }
+        else if(!ACIDPROOF[u]&&!frame[j]&&KIND[u]!==K_GAS&&KIND[u]!==K_FIRE&&R()<(u===METAL?0.03:0.15)){
+          set(j,R()<0.25?SMOKE:EMPTY); if(R()<0.3){ set(i,EMPTY); return; }
+        }
+      }
+      move(x,y,i,t); return;
+    }
+    case LAVA:
+      for(let k=0;k<4;k++){
+        const nx=x+DX[k], ny=y+DY[k]; if(nx<0||ny<0||nx>=W||ny>=H) continue;
+        const j=ny*W+nx, f=FLAM[type[j]]; if(f&&R()<f*0.5) ignite(nx,ny,j);
+      }
+      if(R()<0.03) shade[i]=(R()*4)|0;
+      if(R()<0.4) move(x,y,i,t);
+      return;
+    case OIL: case ASH: case STONE: move(x,y,i,t); return;
+    case STEAM: case SMOKE: gas(x,y,i,t); return;
+    case FIRE: fire(x,y,i); return;
+    case METAL: {                                   // electric pulses travel through metal
+      const s=life[i];
+      if(s===1){
+        for(let k=0;k<4;k++){
+          const nx=x+DX[k], ny=y+DY[k]; if(nx<0||ny<0||nx>=W||ny>=H) continue;
+          const j=ny*W+nx, u=type[j];
+          if(u===METAL){ if(life[j]===0){ life[j]=1; stamp[j]=tick; } }
+          else if(isWet(u)) temp[j]+=6;
+          else if(FLAM[u]&&R()<0.15) ignite(nx,ny,j);
+        }
+        temp[i]+=1; life[i]=7;
+      } else if(s>2) life[i]=s-1; else if(s===2) life[i]=0;
+      return;
+    }
+    case BATTERY:
+      if(++life[i]>=24){
+        life[i]=0;
+        for(let k=0;k<4;k++){ const nx=x+DX[k], ny=y+DY[k]; if(nx<0||ny<0||nx>=W||ny>=H) continue; const j=ny*W+nx; if(type[j]===METAL&&life[j]===0){ life[j]=1; stamp[j]=tick; } }
+      }
+      return;
+    case THORN: if(R()<0.5){ if(life[i]>=250) set(i,EMPTY); else life[i]++; } return;   // spikes sink back after ~8 s
+  }
+}
+let shake=0;
+function explode(cx,cy,r,power){
+  shake=Math.min(16,shake+r*0.9);
+  const outer=r*2, o2=outer*outer, r2=r*r;
+  for(let dy=-outer;dy<=outer;dy++) for(let dx=-outer;dx<=outer;dx++){
+    const d2=dx*dx+dy*dy; if(d2>o2) continue;
+    const x=cx+dx, y=cy+dy; if(x<0||y<0||x>=W||y>=H) continue;
+    const j=y*W+x; if(frame[j]) continue;
+    const u=type[j], dist=Math.sqrt(d2);
+    if(d2<=r2){
+      const heat=300+500*(1-dist/r);
+      if(u===WALL||u===BATTERY) continue;
+      if(u===METAL){ temp[j]+=heat*0.4; continue; }
+      if(temp[j]<heat) temp[j]=heat;
+      if(isWet(u)||u===BLOOD){ set(j,STEAM); temp[j]=110; continue; }
+      if(u===GLASS||u===ICE){ set(j,EMPTY); continue; }
+      if(KIND[u]===K_STATIC){ if(FLAM[u]) ignite(x,y,j); else if(R()<0.5) set(j,EMPTY); continue; }
+      if(u===EMPTY||KIND[u]===K_GAS){ if(R()<0.55){ set(j,FIRE); life[j]=12+R()*25|0; temp[j]=800; } continue; }
+    }
+    if((KIND[u]===K_POWDER||KIND[u]===K_LIQUID)&&dist>0){
+      const f=power*(1-dist/(outer+1));
+      VX[j]=clampV(VX[j]+dx/dist*f); VY[j]=clampV(VY[j]+dy/dist*f-f*0.3);
+    }
+  }
+  ragBlast(cx+0.5,cy+0.5,outer,power);
+  fx.push({k:'ring',x:cx+0.5,y:cy+0.5,r0:2,r1:outer,c:'#ffb347',life:16,max:16});
+  flash=Math.max(flash,0.25);
+}
+function step(){
+  tick=(tick+1)&0xffff; if(!tick) tick=1;
+  for(let y=0;y<H;y++){                                 // heat spreads between neighbours
+    const row=y*W;
+    for(let x=0;x<W;x++){
+      const i=row+x, ti=type[i], ci=COND[ti], hi=HC[ti];
+      let Ti=temp[i];
+      if(ci>0&&!frame[i]){
+        if(x+1<W){ const j=i+1, tj=type[j], cj=COND[tj], k=ci<cj?ci:cj; if(k>0&&!frame[j]){ const d=(temp[j]-Ti)*k; if(d>0.01||d<-0.01){ Ti+=d/hi; temp[j]-=d/HC[tj]; } } }
+        if(y+1<H){ const j=i+W, tj=type[j], cj=COND[tj], k=ci<cj?ci:cj; if(k>0&&!frame[j]){ const d=(temp[j]-Ti)*k; if(d>0.01||d<-0.01){ Ti+=d/hi; temp[j]-=d/HC[tj]; } } }
+      }
+      if(ti===EMPTY) Ti+=(AMB-Ti)*AIR_RELAX;
+      temp[i]=Ti;
+    }
+  }
+  for(let y=H-1;y>=0;y--){
+    const ltr=R()<0.5, row=y*W;
+    for(let k=0;k<W;k++){
+      const x=ltr?k:W-1-k, i=row+x, t=type[i];
+      if(!ACTIVE[t]||stamp[i]===tick) continue;
+      if(thermal(x,y,i,t)) continue;
+      update(x,y,i,t);
+    }
+  }
+  world();
+}
+
+// ================= RAGDOLL BODIES =================
+// A person is 13 joints held together by "bones" (distance constraints), simulated with Verlet physics.
+// Standing people pull their joints toward a walking pose; knocked out, hurt or dead people go limp.
+let rags=[], nextId=1, selected=null, gore=true;
+const SKEL={head:[0.6,-36.4,2.4],neck:[0.25,-32.9,0.9],chest:[0,-29.6,1.8],belly:[0,-24.6,1.7],pelvis:[0,-19.8,1.7],
+  elbowB:[-0.9,-23.6,0.9],handB:[-0.7,-17.9,0.9],elbowF:[1.0,-23.6,0.9],handF:[1.2,-17.9,0.9],
+  kneeB:[-0.6,-10.4,1.0],footB:[-1.0,-1.0,0.9],kneeF:[0.8,-10.4,1.0],footF:[1.2,-1.0,0.9]};
+const ROLES=Object.keys(SKEL);
+const MASS={head:1.6,chest:3,belly:2.5,pelvis:3};
+// visible body segments: part, from, to, thickness, health, draw layer (0 back, 1 middle, 2 front)
+const SEGS=[['uArmB','chest','elbowB',1.8,55,0],['lArmB','elbowB','handB',1.5,45,0],['thighB','pelvis','kneeB',2.5,75,0],['shinB','kneeB','footB',2.0,60,0],
+  ['belly','belly','pelvis',4.0,100,1],['chest','chest','belly',4.4,120,1],['neck','neck','chest',1.6,45,1],['thighF','pelvis','kneeF',2.5,75,1],
+  ['shinF','kneeF','footF',2.0,60,1],['head','head','neck',1.6,70,1],['uArmF','chest','elbowF',1.8,55,2],['lArmF','elbowF','handF',1.5,45,2]];
+// invisible braces so joints can't fold through themselves (min: only push apart below that fraction)
+const HIDDEN=[['head','chest',0.85],['head','belly',0.85],['chest','pelvis',0],['neck','belly',0.9],['chest','handB',0.45],['chest','handF',0.45],['pelvis','footB',0.5],['pelvis','footF',0.5]];
+const PART_NAME={head:'Head',neck:'Neck',chest:'Chest',belly:'Stomach',uArmB:'Left upper arm',lArmB:'Left forearm',uArmF:'Right upper arm',lArmF:'Right forearm',thighB:'Left thigh',shinB:'Left shin',thighF:'Right thigh',shinF:'Right shin'};
+const BONE={head:1,neck:1,chest:1,uArmB:1,lArmB:1,uArmF:1,lArmF:1,thighB:1,shinB:1,thighF:1,shinF:1};
+const STUMP_BLEED={neck:6,chest:8,belly:6,uArmB:0.8,uArmF:0.8,lArmB:0.5,lArmF:0.5,thighB:1.2,thighF:1.2,shinB:0.6,shinF:0.6,head:6};   // % blood per second
+const NAMES=['Alex','Sam','Jordan','Riley','Casey','Morgan','Taylor','Jamie','Drew','Avery','Quinn','Parker','Rowan','Blake','Reese','Skyler','Kai','Remy','Emery','Hayden'];
+const SKINS=['#f1c9a5','#e8b48f','#d39a72','#b5784f','#8d5a3b','#5f3b26'];
+const HAIRS=['#1f1712','#3b2617','#6b4423','#a8743c','#d9b45a','#2a2a2a','#8a3b1d','#c9c2b8'];
+const SHIRTS=['#3f7fe0','#d64545','#4fb36a','#e0a23a','#8a6cff','#e6e6e6','#2a2d34','#e07aa8','#3fb6c9'];
+const PANTS=['#2f3a55','#2b2b2e','#5a4a3a','#3d4a33','#4a4f5c'];
+const pick=a=>a[R()*a.length|0];
+
+function newPoint(x,y,r,role){
+  return {x,y,px:x,py:y,lx:x,ly:y,r,role,im:1/(MASS[role]||1),cut:false,cutPart:null,band:false,held:false,pinned:false,pinT:0,tk:null,tvx:0,tvy:0};
+}
+function buildBody(x,gy,facing,look,dummy){
+  const r={id:nextId++,pts:[],sticks:[],npc:null,dummy,look,facing,bleedT:0,gone:false};
+  const map={};
+  for(const role of ROLES){ const [lx,ly,rad]=SKEL[role]; map[role]=r.pts.push(newPoint(x+facing*lx,gy+ly,rad,role))-1; }
+  for(const [part,a,b,w,hp,layer] of SEGS){
+    const A=r.pts[map[a]], B=r.pts[map[b]];
+    r.sticks.push({a:map[a],b:map[b],len:Math.hypot(A.x-B.x,A.y-B.y),part,w,hp,max:hp,layer,hidden:false,min:0,wounds:[],broken:false,bruise:0,burn:0});
+  }
+  for(const [a,b,m] of HIDDEN){
+    const A=r.pts[map[a]], B=r.pts[map[b]];
+    r.sticks.push({a:map[a],b:map[b],len:Math.hypot(A.x-B.x,A.y-B.y),part:'',hidden:true,min:m,wounds:[]});
+  }
+  return r;
+}
+function solidCell(x,y){
+  if(x<0||x>=W||y>=H) return true;
+  if(y<0) return false;
+  const t=type[y*W+x], k=KIND[t];
+  return (k===K_STATIC||k===K_POWDER)&&t!==THORN;
+}
+function blockedAt(x,y,r){
+  const fx=Math.floor(x), fy=Math.floor(y);
+  return solidCell(fx,fy)||solidCell(fx,Math.floor(y+r))||solidCell(Math.floor(x-r*0.8),fy)||solidCell(Math.floor(x+r*0.8),fy)||solidCell(fx,Math.floor(y-r*0.6));
+}
+const fixed=p=>p.held||p.pinned||p.pinT>0;
+const p0role=r=>r.pts.length>0;
+const kick=(p,vx,vy)=>{ if(fixed(p)) return; p.px-=vx; p.py-=vy; };
+let tkTarget={x:0,y:0};
+function ragPhysics(r){
+  const pts=r.pts, gm=r.npc&&r.npc.mode==='stand'&&p0role(r)?1-r.npc.muscle*0.97:1;
+  for(const p of pts){
+    if(fixed(p)){ if(p.pinT>0) p.pinT--; p.px=p.x; p.py=p.y; continue; }
+    if(blockedAt(p.x,p.y,p.r*0.6)){ for(let k=1;k<=3;k++) if(!blockedAt(p.x,p.y-k,p.r*0.6)){ p.y-=k; p.py-=k; break; } }   // built over: pop out
+    const cx=Math.floor(p.x), cy=Math.floor(p.y);
+    let damp=0.996, g=G;
+    if(cx>=0&&cy>=0&&cx<W&&cy<H){
+      const t=type[cy*W+cx];
+      if(KIND[t]===K_LIQUID){ damp=0.9; const torso=p.role==='chest'||p.role==='belly'||p.role==='head'; g=t===LAVA?G*0.5:torso?-G*0.35:G*0.25; }
+    }
+    g*=gm;
+    if(p.tk){                                   // held by telekinesis: steer its velocity, walls still stop it
+      const vx0=clamp((tkTarget.x+p.tk.ox-p.x)*0.2,-3,3), vy0=clamp((tkTarget.y+p.tk.oy-p.y)*0.2,-3,3);
+      p.px=p.x-((p.x-p.px)*0.6+vx0*0.4); p.py=p.y-((p.y-p.py)*0.6+vy0*0.4); g=0;
+    }
+    let vx=clamp((p.x-p.px)*damp,-5,5), vy=clamp((p.y-p.py)*damp+g,-5,6);
+    let fvx=vx, fvy=vy, x=p.x, y=p.y;
+    const n=Math.max(1,Math.ceil(Math.max(Math.abs(vx),Math.abs(vy))/1.2));   // small sub-steps: fast limbs can't pass through thin walls
+    for(let k=0;k<n;k++){
+      let nx=clamp(x+vx/n,0.5,W-0.5), ny=clamp(y+vy/n,0.5,H-0.5);
+      if(blockedAt(nx,ny,p.r)){
+        if(!blockedAt(nx,y,p.r)){ ny=y; fvx=vx*0.55; fvy=-vy*0.15; vy=0; }       // floor or ceiling: friction and a small bounce
+        else if(!blockedAt(x,ny,p.r)){ nx=x; fvx=-vx*0.25; vx=0; }                 // wall
+        else { nx=x; ny=y; fvx=fvy=0; break; }
+      }
+      x=nx; y=ny;
+    }
+    p.x=x; p.y=y; p.px=x-fvx; p.py=y-fvy;
+  }
+  for(let it=0;it<6;it++){
+    for(const s of r.sticks){
+      const A=pts[s.a], B=pts[s.b], dx=B.x-A.x, dy=B.y-A.y, d=Math.hypot(dx,dy)||1e-4;
+      let target=s.len;
+      if(s.min){ const m=s.len*s.min; if(d>=m) continue; target=m; }
+      const wa=fixed(A)?0:A.im, wb=fixed(B)?0:B.im, ws=wa+wb; if(!ws) continue;
+      const diff=(d-target)/d;
+      A.x+=dx*diff*wa/ws; A.y+=dy*diff*wa/ws; B.x-=dx*diff*wb/ws; B.y-=dy*diff*wb/ws;
+    }
+  }
+  for(const p of pts){ if(blockedAt(p.x,p.y,p.r*0.6)){ if(!blockedAt(p.lx,p.ly,p.r*0.6)){ p.x=p.lx; p.y=p.ly; } } else { p.lx=p.x; p.ly=p.y; } }
+}
+// bodies push each other apart so they pile up instead of overlapping
+function repel(){
+  const buckets=new Map(); let id=0;
+  for(const r of rags) for(const p of r.pts){ p._r=r; p._i=id++; const k=((p.x/4)|0)+((p.y/4)|0)*4096; let a=buckets.get(k); if(!a) buckets.set(k,a=[]); a.push(p); }
+  for(const [k,a] of buckets){
+    for(let oy=-1;oy<=1;oy++) for(let ox=-1;ox<=1;ox++){
+      const b=buckets.get(k+ox+oy*4096); if(!b) continue;
+      for(const p of a) for(const q of b){
+        if(q._i<=p._i||q._r===p._r) continue;
+        if(p._r.npc&&q._r.npc&&p._r.npc.mode==='stand'&&q._r.npc.mode==='stand') continue;
+        const dx=q.x-p.x, dy=q.y-p.y, rr=(p.r+q.r)*0.75, d2=dx*dx+dy*dy;
+        if(d2>=rr*rr||d2<1e-6) continue;
+        const d=Math.sqrt(d2), wa=fixed(p)?0:p.im, wb=fixed(q)?0:q.im, ws=wa+wb; if(!ws) continue;
+        const c=(rr-d)/d*0.5;
+        p.x-=dx*c*wa/ws*2; p.y-=dy*c*wa/ws*2; q.x+=dx*c*wb/ws*2; q.y+=dy*c*wb/ws*2;
+      }
+    }
+  }
+}
+// ---------- cutting ----------
+function cutStick(r,si,t){
+  const s=r.sticks[si]; if(!s||s.hidden) return;
+  t=clamp(t,0.15,0.85);
+  const A=r.pts[s.a], B=r.pts[s.b];
+  const mk=()=>{ const p=newPoint(A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t,Math.max(0.6,Math.min(A.r,B.r,s.w/2)),null);
+    p.px=A.px+(B.px-A.px)*t; p.py=A.py+(B.py-A.py)*t; p.cut=true; p.cutPart=s.part; p.cutW=s.w; return p; };
+  const ia=r.pts.push(mk())-1, ib=r.pts.push(mk())-1;
+  const s1=Object.assign({},s,{b:ia,len:s.len*t,wounds:s.wounds.filter(w=>w.t<t).map(w=>Object.assign({},w,{t:w.t/t}))});
+  const s2=Object.assign({},s,{a:ib,len:s.len*(1-t),wounds:s.wounds.filter(w=>w.t>=t).map(w=>Object.assign({},w,{t:(w.t-t)/(1-t)}))});
+  s1.hp=s2.hp=Math.max(s.hp,s.max*0.25);
+  r.sticks.splice(si,1,s1,s2);
+  const wx=r.pts[ia].x, wy=r.pts[ia].y;
+  if(!r.dummy) bloodSpray(wx,wy,(B.x-A.x)*0.05,-0.4,14,1.2); else burst(wx,wy,'#e0c341',8);
+  const n=r.npc;
+  splitRag(r);
+  if(n&&!n.dead&&n.kind==='human'){
+    popup(wx,wy,PART_NAME[s.part]+' cut off','#ff8a8a');
+    n.pain=Math.min(100,n.pain+45); n.adrenaline=1;
+    if(n.idx.head===undefined) die(n,'Decapitated');
+    else if(s.part==='chest'||s.part==='neck') die(n,s.part==='neck'?'Decapitated':'Cut in half');
+    else if(s.part==='belly'){ n.pain=100; knockDown(n); }
+    else knockDown(n);
+  }
+}
+// after a cut, every connected group of joints becomes its own body; the person keeps the group with the chest
+function splitRag(r){
+  const n=r.pts.length, par=[...Array(n).keys()], f=i=>par[i]===i?i:(par[i]=f(par[i]));
+  for(const s of r.sticks) if(!s.hidden) par[f(s.a)]=f(s.b);
+  r.sticks=r.sticks.filter(s=>!s.hidden||f(s.a)===f(s.b));
+  const groups=new Map();
+  for(let i=0;i<n;i++){ const k=f(i); if(!groups.has(k)) groups.set(k,{pts:[],sticks:[]}); groups.get(k).pts.push(i); }
+  if(groups.size===1) return;
+  for(const s of r.sticks) groups.get(f(s.a)).sticks.push(s);
+  const ci=r.npc?r.pts.findIndex(p=>p.role==='chest'):-1, mainKey=ci>=0?f(ci):null;
+  let first=true;
+  const oldPts=r.pts;
+  for(const [key,g] of groups){
+    if(!g.sticks.some(s=>!s.hidden)) continue;          // loose joints with nothing attached disappear
+    const remap=new Map(g.pts.map((i,k)=>[i,k]));
+    for(const s of g.sticks){ s.a=remap.get(s.a); s.b=remap.get(s.b); }   // keep the same stick objects
+    const pts=g.pts.map(i=>oldPts[i]);
+    if(mainKey!==null?key===mainKey:first){ r.pts=pts; r.sticks=g.sticks; first=false; }
+    else rags.push({id:nextId++,pts,sticks:g.sticks,npc:null,dummy:r.dummy,look:r.look,facing:r.facing,bleedT:r.dummy?0:600,gone:false});
+  }
+  if(r.npc) refreshIdx(r.npc);
+}
+// ---------- finding body parts ----------
+function ptSegT(px,py,ax,ay,bx,by){ const dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy; return l2?clamp(((px-ax)*dx+(py-ay)*dy)/l2,0,1):0; }
+// distance from a point to the surface of a body segment (negative = inside)
+function segDist(r,s,x,y){
+  const A=r.pts[s.a], B=r.pts[s.b], t=ptSegT(x,y,A.x,A.y,B.x,B.y);
+  let d=Math.hypot(x-(A.x+(B.x-A.x)*t),y-(A.y+(B.y-A.y)*t))-s.w/2;
+  if(s.part==='head'){ const Hp=A.role==='head'?A:B.role==='head'?B:null; if(Hp){ const dh=Math.hypot(x-Hp.x,y-Hp.y)-2.4; if(dh<d){ d=dh; return [d,Hp===A?0:1]; } } }
+  return [d,t];
+}
+function nearestStick(x,y,maxD){
+  let best=null, bd=maxD;
+  for(const r of rags) for(let i=0;i<r.sticks.length;i++){
+    const s=r.sticks[i]; if(s.hidden) continue;
+    const [d,t]=segDist(r,s,x,y);
+    if(d<bd){ bd=d; best={r,i,s,t,d}; }
+  }
+  return best;
+}
+function nearestPoint(x,y,maxD){
+  let best=null, bd=maxD;
+  for(const r of rags) for(const p of r.pts){ const d=Math.hypot(p.x-x,p.y-y)-(p.role==='head'?2:p.r*0.5); if(d<bd){ bd=d; best={r,p}; } }
+  return best;
+}
+// closest points between segment P1-Q1 (a body part) and P2-Q2 (an attack line)
+function closestSegSeg(p1x,p1y,q1x,q1y,p2x,p2y,q2x,q2y){
+  const d1x=q1x-p1x,d1y=q1y-p1y,d2x=q2x-p2x,d2y=q2y-p2y,rx=p1x-p2x,ry=p1y-p2y;
+  const a=d1x*d1x+d1y*d1y, e=d2x*d2x+d2y*d2y, f=d2x*rx+d2y*ry;
+  let s,t;
+  if(a<=1e-9&&e<=1e-9){ s=t=0; }
+  else if(a<=1e-9){ s=0; t=clamp(f/e,0,1); }
+  else {
+    const c=d1x*rx+d1y*ry;
+    if(e<=1e-9){ t=0; s=clamp(-c/a,0,1); }
+    else {
+      const b=d1x*d2x+d1y*d2y, den=a*e-b*b;
+      s=den!==0?clamp((b*f-c*e)/den,0,1):0;
+      t=(b*s+f)/e;
+      if(t<0){ t=0; s=clamp(-c/a,0,1); } else if(t>1){ t=1; s=clamp((b-c)/a,0,1); }
+    }
+  }
+  return {s,t,d:Math.hypot(p1x+d1x*s-p2x-d2x*t,p1y+d1y*s-p2y-d2y*t)};
+}
+// every body segment a line passes through, ordered along the line
+function lineHits(x0,y0,x1,y1,extra){
+  const out=[];
+  for(const r of rags) for(const s of r.sticks){
+    if(s.hidden) continue;
+    const A=r.pts[s.a], B=r.pts[s.b], c=closestSegSeg(A.x,A.y,B.x,B.y,x0,y0,x1,y1);
+    let hitR=s.w/2+extra, d=c.d, ts=c.s, tl=c.t;
+    if(s.part==='head'){
+      const Hp=A.role==='head'?A:B.role==='head'?B:null;
+      if(Hp){ const tt=ptSegT(Hp.x,Hp.y,x0,y0,x1,y1), dh=Math.hypot(Hp.x-(x0+(x1-x0)*tt),Hp.y-(y0+(y1-y0)*tt)); if(dh<2.4+extra&&dh-2.4<d-hitR){ d=dh; hitR=2.4+extra; ts=Hp===A?0.1:0.9; tl=tt; } }
+    }
+    if(d<hitR) out.push({s,t:ts,along:tl});
+  }
+  return out.sort((a,b)=>a.along-b.along);
+}
+function locate(s){ for(const r of rags){ const i=r.sticks.indexOf(s); if(i>=0) return [r,i]; } return null; }
+function hit(s,t,dmg,kind,ix,iy){ const L=locate(s); if(L) damageSeg(L[0],L[1],t,dmg,kind,ix||0,iy||0); }
+
+// ---------- damage ----------
+const PAINF={head:1.3,neck:1.2,chest:1.0,belly:1.1,uArmB:.8,lArmB:.8,uArmF:.8,lArmF:.8,thighB:.9,shinB:.9,thighF:.9,shinF:.9};
+const KIND_PAIN={sharp:0.9,stab:1.1,bullet:1.0,pierce:1.1,blunt:0.7,crush:0.8,blast:0.8,burn:1.6,acid:1.8,shock:1.2};
+const BLEED_K={sharp:0.005,stab:0.01,bullet:0.008,pierce:0.008,blast:0.004};   // % blood per second, per point of damage
+let shattering=false;
+function damageSeg(r,si,t,dmg,kind,ix,iy){
+  const s=r.sticks[si]; if(!s||s.hidden||!(dmg>0)) return;
+  const A=r.pts[s.a], B=r.pts[s.b], n=r.npc;
+  const wx=A.x+(B.x-A.x)*t, wy=A.y+(B.y-A.y)*t;
+  if(n&&n.frozen&&!shattering&&(kind==='blunt'||kind==='crush'||kind==='bullet'||kind==='blast')&&dmg>15){   // frozen bodies shatter
+    shattering=true;
+    const near=[]; for(const q of r.sticks){ if(q.hidden) continue; const [d,tt]=segDist(r,q,wx,wy); if(d<7) near.push([q,tt]); }
+    for(const [q,tt] of near) hit(q,tt,999,'sharp',ix,iy);
+    shattering=false; burst(wx,wy,'#bfe8ff',14); popup(wx,wy-3,'Shattered','#a9dcf5');
+    return;
+  }
+  s.hp-=dmg;
+  kick(A,ix*(1-t),iy*(1-t)); kick(B,ix*t,iy*t);
+  if(BLEED_K[kind]!==undefined){
+    if(s.wounds.length<8) s.wounds.push({t,size:Math.min(1,0.25+dmg/50),bleed:r.dummy?0:Math.min(1.2,dmg*BLEED_K[kind])*(s.part==='neck'||s.part==='head'?1.6:1),kind,band:false});
+    if(!r.dummy) bloodSpray(wx,wy,ix*0.4,iy*0.4-0.2,Math.min(14,2+dmg/8|0),0.8); else burst(wx,wy,'#e0c341',3);
+  }
+  if(kind==='blunt'||kind==='crush'||kind==='blast') s.bruise=Math.min(1,s.bruise+dmg/70);
+  if(kind==='burn') s.burn=Math.min(1,s.burn+dmg/60);
+  if(kind==='blast') s.burn=Math.min(1,s.burn+dmg/150);
+  if(kind==='acid') s.burn=Math.min(1,s.burn+dmg/40);
+  const sever=(kind==='sharp'||kind==='blast'||kind==='acid')&&s.hp<=0&&s.len>1.2;
+  if(!s.broken&&BONE[s.part]&&s.hp<s.max*0.35&&(kind==='blunt'||kind==='crush'||kind==='bullet'||kind==='blast'||(sever&&!gore))){
+    s.broken=true;
+    if(n&&n.kind==='human'&&!n.dead){
+      popup(wx,wy,s.part==='neck'?'Broken neck':s.part==='head'?'Skull fracture':'Broken '+PART_NAME[s.part].toLowerCase(),'#c4b5fd'); n.pain=Math.min(100,n.pain+20);
+      if(s.part==='neck'){ n.paralyzed=true; knockDown(n); } if(s.part==='head') n.concussion=Math.min(100,n.concussion+60);
+    }
+  }
+  if(n&&n.kind==='human'&&!n.dead&&kind!=='shock'){
+    n.pain=Math.min(100,n.pain+dmg*PAINF[s.part]*KIND_PAIN[kind]*(n.painkillerT>0?0.4:1));
+    n.adrenaline=Math.min(1,n.adrenaline+dmg/90);
+    if(s.part==='head'){
+      if(kind==='blunt'||kind==='crush'||kind==='blast') n.concussion=Math.min(100,n.concussion+dmg*1.5);
+      if(kind==='bullet'&&dmg>=18) die(n,'Shot in the head');
+      else if(s.hp<=-s.max*0.4&&kind!=='burn'&&kind!=='acid'&&!sever) die(n,'Head trauma');
+    }
+    if(s.part==='chest'){
+      if((kind==='bullet'||kind==='stab'||kind==='sharp'||kind==='pierce')&&R()<dmg/150){ n.heartDestroyed=dmg>40; arrest(n,'Heart wound'); }
+      if(s.hp<=-s.max*0.5&&!sever) die(n,'Chest crushed');
+    }
+    if(dmg>=22&&n.mode==='stand'&&kind!=='burn'&&kind!=='acid') knockDown(n);
+  }
+  if(n&&n.kind==='dummy'&&dmg>=10) popup(wx,wy,''+Math.round(dmg),'#ffe066');
+  if(sever&&gore) cutStick(r,si,t);
+}
+function bloodSpray(x,y,dx,dy,n,sp){
+  if(!gore) return;
+  for(let k=0;k<n&&sparks.length<3000;k++){
+    const v=sp*(0.3+R()*0.9);
+    sparks.push({x,y,vx:dx*v+(R()-0.5)*0.7,vy:dy*v+(R()-0.5)*0.7-0.2,life:90,c:R()<0.5?'#8a0b12':'#a3121b',b:1});
+  }
+}
+function burst(x,y,c,n){ for(let k=0;k<n&&sparks.length<3000;k++) sparks.push({x,y,vx:(R()-0.5)*1.6,vy:-R()*1.6,life:20+R()*25|0,c}); }
+
+// ================= PEOPLE =================
+function refreshIdx(n){ n.idx={}; n.rag.pts.forEach((p,i)=>{ if(p.role) n.idx[p.role]=i; }); }
+const J=(n,role)=>{ const i=n.idx[role]; return i===undefined?null:n.rag.pts[i]; };
+function intact(n,part){ const r=n.rag; return r.sticks.some(s=>s.part===part&&r.pts[s.a].role&&r.pts[s.b].role); }
+function canStand(n){ return !n.paralyzed&&['thighB','shinB','thighF','shinF'].every(p=>intact(n,p)&&!n.rag.sticks.some(s=>s.part===p&&s.broken)); }
+function groundBelow(x,y,maxDrop){
+  const fx=Math.floor(x);
+  for(let yy=Math.max(1,Math.floor(y));yy<Math.min(H,Math.floor(y)+maxDrop);yy++) if(solidCell(fx,yy)&&!solidCell(fx,yy-1)) return yy;
+  return null;
+}
+function groundAt(x,refY){                      // walkable surface near the current height (steps up to 4)
+  const fx=Math.floor(x);
+  for(let yy=Math.floor(refY)-4;yy<=Math.floor(refY)+4;yy++) if(yy>0&&solidCell(fx,yy)&&!solidCell(fx,yy-1)){
+    for(let h=1;h<=34;h++) if(solidCell(fx,yy-h)) return null;   // not enough headroom
+    return yy;
+  }
+  return null;
+}
+function spawnPerson(x,y,dummy){
+  if(rags.filter(r=>r.npc).length>=16){ toast('That’s 16 people. Remove some first.'); return null; }
+  x=clamp(x,WALL_T+4,W-WALL_T-4);
+  while(y>CEIL_T+1&&solidCell(Math.floor(x),Math.floor(y))) y--;
+  let gy=groundBelow(x,y,H);
+  if(gy===null) return null;
+  // don't spawn inside something: move up until the whole body fits
+  for(let k=0;k<40&&!bodyFits(x,gy);k++) gy--;
+  const facing=R()<0.5?-1:1;
+  const look=dummy?{dummy:true}:{skin:pick(SKINS),hair:pick(HAIRS),style:pick(['short','short','long','buzz','bald','bun']),shirt:pick(SHIRTS),pants:pick(PANTS),shoes:'#24211f'};
+  const r=buildBody(x,gy,facing,look,dummy);
+  rags.push(r);
+  const n={rag:r,kind:dummy?'dummy':'human',name:dummy?'Crash test dummy':pick(NAMES),mode:dummy?'limp':'stand',muscle:1,root:{x,y:gy},facing,
+    ph:R()*6,walkA:0,speed:0,moveDir:0,ai:{state:'idle',timer:40+R()*120,dir:facing},
+    hr:68+R()*12,stopped:false,vf:0,heartDestroyed:false,blood:100,pain:0,conscious:100,o2:100,breath:12,adrenaline:0,bodyT:37,
+    concussion:0,brain:0,painkillerT:0,burning:0,shockT:0,dead:false,deadT:0,cause:'',beat:R(),beatFlash:0,ecg:new Float32Array(240),ecgI:0,
+    restT:0,standT:100,breathPh:R()*6,frozen:false,freezeSticks:null,idx:{},bleedRate:0};
+  r.npc=n; refreshIdx(n);
+  return n;
+}
+function bodyFits(x,gy){ for(let h=1;h<38;h+=2) if(solidCell(Math.floor(x),gy-h)||solidCell(Math.floor(x-1.5),gy-h)||solidCell(Math.floor(x+1.5),gy-h)) return false; return true; }
+function knockDown(n){ if(n.mode==='stand'){ n.mode='limp'; n.muscle=0; n.restT=0; } }
+function die(n,cause){
+  if(n.dead) return;
+  n.dead=true; n.cause=cause; n.stopped=true; n.vf=0; n.hr=0; n.conscious=0; knockDown(n);
+  const H0=J(n,'head')||J(n,'chest'); if(H0) popup(H0.x,H0.y-4,'Dead','#ffffff');
+}
+function arrest(n,cause){
+  if(n.dead||n.stopped) return;
+  n.stopped=true; n.vf=360; n.hr=0; n.arrestCause=cause;
+  const c=J(n,'chest'); if(c) popup(c.x,c.y-6,'Cardiac arrest','#ff6a6a');
+}
+function shock(n,power){
+  if(!n) return;
+  n.shockT=Math.max(n.shockT,power|0);
+  if(n.kind!=='human'||n.dead) return;
+  n.pain=Math.min(100,n.pain+power*0.25); n.adrenaline=Math.min(1,n.adrenaline+0.3);
+  knockDown(n);
+  if(n.stopped&&!n.heartDestroyed&&n.vf>0&&R()<0.25){ n.stopped=false; n.vf=0; n.hr=50; }       // a jolt can restart a fibrillating heart...
+  else if(!n.stopped&&R()<power/400) arrest(n,'Electrocution');                                    // ...or stop a healthy one
+}
+// the pose a standing person reaches for this step (local coordinates, facing right, feet at 0,0)
+function poseTarget(n,role){
+  let [x,y]=SKEL[role];
+  const a=n.walkA, s=Math.sin(n.ph), c=Math.cos(n.ph);
+  switch(role){
+    case 'footF': x+=s*4.2*a; y-=Math.max(0,c)*2.2*a; break;
+    case 'kneeF': x+=s*2.2*a+Math.max(0,c)*1.1*a; y-=Math.max(0,c)*1.1*a; break;
+    case 'footB': x-=s*4.2*a; y-=Math.max(0,-c)*2.2*a; break;
+    case 'kneeB': x-=s*2.2*a-Math.max(0,-c)*1.1*a; y-=Math.max(0,-c)*1.1*a; break;
+    case 'handF': x-=s*2.6*a; break; case 'elbowF': x-=s*1.2*a; break;
+    case 'handB': x+=s*2.6*a; break; case 'elbowB': x+=s*1.2*a; break;
+  }
+  if(role!=='footF'&&role!=='footB') y-=Math.abs(c)*0.5*a;
+  const lean=(n.speed>0.35?1.4:0)+(n.pain>25?(n.pain-25)/45:0);
+  if(y<-20) x+=lean*(-y-20)/16;
+  if(role==='chest'||role==='neck'||role==='head') y+=Math.sin(n.breathPh)*0.12;
+  if(n.ai.state==='flee'&&(role==='handF'||role==='handB')){ y-=7; x+=role==='handF'?1.5:0.5; }
+  return [x,y];
+}
+function hazardNear(n){
+  const c=J(n,'chest'); if(!c) return null;
+  for(const a of actives) if(a.k==='well'&&Math.abs(a.x-c.x)<60) return a.x;
+  const cx=Math.floor(c.x), cy=Math.floor(c.y);
+  for(let dy=-16;dy<=20;dy+=3) for(let dx=-22;dx<=22;dx+=3){
+    const x=cx+dx, y=cy+dy; if(x<0||y<0||x>=W||y>=H) continue;
+    const i=y*W+x, t=type[i];
+    if(t===FIRE||t===LAVA||(temp[i]>70&&!frame[i])) return x;
+  }
+  for(const r of rags){ const m=r.npc; if(m&&m!==n&&m.kind==='human'&&(m.burning>0||m.dead&&m.deadT<600)){ const q=J(m,'chest')||r.pts[0]; if(q&&Math.abs(q.x-c.x)<26&&Math.abs(q.y-c.y)<20) return q.x; } }
+  return null;
+}
+function npcStep(n){
+  const r=n.rag;
+  if(n.kind==='human') physiology(n);
+  else { n.shockT=Math.max(0,n.shockT-1); }
+  n.held=r.pts.some(p=>p.held||p.tk);
+  if(n.kind!=='human'){ limpControl(n); return; }
+  const pel=J(n,'pelvis');
+  if(n.mode==='stand'){
+    if(n.dead||n.conscious<30||!canStand(n)||n.held||n.shockT>0||n.pain>78||n.frozen||!pel||r.pts.some(p=>p.pinned||p.pinT>0)) knockDown(n);
+  } else if(!n.dead&&n.conscious>55&&canStand(n)&&!n.held&&n.shockT<=0&&n.pain<60&&!n.frozen&&pel&&!r.pts.some(p=>p.pinned||p.pinT>0)){
+    const v=Math.hypot(pel.x-pel.px,pel.y-pel.py);
+    n.restT=v<0.08?n.restT+1:Math.max(0,n.restT-2);
+    if(n.restT>90){                                 // get back up
+      const gy=groundBelow(pel.x,pel.y,14);
+      if(gy!==null&&groundAt(pel.x,gy)!==null){
+        const Hd=J(n,'head');
+        n.mode='stand'; n.muscle=0; n.standT=0; n.root={x:pel.x,y:gy}; n.facing=Hd&&Hd.x<pel.x?-1:1; n.ai.state='idle'; n.ai.timer=90; n.walkA=0;
+      } else n.restT=0;
+    }
+  } else n.restT=0;
+  if(n.mode==='stand') standControl(n); else limpControl(n);
+}
+function standControl(n){
+  const r=n.rag, ai=n.ai;
+  n.muscle=Math.min(1,n.muscle+1/50); n.standT=(n.standT||0)+1;
+  { const pl=J(n,'pelvis'), ch=J(n,'chest'); if(n.standT>70&&pl&&ch&&Math.max(Math.hypot(pl.x-pl.px,pl.y-pl.py),Math.hypot(ch.x-ch.px,ch.y-ch.py))>0.9){ knockDown(n); return; } }
+  if(--ai.timer<=0||(tick%20===0)){
+    const hz=tick%20===0?hazardNear(n):null;
+    if(n.burning>0){ ai.state='panic'; if(ai.timer<=0){ ai.dir=R()<0.5?-1:1; ai.timer=40; } }
+    else if(hz!==null){ ai.state='flee'; ai.dir=hz<n.root.x?1:-1; ai.timer=60; n.adrenaline=Math.min(1,n.adrenaline+0.05); }
+    else if(ai.timer<=0){
+      if(R()<0.45){ ai.state='idle'; ai.timer=60+R()*180; }
+      else { ai.state='walk'; ai.dir=R()<0.5?-1:1; ai.timer=80+R()*220; }
+    }
+  }
+  n.moveDir=ai.state==='idle'?0:ai.dir;
+  n.speed=ai.state==='panic'||ai.state==='flee'?0.42:0.18;
+  if(n.pain>30) n.speed*=0.6;
+  if(n.moveDir&&n.muscle>0.8){
+    n.facing=n.moveDir;
+    const nx=n.root.x+n.moveDir*n.speed, gy=groundAt(nx+n.moveDir*2,n.root.y);
+    if(gy===null||nx<WALL_T+3||nx>W-WALL_T-3){ ai.dir=-ai.dir; ai.timer=Math.min(ai.timer,60); }
+    else { n.root.x=nx; n.root.y+=(gy-n.root.y)*0.3; }
+    n.ph+=n.speed*0.42;
+  }
+  r.facing=n.facing;
+  n.walkA+=((n.moveDir&&n.muscle>0.8?1:0)-n.walkA)*0.12;
+  n.breathPh+=0.05+n.hr/4000;
+  // knocked off balance?
+  const pel=J(n,'pelvis'), [plx,ply]=poseTarget(n,'pelvis');
+  if(pel&&n.standT>70&&Math.hypot(pel.x-(n.root.x+n.facing*plx),pel.y-(n.root.y+ply))>5){ knockDown(n); return; }
+  const k=0.05+0.33*n.muscle;
+  for(const role of ROLES){
+    const p=J(n,role); if(!p||fixed(p)) continue;
+    const [lx,ly]=poseTarget(n,role), tx=n.root.x+n.facing*lx, ty=n.root.y+ly;
+    const dx=(tx-p.x)*k, dy=(ty-p.y)*k;
+    p.x+=dx; p.y+=dy; p.px+=dx; p.py+=dy;
+    p.px+=(p.x-p.px)*0.25*n.muscle; p.py+=(p.y-p.py)*0.25*n.muscle;   // muscles soak up wobble
+  }
+}
+function limpControl(n){
+  const r=n.rag;
+  if(n.shockT>0){ n.shockT--; for(const p of r.pts) kick(p,(R()-0.5)*0.45,(R()-0.5)*0.45); return; }   // muscles spasm
+  if(n.kind!=='human'||n.dead||n.conscious<25) return;
+  const intensity=Math.min(0.35,n.pain/320+(n.held?0.15:0)+(n.burning>0?0.25:0));   // writhing in pain, flailing when held
+  if(intensity<0.03) return;
+  for(const role of ['handB','handF','footB','footF','elbowF','kneeF']){ const p=J(n,role); if(p&&R()<0.15) kick(p,(R()-0.5)*intensity,(R()-0.5)*intensity); }
+}
+const ecgWave=p=>{
+  const g=(c,w,h)=>h*Math.exp(-((p-c)**2)/(2*w*w));
+  return g(0.12,0.025,0.12)-g(0.235,0.008,0.15)+g(0.26,0.011,1)-g(0.285,0.01,0.28)+g(0.47,0.045,0.26);
+};
+function stumpBleed(n){ let b=0; for(const p of n.rag.pts) if(p.cut) b+=(STUMP_BLEED[p.cutPart]||1)*(p.band?0.05:1); return b; }
+function woundBleed(r){ let b=0; for(const s of r.sticks) for(const w of s.wounds) b+=w.bleed*(w.band?0.05:1); return b; }
+// heart, blood, oxygen, pain and consciousness, updated 60 times a second
+function physiology(n){
+  const dt=1/60;
+  if(n.dead){
+    n.deadT++; n.hr=0; n.conscious=0; n.o2=Math.max(0,n.o2-10*dt);
+    n.bleedRate=(stumpBleed(n)+woundBleed(n.rag))*Math.max(0,1-n.deadT/600)*0.4;
+    n.blood=Math.max(0,n.blood-n.bleedRate*dt);
+    pushEcg(n,(R()-0.5)*0.02); return;
+  }
+  const r=n.rag;
+  for(const s of r.sticks) for(const w of s.wounds) w.bleed*=0.9996;   // small wounds slowly clot
+  const circ=n.stopped?0.25:clamp(n.hr/75,0.3,1.6);
+  n.bleedRate=(stumpBleed(n)+woundBleed(r))*circ;
+  n.blood=Math.max(0,n.blood-n.bleedRate*dt);
+  // breathing
+  const Hd=J(n,'head');
+  let under=false;
+  if(Hd){ const cx=Math.floor(Hd.x), cy=Math.floor(Hd.y); if(cx>=0&&cy>=0&&cx<W&&cy<H) under=KIND[type[cy*W+cx]]===K_LIQUID; }
+  if(under) n.breath=Math.max(0,n.breath-dt*(n.conscious>40?1:3)); else n.breath=Math.min(12,n.breath+dt*3);
+  const o2T=n.stopped||(under&&n.breath<=0)?0:clamp(n.blood*1.4-22,0,100);
+  n.o2+=(o2T-n.o2)*(o2T<n.o2?0.35:0.5)*dt;
+  // pain fades; painkillers make it fade fast
+  if(n.painkillerT>0) n.painkillerT--;
+  let burnPain=0; for(const s of r.sticks) if(!s.hidden) burnPain+=s.burn;
+  n.pain=clamp(n.pain-(2+n.pain*0.02)*dt*(n.painkillerT>0?5:1)+burnPain*0.8*dt*(n.painkillerT>0?0.3:1),0,100);
+  n.adrenaline=Math.max(0,n.adrenaline-0.04*dt);
+  // body temperature drifts toward the surroundings
+  const c=J(n,'chest')||r.pts[0];
+  // the body holds itself at 37 degrees unless the surroundings are extreme (ice water, fire, freezing air)
+  let env=AMB;
+  if(c){ const cx=Math.floor(c.x), cy=Math.floor(c.y); if(cx>=0&&cy>=0&&cx<W&&cy<H){ env=clamp(temp[cy*W+cx],-80,90); if(type[cy*W+cx]===WATER) env=Math.min(env,env+(env<25?-8:0)); } }
+  if(env<8) n.bodyT+=(env-n.bodyT)*0.0009;
+  else if(env>48) n.bodyT+=(env-n.bodyT)*0.0004;
+  else if(!n.frozen&&n.bodyT>18) n.bodyT+=(37-n.bodyT)*0.004;
+  if(n.bodyT<22&&!n.frozen) freezeBody(n); else if(n.frozen&&n.bodyT>26) thawBody(n);
+  if(n.bodyT>41) n.brain+=(n.bodyT-41)*0.4*dt;
+  // heart
+  if(!n.stopped){
+    let t=70+n.adrenaline*75+n.pain*0.35+Math.max(0,85-n.blood)*2.2;
+    if(n.blood<35) t*=n.blood/35;                       // the body can't keep up any more
+    if(n.bodyT<33) t*=clamp((n.bodyT-20)/13,0.2,1);
+    t=Math.min(t,195);
+    n.hr+=(t-n.hr)*0.03;
+    if(n.blood<15) arrest(n,'Blood loss'); else if(n.o2<6) arrest(n,'No oxygen'); else if(n.bodyT<26) arrest(n,'Hypothermia');
+  } else {
+    n.hr=0;
+    if(n.vf>0) n.vf--;
+  }
+  n.beat+=n.hr/60*dt;
+  if(n.beat>=1){ n.beat-=1; n.beatFlash=6; }
+  if(n.beatFlash>0) n.beatFlash--;
+  pushEcg(n,n.stopped?(n.vf>0?Math.sin(tick*0.55)*0.25+Math.sin(tick*0.93+1)*0.18+(R()-0.5)*0.12:(R()-0.5)*0.02):ecgWave(n.beat));
+  // brain
+  if(n.o2<25) n.brain+=(25-n.o2)*0.12*dt;
+  n.concussion=Math.max(0,n.concussion-0.6*dt);
+  if(n.brain>=100) die(n,n.arrestCause?n.arrestCause:'Brain damage');
+  if(n.blood<=0) die(n,'Bled out');
+  // consciousness
+  let cT=100;
+  if(n.pain>55) cT-=(n.pain-55)*1.6;
+  if(n.blood<70) cT-=(70-n.blood)*2.2;
+  if(n.o2<75) cT-=(75-n.o2)*2.5;
+  cT-=n.concussion;
+  if(n.bodyT<33) cT-=(33-n.bodyT)*12;
+  if(n.bodyT>41) cT-=(n.bodyT-41)*25;
+  if(n.stopped) cT=0;
+  cT=clamp(cT,0,100);
+  const wasUp=n.conscious>=25;
+  n.conscious+=(cT-n.conscious)*(cT<n.conscious?0.06:0.01);
+  if(wasUp&&n.conscious<25&&Hd) popup(Hd.x,Hd.y-4,'Unconscious','#f5d76e');
+  // burning
+  if(n.burning>0){
+    n.burning--;
+    const vis=r.sticks.filter(s=>!s.hidden);
+    if(vis.length){ const s=vis[R()*vis.length|0]; s.burn=Math.min(1,s.burn+0.004); s.hp-=0.12; n.pain=Math.min(100,n.pain+0.25); }
+    if(R()<0.3){ const p=r.pts[R()*r.pts.length|0], cx=Math.floor(p.x+(R()-0.5)*3), cy=Math.floor(p.y-R()*3); if(cx>=0&&cy>=0&&cx<W&&cy<H&&type[cy*W+cx]===EMPTY){ set(cy*W+cx,FIRE); life[cy*W+cx]=8+R()*14|0; temp[cy*W+cx]=700; } }
+    let burns=0; for(const s of vis) burns+=s.burn; if(burns>7.5) die(n,'Burns');
+  }
+}
+function pushEcg(n,v){ n.ecg[n.ecgI]=v; n.ecgI=(n.ecgI+1)%n.ecg.length; }
+// freezing solid: extra braces between every pair of joints make the body one rigid statue
+function freezeBody(n){
+  if(n.frozen) return;
+  n.frozen=true; knockDown(n);
+  const r=n.rag, add=[];
+  for(let i=0;i<r.pts.length;i++) for(let j=i+1;j<r.pts.length;j++){ const A=r.pts[i], B=r.pts[j]; add.push({a:i,b:j,len:Math.hypot(A.x-B.x,A.y-B.y),part:'',hidden:true,min:0,wounds:[],ice:true}); }
+  r.sticks.push(...add);
+  const c=J(n,'chest'); if(c) popup(c.x,c.y-8,'Frozen solid','#a9dcf5');
+}
+function thawBody(n){ n.frozen=false; n.rag.sticks=n.rag.sticks.filter(s=>!s.ice); }
+// things in the room that hurt bodies: fire, lava, acid, heat, cold, live metal, water
+function envEffects(r){
+  const n=r.npc;
+  let shocked=false, wet=false;
+  for(const s of r.sticks.slice()){
+    if(s.hidden) continue;
+    const A=r.pts[s.a], B=r.pts[s.b]; if(!A||!B) continue;
+    const mx=Math.floor((A.x+B.x)/2), my=Math.floor((A.y+B.y)/2);
+    if(mx<0||my<0||mx>=W||my>=H) continue;
+    const i=my*W+mx, t=type[i], T=temp[i];
+    if(t===LAVA){ hit(s,0.5,2.2,'burn'); if(n) n.burning=Math.max(n.burning,300); }
+    else if(t===ACID){ hit(s,0.5,0.5,'acid'); if(R()<0.02) set(i,EMPTY); }
+    else if(T>65&&!frame[i]){ hit(s,0.5,(T-65)*0.0025,'burn'); if(T>300&&n&&R()<0.05) n.burning=Math.max(n.burning,240); }
+    if(t===WATER) wet=true;
+    for(const p of [A,B]){ const px=Math.floor(p.x), py=Math.floor(p.y+p.r+0.4); if(px>=0&&py>=0&&px<W&&py<H&&type[py*W+px]===METAL&&life[py*W+px]===1) shocked=true; }
+  }
+  if(n){ if(wet) n.burning=0; if(shocked) shock(n,40); }
+}
+function bleedDrip(r){
+  if(!gore||r.dummy) return;
+  const n=r.npc;
+  let rate=n?n.bleedRate:(r.bleedT>0?(r.bleedT--,2*r.bleedT/600):0);
+  if(rate<=0||R()>Math.min(0.6,rate*0.08)) return;
+  const spots=[];
+  for(const p of r.pts) if(p.cut&&!p.band) spots.push([p.x,p.y]);
+  for(const s of r.sticks) for(const w of s.wounds) if(!w.band&&w.bleed>0.05){ const A=r.pts[s.a], B=r.pts[s.b]; spots.push([A.x+(B.x-A.x)*w.t,A.y+(B.y-A.y)*w.t]); }
+  if(!spots.length) return;
+  const [x,y]=spots[R()*spots.length|0];
+  bloodSpray(x,y,0,0.3,1,0.3);
+}
+function ragBlast(x,y,rad,power){
+  const hits=[];
+  for(const r of rags) for(const s of r.sticks){
+    if(s.hidden) continue;
+    const A=r.pts[s.a], B=r.pts[s.b], t=ptSegT(x,y,A.x,A.y,B.x,B.y), cx=A.x+(B.x-A.x)*t, cy=A.y+(B.y-A.y)*t, d=Math.hypot(cx-x,cy-y);
+    if(d<rad) hits.push({s,t,f:1-d/rad,dx:(cx-x)/(d||1),dy:(cy-y)/(d||1)});
+  }
+  for(const h of hits){ const k=power*0.5*h.f; hit(h.s,h.t,95*h.f*power/7,'blast',h.dx*k,h.dy*k-k*0.4); }
+  for(const r of rags){
+    for(const p of r.pts){ const dx=p.x-x, dy=p.y-y, d=Math.hypot(dx,dy); if(d<rad){ const f=power*0.35*(1-d/rad); kick(p,dx/(d||1)*f,dy/(d||1)*f-f*0.3); } }
+    const n=r.npc; if(n&&n.kind==='human'&&!n.dead){ const c=J(n,'chest'); if(c&&Math.hypot(c.x-x,c.y-y)<rad){ knockDown(n); n.concussion=Math.min(100,n.concussion+40*(1-Math.hypot(c.x-x,c.y-y)/rad)); } }
+  }
+}
+
+// ================= EFFECTS =================
+let fx=[], sparks=[], actives=[], flash=0;
+function popup(x,y,s,c){
+  for(const f of fx) if(f.k==='text'&&Math.abs(f.x-x)<16&&f.y>y-4&&f.y<y+4) y=f.y-4;
+  fx.push({k:'text',x,y,s,c:c||'#fff',life:90,max:90});
+}
+function jagged(x0,y0,x1,y1,segs,amp){
+  const pts=[[x0,y0]];
+  for(let k=1;k<segs;k++){ const f=k/segs; pts.push([x0+(x1-x0)*f+(R()-0.5)*amp,y0+(y1-y0)*f+(R()-0.5)*amp*0.4]); }
+  pts.push([x1,y1]); return pts;
+}
+function world(){
+  for(let k=actives.length-1;k>=0;k--){ updateActive(actives[k]); if(actives[k].dead) actives.splice(k,1); }
+  for(const r of rags) if(r.npc) npcStep(r.npc);
+  for(const r of rags) ragPhysics(r);
+  repel();
+  for(const r of rags){ envEffects(r); bleedDrip(r); }
+  let loose=0; for(let k=rags.length-1;k>=0;k--) if(!rags[k].npc&&++loose>120) rags[k].gone=true;   // keep the newest 120 loose parts
+  if(rags.some(r=>r.gone)){ rags=rags.filter(r=>!r.gone); }
+  if(selected&&!rags.includes(selected.rag)) selected=null;
+  for(let k=fx.length-1;k>=0;k--){ const f=fx[k]; if(f.k==='text') f.y-=0.08; if(--f.life<=0) fx.splice(k,1); }
+  for(let k=sparks.length-1;k>=0;k--){
+    const s=sparks[k]; s.x+=s.vx; s.y+=s.vy; s.vy+=s.b?0.12:0.08;
+    if(s.b){                                  // blood drops become real blood where they land
+      const x=Math.floor(s.x), y=Math.floor(s.y);
+      if(x<0||x>=W||y>=H){ sparks.splice(k,1); continue; }
+      if(y>=0){
+        const t=type[y*W+x];
+        if(t!==EMPTY&&KIND[t]!==K_GAS&&KIND[t]!==K_FIRE){
+          if(isWet(t)) col[y*W+x]=avgCol(col[y*W+x],0x7e0a12);
+          else { const ox=Math.floor(s.x-s.vx), oy=Math.floor(s.y-s.vy); if(ox>=0&&oy>=0&&ox<W&&oy<H&&type[oy*W+ox]===EMPTY&&R()<0.3) spawn(oy*W+ox,BLOOD); }
+          sparks.splice(k,1); continue;
+        }
+      }
+    }
+    if(--s.life<=0) sparks.splice(k,1);
+  }
+}
+
+// ================= TOOLS & POWERS =================
+function slice(x0,y0,x1,y1){
+  if(Math.hypot(x1-x0,y1-y0)<3){ y0-=20; y1+=20; }        // a tap makes a vertical cut
+  const hits=lineHits(x0,y0,x1,y1,0.3);
+  const dx=x1-x0, dy=y1-y0, l=Math.hypot(dx,dy)||1, nx=-dy/l, ny=dx/l;
+  for(const h of hits) hit(h.s,h.t,400,'sharp',nx*0.6,ny*0.6);
+  // also cuts through anything built in the room
+  const n=Math.ceil(l);
+  for(let s=0;s<=n;s++){
+    const x=Math.floor(x0+dx*s/n), y=Math.floor(y0+dy*s/n);
+    if(x<0||y<0||x>=W||y>=H) continue;
+    const i=y*W+x, u=type[i];
+    if(!frame[i]&&u!==WALL&&(KIND[u]===K_STATIC||KIND[u]===K_POWDER)) set(i,EMPTY);
+  }
+  fx.push({k:'line',x0,y0,x1,y1,c:'#ffffff',w:1.6,life:16,max:16});
+  shake=Math.min(16,shake+3);
+}
+function thorns(x,y){
+  const gy=groundBelow(x,Math.max(CEIL_T+1,y-4),H); if(gy===null) return;
+  const half=4+brush;
+  for(let cx=Math.round(x)-half;cx<=Math.round(x)+half;cx++){
+    if(cx<WALL_T||cx>=W-WALL_T) continue;
+    let base=null; for(let yy=gy-6;yy<gy+8;yy++) if(solidCell(cx,yy)&&!solidCell(cx,yy-1)){ base=yy; break; }
+    if(base===null) continue;
+    const f=1-Math.abs(cx-x)/(half+1), h=Math.max(2,Math.round((10+brush*1.6)*f*(0.5+R()*0.5)));
+    let top=base;
+    for(let k=1;k<=h;k++){ const yy=base-k, i=yy*W+cx; if(yy<=CEIL_T) break; const u=type[i]; if(u===EMPTY||KIND[u]===K_GAS||KIND[u]===K_LIQUID||KIND[u]===K_FIRE){ set(i,THORN); top=yy; } else break; }
+    if(top<base){
+      for(const hh of lineHits(cx+0.5,base,cx+0.5,top,0.2)){
+        const L=locate(hh.s); if(!L) continue;
+        const [r]=L, s=hh.s, A=r.pts[s.a], B=r.pts[s.b];
+        damageSeg(r,L[1],hh.t,42,'pierce',0,-1.2);
+        const p=Math.abs(A.x-cx-0.5)<Math.abs(B.x-cx-0.5)?A:B;    // impaled: held up on the spike for a few seconds
+        if(p&&p.y>top) p.pinT=Math.max(p.pinT,200);
+      }
+    }
+  }
+  shake=Math.min(16,shake+4);
+}
+function lightning(x,y){
+  x=clamp(x,WALL_T,W-WALL_T-1);
+  let iy=CEIL_T, struck=null;
+  for(let yy=CEIL_T;yy<H;yy++){
+    iy=yy;
+    if(solidCell(Math.floor(x),yy)||KIND[type[yy*W+Math.floor(x)]]===K_LIQUID) break;
+    const ns=nearestStick(x,yy+0.5,0);
+    if(ns){ struck=ns; break; }
+  }
+  const pts=jagged(x+(R()-0.5)*14,CEIL_T,x,iy,Math.max(5,iy/6|0),6);
+  fx.push({k:'bolt',pts,c:'#d8f3ff',w:1.6,life:12,max:12});
+  for(let b=0;b<3;b++){ const p=pts[1+(R()*(pts.length-2)|0)]; fx.push({k:'bolt',pts:jagged(p[0],p[1],p[0]+(R()-0.5)*26,p[1]+8+R()*14,4,4),c:'#9fdcff',w:1,life:8,max:8}); }
+  flash=0.45; shake=Math.min(16,shake+6);
+  const zapped=new Set();
+  const zap=(r,i,t,dmg)=>{ damageSeg(r,i,t,dmg,'burn',0,0); const n=r.npc; if(n&&!zapped.has(n)){ zapped.add(n); shock(n,120); if(n.kind==='human'&&!n.dead&&!n.stopped&&R()<0.35) arrest(n,'Electrocution'); } };
+  if(struck) zap(struck.r,struck.i,struck.t,30);
+  // arcs to other people nearby
+  let sx=x, sy=iy;
+  for(const r of rags){
+    const n=r.npc; if(!n||zapped.has(n)) continue;
+    const c=J(n,'chest')||r.pts[0]; if(!c) continue;
+    if(Math.hypot(c.x-sx,c.y-sy)<26){ fx.push({k:'bolt',pts:jagged(sx,sy,c.x,c.y,5,4),c:'#bfeaff',w:1,life:10,max:10}); const si=r.sticks.findIndex(s=>s.part==='chest'); if(si>=0) zap(r,si,0.5,14); sx=c.x; sy=c.y; }
+  }
+  // water and metal carry it further
+  const ix=Math.floor(x), iyy=Math.min(H-1,iy);
+  if(isWet(type[iyy*W+ix])) for(const r of rags){ const n=r.npc; if(!n||zapped.has(n)) continue; if(r.pts.some(p=>{ const cx=Math.floor(p.x), cy=Math.floor(p.y); return cx>=0&&cy>=0&&cx<W&&cy<H&&isWet(type[cy*W+cx]); })) { zapped.add(n); shock(n,100); } }
+  for(let dy=-3;dy<=3;dy++) for(let dx=-3;dx<=3;dx++){ const cx=ix+dx, cy=iyy+dy; if(cx<0||cy<0||cx>=W||cy>=H) continue; const j=cy*W+cx; if(type[j]===METAL&&life[j]===0) life[j]=1; else if(FLAM[type[j]]&&R()<0.5) ignite(cx,cy,j); }
+}
+function fireBlast(x,y){
+  const rad=6+brush;
+  for(let dy=-rad;dy<=rad;dy++) for(let dx=-rad;dx<=rad;dx++){
+    if(dx*dx+dy*dy>rad*rad) continue;
+    const cx=Math.floor(x)+dx, cy=Math.floor(y)+dy; if(cx<0||cy<0||cx>=W||cy>=H) continue;
+    const i=cy*W+cx; if(frame[i]) continue;
+    if(type[i]===EMPTY&&R()<0.7){ set(i,FIRE); life[i]=20+R()*40|0; temp[i]=900; }
+    else if(FLAM[type[i]]) ignite(cx,cy,i);
+    else if(type[i]!==WALL) temp[i]=Math.max(temp[i],400);
+  }
+  for(const r of rags){
+    let inside=false;
+    for(const s of r.sticks.slice()){ if(s.hidden) continue; const A=r.pts[s.a], B=r.pts[s.b]; if(!A||!B) continue; if(Math.hypot((A.x+B.x)/2-x,(A.y+B.y)/2-y)<rad+2){ inside=true; hit(s,0.5,8,'burn'); } }
+    if(inside&&r.npc){ r.npc.burning=Math.max(r.npc.burning,360); knockDown(r.npc); }
+  }
+  fx.push({k:'ring',x,y,r0:2,r1:rad+4,c:'#ff8a1f',life:14,max:14});
+}
+function crush(x,y){
+  const rad=10+brush;
+  shake=Math.min(16,shake+9);
+  fx.push({k:'ring',x,y,r0:1,r1:rad,c:'#d6b27a',life:18,max:18});
+  for(let dy=-rad;dy<=rad;dy++) for(let dx=-rad;dx<=rad;dx++){
+    if(dx*dx+dy*dy>rad*rad) continue;
+    const cx=Math.floor(x)+dx, cy=Math.floor(y)+dy; if(cx<0||cy<0||cx>=W||cy>=H) continue;
+    const i=cy*W+cx; if(frame[i]) continue;
+    const u=type[i], f=1-Math.hypot(dx,dy)/rad;
+    if(u===GLASS||u===ICE||u===THORN) set(i,EMPTY);
+    else if(KIND[u]===K_POWDER||KIND[u]===K_LIQUID) VY[i]=clampV(VY[i]+6*f);
+  }
+  const hits=[];
+  for(const r of rags) for(const s of r.sticks){ if(s.hidden) continue; const [d,t]=segDist(r,s,x,y); if(d<rad) hits.push({s,t,f:1-Math.max(0,d)/rad}); }
+  for(const h of hits) hit(h.s,h.t,75*h.f,'crush',0,2.5*h.f);
+  for(const r of rags) for(const p of r.pts){ const d=Math.hypot(p.x-x,p.y-y); if(d<rad) kick(p,0,3*(1-d/rad)); }
+}
+function freeze(x,y){
+  const rad=9+brush;
+  for(let dy=-rad;dy<=rad;dy++) for(let dx=-rad;dx<=rad;dx++){
+    if(dx*dx+dy*dy>rad*rad) continue;
+    const cx=Math.floor(x)+dx, cy=Math.floor(y)+dy; if(cx<0||cy<0||cx>=W||cy>=H) continue;
+    const i=cy*W+cx; if(frame[i]) continue;
+    temp[i]=Math.min(temp[i],-60);
+    if(type[i]===WATER||type[i]===BLOOD) set(i,ICE);
+    else if(type[i]===FIRE) set(i,STEAM);
+  }
+  for(const r of rags){ const n=r.npc; if(!n||n.kind!=='human') continue; const c=J(n,'chest')||r.pts[0]; if(c&&Math.hypot(c.x-x,c.y-y)<rad+6){ n.bodyT=Math.min(n.bodyT,n.bodyT-11); n.burning=0; n.pain=Math.min(100,n.pain+15); } }
+  fx.push({k:'ring',x,y,r0:2,r1:rad+3,c:'#a9dcf5',life:18,max:18});
+}
+function fireBullet(x0,y0,dx,dy,dmg){
+  const l=Math.hypot(dx,dy)||1; dx/=l; dy/=l;
+  let ex=x0, ey=y0, wallI=-1;
+  for(let s=0;s<500;s+=0.5){                         // find where the bullet stops
+    const x=x0+dx*s, y=y0+dy*s, cx=Math.floor(x), cy=Math.floor(y);
+    ex=x; ey=y;
+    if(cx<0||cy<0||cx>=W||cy>=H) break;
+    if(solidCell(cx,cy)){ wallI=cy*W+cx; break; }
+  }
+  let energy=1;
+  for(const h of lineHits(x0,y0,ex,ey,0)){
+    if(energy<0.15) break;
+    hit(h.s,h.t,dmg*energy,'bullet',dx*0.9*energy,dy*0.9*energy);
+    energy*=0.5;                                       // bullets lose energy passing through a body
+  }
+  if(wallI>=0&&!frame[wallI]){ const u=type[wallI]; if(u===GLASS||u===ICE) set(wallI,EMPTY); else if(FLAM[u]&&R()<0.2) ignite(wallI%W,(wallI/W)|0,wallI); }
+  burst(ex,ey,'#ffd27a',3);
+  fx.push({k:'line',x0,y0,x1:ex,y1:ey,c:'#ffe9a0',w:0.35,life:6,max:6});
+}
+function shootFrom(ax,ay,bx,by,shotgun){
+  let dx=bx-ax, dy=by-ay;
+  if(Math.hypot(dx,dy)<2){ ax=WALL_T+1; ay=by; dx=1; dy=0; }     // tap: shot comes from the left wall
+  const a=Math.atan2(dy,dx);
+  if(shotgun) for(let k=0;k<9;k++){ const aa=a+(R()-0.5)*0.22; fireBullet(ax,ay,Math.cos(aa),Math.sin(aa),15); }
+  else fireBullet(ax,ay,Math.cos(a),Math.sin(a),38);
+  fx.push({k:'gun',x:ax,y:ay,a,sg:shotgun,life:12,max:12});
+  shake=Math.min(16,shake+(shotgun?5:2));
+}
+function updateActive(a){
+  if(a.k==='orb'){
+    a.age++;
+    if(a.held){ a.x+=(a.tx-a.x)*0.3; a.y+=(a.ty-a.y)*0.3; }
+    a.r=Math.min(6+brush*0.8,3+a.age*0.12);
+    if(!a.held||a.age>420){                           // burst
+      a.dead=true;
+      const R2=a.r*2.6;
+      for(const r of rags) for(const p of r.pts){ const dx=p.x-a.x, dy=p.y-a.y, d=Math.hypot(dx,dy); if(d<R2){ const f=3*(1-d/R2); kick(p,dx/(d||1)*f,dy/(d||1)*f-f*0.3); } }
+      const hits=[]; for(const r of rags) for(const s of r.sticks){ if(s.hidden) continue; const [d,t]=segDist(r,s,a.x,a.y); if(d<R2) hits.push({s,t,f:1-Math.max(0,d)/R2}); }
+      for(const h of hits) hit(h.s,h.t,60*h.f,'blast',0,0);
+      fx.push({k:'ring',x:a.x,y:a.y,r0:a.r,r1:R2,c:'#9cc8ff',life:16,max:16});
+      shake=Math.min(16,shake+6);
+      return;
+    }
+    const hits=[];
+    for(const r of rags) for(const s of r.sticks){ if(s.hidden) continue; const [d,t]=segDist(r,s,a.x,a.y); if(d<a.r) hits.push({s,t}); }
+    for(const h of hits) hit(h.s,h.t,3.2,'sharp',0,0);
+    for(const r of rags) for(const p of r.pts){ const dx=p.x-a.x, dy=p.y-a.y, d=Math.hypot(dx,dy); if(d<a.r+4) kick(p,-dy/(d||1)*0.3-dx*0.01,dx/(d||1)*0.3-dy*0.01-0.1); }
+    for(let k=0;k<3;k++){ const ang=R()*6.28, cx=Math.floor(a.x+Math.cos(ang)*a.r*0.8), cy=Math.floor(a.y+Math.sin(ang)*a.r*0.8); if(cx>=0&&cy>=0&&cx<W&&cy<H){ const i=cy*W+cx; if(!frame[i]&&type[i]!==WALL&&KIND[type[i]]===K_STATIC&&R()<0.3) set(i,EMPTY); } }
+  } else if(a.k==='well'){
+    if(++a.age>a.life){ a.dead=true; fx.push({k:'ring',x:a.x,y:a.y,r0:14,r1:1,c:'#b07cff',life:14,max:14}); return; }
+    const Rr=34, core=3;
+    const cx=Math.floor(a.x), cy=Math.floor(a.y);
+    for(let dy=-Rr;dy<=Rr;dy+=1) for(let dx=-Rr;dx<=Rr;dx+=1){
+      const d=Math.hypot(dx,dy); if(d>Rr) continue;
+      const x=cx+dx, y=cy+dy; if(x<0||y<0||x>=W||y>=H) continue;
+      const j=y*W+x, u=type[j]; if(u===EMPTY||frame[j]) continue;
+      if(d<core){ set(j,EMPTY); temp[j]=AMB; continue; }
+      const f=0.6*(1-d/Rr);
+      if(KIND[u]===K_POWDER||KIND[u]===K_LIQUID){ VX[j]=clampV(VX[j]-dx/d*f*1.5); VY[j]=clampV(VY[j]-dy/d*f*1.5-0.25); }
+    }
+    const shred=[];
+    for(const r of rags){
+      for(const p of r.pts){ const dx=p.x-a.x, dy=p.y-a.y, d=Math.hypot(dx,dy); if(d<Rr){ const f=1-d/Rr; kick(p,-dx/(d||1)*0.22*f,-dy/(d||1)*0.22*f-0.12*f); } }
+      for(const s of r.sticks){ if(s.hidden) continue; const [d,t]=segDist(r,s,a.x,a.y); if(d<core) shred.push({s,t}); }
+      if(r.pts.every(p=>Math.hypot(p.x-a.x,p.y-a.y)<core+3)){ r.gone=true; if(r.npc&&!r.npc.dead) die(r.npc,'Swallowed by a black hole'); }
+    }
+    for(const h of shred) hit(h.s,h.t,30,'sharp',0,0);
+  }
+}
+
+// ================= RENDER =================
+const pk=(r,g,b,a)=>((((a===undefined?255:a)&255)<<24)|(b<<16)|(g<<8)|r)>>>0;
+const SHF=[0.88,0.96,1.04,1.1];
+const ALPHA=new Uint8Array(N).fill(255); ALPHA[STEAM]=130; ALPHA[SMOKE]=165; ALPHA[ACID]=225; ALPHA[BLOOD]=240; ALPHA[OIL]=235;
+const PAL=new Uint32Array(N*4);
+for(let t=0;t<N;t++){ const c=COLOR[t], r=(c>>16)&255, g=(c>>8)&255, b=c&255; for(let s=0;s<4;s++){ const m=SHF[s]; PAL[t*4+s]=pk(Math.min(255,r*m)|0,Math.min(255,g*m)|0,Math.min(255,b*m)|0,ALPHA[t]); } }
+const FIREPAL=new Uint32Array(16);
+{ const st=[[150,30,10],[255,70,20],[255,150,30],[255,230,120]];
+  for(let k=0;k<16;k++){ const f=k/15*3, a=Math.min(2,f|0), u=f-a, p=st[a], q=st[a+1]; FIREPAL[k]=pk(p[0]+(q[0]-p[0])*u|0,p[1]+(q[1]-p[1])*u|0,p[2]+(q[2]-p[2])*u|0); } }
+function renderGrid(){
+  gAcc.fill(0); depthS.fill(0);
+  for(let y=0;y<H;y++){
+    const row=y*W, grow=(y>>2)*gW;
+    for(let x=0;x<W;x++){
+      const i=row+x, t=type[i], T=temp[i], kd=KIND[t];
+      if(frame[i]){ buf[i]=0; depthS[x]=0; continue; }
+      if(kd===K_STATIC||kd===K_POWDER) depthS[x]++; else depthS[x]=0;
+      if(t===EMPTY){ buf[i]=0; continue; }
+      let c, em=0;
+      if(t===FIRE){ let k=(life[i]>>2)-shade[i]; c=FIREPAL[k<0?0:k>15?15:k]; em=1; }
+      else if(t===LAVA){ c=PAL[t*4+shade[i]]; em=0.9; }
+      else if(t===WATER){
+        const v=col[i], m=SHF[shade[i]]*0.3+0.7; let r=((v>>16)&255)*m, g=((v>>8)&255)*m, b=(v&255)*m;
+        if(y>0&&type[i-W]!==WATER){ r+=55; g+=60; b+=60; }
+        c=pk(r>255?255:r|0,g>255?255:g|0,b>255?255:b|0,210);
+      } else if(t===METAL&&life[i]>0){ c=life[i]===1?pk(225,250,255):pk(90,170,255); em=life[i]===1?1:0.5; }
+      else {
+        c=PAL[t*4+shade[i]];
+        if(kd===K_LIQUID&&y>0&&type[i-W]!==t) c=pk(Math.min(255,(c&255)+30),Math.min(255,((c>>8)&255)+25),Math.min(255,((c>>16)&255)+25),c>>>24);
+        else if(kd===K_STATIC||kd===K_POWDER){ const ds=depthS[x], m=ds===1?1.15:1-Math.min(0.4,(ds-2)*0.02); c=pk(Math.min(255,(c&255)*m)|0,Math.min(255,((c>>8)&255)*m)|0,Math.min(255,((c>>16)&255)*m)|0); }
+      }
+      if(T>460&&t!==FIRE&&t!==LAVA&&kd!==K_GAS){
+        const f=Math.min(1,(T-460)/740), a=0.3+0.6*f;
+        c=pk(((c&255)*(1-a)+255*a)|0,(((c>>8)&255)*(1-a)+(70+150*f)*a)|0,(((c>>16)&255)*(1-a)+(20+140*f*f)*a)|0); if(em<f) em=f;
+      }
+      buf[i]=c;
+      if(em>0){ const gi=(grow+(x>>2))*3; gAcc[gi]+=(c&255)*em; gAcc[gi+1]+=((c>>8)&255)*em; gAcc[gi+2]+=((c>>16)&255)*em; }
+    }
+  }
+  offCtx.putImageData(img,0,0);
+}
+// ---------- the room ----------
+const bgCv=document.createElement('canvas'), bgCtx=bgCv.getContext('2d');
+let vignette=null;
+function makeBg(){
+  const w=cv.width, h=cv.height, sx=w/W, sy=h/H, c=bgCtx;
+  bgCv.width=w; bgCv.height=h;
+  const ix0=WALL_T*sx, ix1=(W-WALL_T)*sx, iy0=CEIL_T*sy, iy1=(H-FLOOR_T)*sy;
+  // back wall
+  let g=c.createLinearGradient(0,iy0,0,iy1); g.addColorStop(0,'#3a404b'); g.addColorStop(0.7,'#2f343e'); g.addColorStop(1,'#262a32');
+  c.fillStyle=g; c.fillRect(0,0,w,h);
+  let seed=11; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  for(let k=0;k<w*h/60;k++){ c.fillStyle=`rgba(${rnd()<0.5?255:0},${rnd()<0.5?255:0},255,${0.012+rnd()*0.02})`; c.fillRect(rnd()*w,rnd()*h,sx*0.6,sy*0.6); }
+  // wall panels
+  const pw=Math.max(28,Math.round(W/7))*sx, panelTop=iy0+(iy1-iy0)*0.08, panelBot=iy1-(iy1-iy0)*0.16;
+  c.strokeStyle='rgba(0,0,0,.28)'; c.lineWidth=Math.max(1,sx*0.5);
+  for(let x=ix0+pw*0.5;x<ix1;x+=pw){ c.beginPath(); c.moveTo(x,iy0); c.lineTo(x,iy1); c.stroke(); }
+  c.strokeStyle='rgba(255,255,255,.05)';
+  for(let x=ix0+pw*0.5+sx*0.6;x<ix1;x+=pw){ c.beginPath(); c.moveTo(x,iy0); c.lineTo(x,iy1); c.stroke(); }
+  c.fillStyle='rgba(0,0,0,.18)'; c.fillRect(ix0,panelBot,ix1-ix0,sy*0.6);
+  // wainscot and skirting
+  g=c.createLinearGradient(0,panelBot,0,iy1); g.addColorStop(0,'#2a2e36'); g.addColorStop(1,'#1f2228');
+  c.fillStyle=g; c.fillRect(ix0,panelBot+sy*0.6,ix1-ix0,iy1-panelBot);
+  c.fillStyle='#16181d'; c.fillRect(ix0,iy1-sy*1.6,ix1-ix0,sy*1.6);
+  // painted stencil
+  c.font=`900 ${Math.round(sy*7)}px system-ui,sans-serif`; c.fillStyle='rgba(255,255,255,.05)'; c.textAlign='left';
+  c.fillText('ROOM 07',ix0+sx*8,panelTop+sy*12);
+  c.font=`700 ${Math.round(sy*2.6)}px system-ui,sans-serif`; c.fillStyle='rgba(255,207,74,.12)';
+  c.fillText('AUTHORIZED PERSONNEL ONLY',ix0+sx*8,panelTop+sy*17);
+  // hazard stripe above the skirting
+  c.save(); c.beginPath(); c.rect(ix0,iy1-sy*3.2,ix1-ix0,sy*1.2); c.clip();
+  for(let x=ix0-sy*4;x<ix1;x+=sy*4){ c.fillStyle='rgba(255,207,74,.16)'; c.beginPath(); c.moveTo(x,iy1-sy*2); c.lineTo(x+sy*2,iy1-sy*3.2); c.lineTo(x+sy*4,iy1-sy*3.2); c.lineTo(x+sy*2,iy1-sy*2); c.fill(); }
+  c.restore();
+  // ceiling lamps with soft light pools
+  const lamps=Math.max(2,Math.round(W/90));
+  for(let k=0;k<lamps;k++){
+    const lx=ix0+(ix1-ix0)*(k+0.5)/lamps;
+    const lg=c.createRadialGradient(lx,iy0,0,lx,iy0+(iy1-iy0)*0.4,(iy1-iy0)*0.9);
+    lg.addColorStop(0,'rgba(255,240,210,.16)'); lg.addColorStop(1,'rgba(255,240,210,0)');
+    c.fillStyle=lg; c.fillRect(lx-(iy1-iy0),iy0,(iy1-iy0)*2,iy1-iy0);
+    c.fillStyle='#1b1d22'; c.fillRect(lx-sx*7,iy0,sx*14,sy*1.4);
+    c.fillStyle='#fff6df'; c.fillRect(lx-sx*6,iy0+sy*1.4,sx*12,sy*0.7);
+    c.fillStyle='rgba(255,246,223,.25)'; c.fillRect(lx-sx*8,iy0+sy*2.1,sx*16,sy*0.5);
+  }
+  // walls and ceiling
+  g=c.createLinearGradient(0,0,ix0,0); g.addColorStop(0,'#1a1c21'); g.addColorStop(1,'#2a2d34');
+  c.fillStyle=g; c.fillRect(0,0,ix0,h);
+  g=c.createLinearGradient(w,0,ix1,0); g.addColorStop(0,'#1a1c21'); g.addColorStop(1,'#2a2d34');
+  c.fillStyle=g; c.fillRect(ix1,0,w-ix1,h);
+  c.fillStyle='#202329'; c.fillRect(0,0,w,iy0);
+  c.fillStyle='rgba(255,255,255,.06)'; c.fillRect(ix0-sx*0.4,iy0,sx*0.4,iy1-iy0); c.fillRect(ix1,iy0,sx*0.4,iy1-iy0);
+  // tiled floor
+  g=c.createLinearGradient(0,iy1,0,h); g.addColorStop(0,'#4a4f58'); g.addColorStop(0.15,'#3a3e46'); g.addColorStop(1,'#25282e');
+  c.fillStyle=g; c.fillRect(0,iy1,w,h-iy1);
+  c.fillStyle='rgba(255,255,255,.16)'; c.fillRect(ix0,iy1,ix1-ix0,Math.max(1,sy*0.5));
+  c.strokeStyle='rgba(0,0,0,.35)'; c.lineWidth=Math.max(1,sx*0.3);
+  const tw=sx*14;
+  for(let x=ix0;x<ix1;x+=tw){ c.beginPath(); c.moveTo(x,iy1+sy*0.5); c.lineTo(x,iy1+sy*3.5); c.stroke(); }
+  c.beginPath(); c.moveTo(0,iy1+sy*3.5); c.lineTo(w,iy1+sy*3.5); c.stroke();
+  for(let x=ix0+tw/2;x<ix1;x+=tw){ c.beginPath(); c.moveTo(x,iy1+sy*3.5); c.lineTo(x,h); c.stroke(); }
+  vignette=ctx.createRadialGradient(w/2,h*0.45,Math.min(w,h)*0.3,w/2,h*0.5,Math.max(w,h)*0.75);
+  vignette.addColorStop(0,'rgba(0,0,0,0)'); vignette.addColorStop(1,'rgba(0,0,0,.45)');
+}
+// ---------- drawing people ----------
+const OUTLINE='rgba(10,10,14,.9)', colCache=new Map();
+function mixCol(a,b,t){
+  t=Math.round(clamp(t,0,1)*12)/12; if(!t) return a;
+  const key=a+b+t; let v=colCache.get(key); if(v) return v;
+  const A=parseInt(a.slice(1),16), B=parseInt(b.slice(1),16), m=sh=>(((A>>sh)&255)*(1-t)+((B>>sh)&255)*t)|0;
+  v='#'+((1<<24)|(m(16)<<16)|(m(8)<<8)|m(0)).toString(16).slice(1); colCache.set(key,v); return v;
+}
+const SKIN_PARTS={head:1,neck:1,lArmB:1,lArmF:1};
+const SHIRT_PARTS={chest:1,belly:1,uArmB:1,uArmF:1};
+function partColor(r,s){
+  const L=r.look;
+  let c=L.dummy?'#e2b93b':SKIN_PARTS[s.part]?L.skin:SHIRT_PARTS[s.part]?L.shirt:L.pants;
+  if(L.dummy&&(s.part==='belly'||s.part==='neck')) c='#c9a12f';
+  if(s.layer===0) c=mixCol(c,'#000000',0.25);
+  if(s.bruise>0.05&&SKIN_PARTS[s.part]) c=mixCol(c,'#5b3a6e',s.bruise*0.5);
+  let bloody=0; if(gore&&!r.dummy) for(const w of s.wounds) bloody+=w.size*0.22;
+  if(bloody>0.05) c=mixCol(c,'#5e0a0e',Math.min(0.6,bloody));
+  if(s.burn>0.05) c=mixCol(c,'#20140e',s.burn*0.9);
+  if(r.npc&&r.npc.frozen) c=mixCol(c,'#bfe8ff',0.55);
+  return c;
+}
+function drawRag(r,sx,sy){
+  const pts=r.pts, n=r.npc, L=r.look;
+  const vis=r.sticks.filter(s=>!s.hidden);
+  ctx.save(); ctx.scale(sx,sy); ctx.lineCap='round'; ctx.lineJoin='round';
+  const zap=n&&n.shockT>0&&(tick&2);
+  for(let layer=0;layer<3;layer++){
+    const ls=vis.filter(s=>s.layer===layer);
+    if(!ls.length) continue;
+    // outlines first, then fills, so joints blend smoothly
+    for(const s of ls){ const A=pts[s.a], B=pts[s.b]; ctx.strokeStyle=zap?'#9fe8ff':OUTLINE; ctx.lineWidth=s.w+(zap?0.9:0.55); ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.stroke(); }
+    for(const s of ls){ const A=pts[s.a], B=pts[s.b]; ctx.strokeStyle=partColor(r,s); ctx.lineWidth=s.w; ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.stroke(); }
+    // soft highlight on the lit side
+    ctx.globalAlpha=0.14; ctx.strokeStyle='#ffffff';
+    for(const s of ls){ if(s.w<1.6) continue; const A=pts[s.a], B=pts[s.b]; ctx.lineWidth=s.w*0.3; ctx.beginPath(); ctx.moveTo(A.x-s.w*0.2,A.y-s.w*0.2); ctx.lineTo(B.x-s.w*0.2,B.y-s.w*0.2); ctx.stroke(); }
+    ctx.globalAlpha=1;
+    for(const s of ls){
+      const A=pts[s.a], B=pts[s.b];
+      // hands and shoes
+      for(const P of [A,B]){
+        if(P.role==='handB'||P.role==='handF'){ circ(P.x,P.y,0.95,L.dummy?'#c9a12f':mixCol(L.skin,'#000000',P.role==='handB'?0.25:0)); }
+        if(P.role==='footB'||P.role==='footF'){
+          const O=P===A?B:A, ux=(P.x-O.x), uy=(P.y-O.y), ul=Math.hypot(ux,uy)||1, f=r.facing;
+          const fx2=-uy/ul*f, fy2=ux/ul*f;
+          ctx.strokeStyle=OUTLINE; ctx.lineWidth=2.0; ctx.beginPath(); ctx.moveTo(P.x-fx2*0.4,P.y-fy2*0.4); ctx.lineTo(P.x+fx2*1.9,P.y+fy2*1.9); ctx.stroke();
+          ctx.strokeStyle=L.dummy?'#3a3a3a':mixCol(L.shoes,'#000000',P.role==='footB'?0.3:0); ctx.lineWidth=1.45; ctx.beginPath(); ctx.moveTo(P.x-fx2*0.4,P.y-fy2*0.4); ctx.lineTo(P.x+fx2*1.9,P.y+fy2*1.9); ctx.stroke();
+        }
+      }
+      if(s.part==='head'){ const Hp=A.role==='head'?A:B.role==='head'?B:null; if(Hp) drawHead(r,Hp,Hp===A?B:A); }
+      // wounds
+      if(gore&&!r.dummy) for(const w of s.wounds){
+        const x=A.x+(B.x-A.x)*w.t, y=A.y+(B.y-A.y)*w.t;
+        if(w.band){ const ux=B.x-A.x, uy=B.y-A.y, ul=Math.hypot(ux,uy)||1; ctx.strokeStyle='#eeeae2'; ctx.lineWidth=0.9; ctx.beginPath(); ctx.moveTo(x-uy/ul*s.w*0.55,y+ux/ul*s.w*0.55); ctx.lineTo(x+uy/ul*s.w*0.55,y-ux/ul*s.w*0.55); ctx.stroke(); continue; }
+        circ(x,y,0.3+w.size*0.45,'#4a070b',false); circ(x,y,0.15+w.size*0.25,w.kind==='bullet'?'#1a0507':'#b3121c',false);
+      }
+    }
+  }
+  // stumps where limbs were cut off: flesh with a bit of bone showing
+  for(const p of pts) if(p.cut){
+    const w=(p.cutW||1.6)/2;
+    if(p.band){ circ(p.x,p.y,w,'#eeeae2'); continue; }
+    if(r.dummy){ circ(p.x,p.y,w,'#8a6a1f'); continue; }
+    circ(p.x,p.y,w,'#7a0d14'); circ(p.x,p.y,w*0.65,'#a8141e',false); if(BONE[p.cutPart]&&p.cutPart!=='head') circ(p.x,p.y,Math.max(0.28,w*0.32),'#f0e8d8',false);
+  }
+  for(const p of pts) if(p.pinned){ circ(p.x,p.y,0.7,'#9aa3ad'); circ(p.x-0.2,p.y-0.2,0.25,'#e8edf2',false); }
+  ctx.restore();
+}
+function circ(x,y,r,c,outline){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=c; ctx.fill(); if(outline!==false){ ctx.strokeStyle=OUTLINE; ctx.lineWidth=0.3; ctx.stroke(); } }
+function drawHead(r,Hp,Nk){
+  const L=r.look, n=r.npc, f=r.facing;
+  let ux=Hp.x-Nk.x, uy=Hp.y-Nk.y; const ul=Math.hypot(ux,uy)||1; ux/=ul; uy/=ul;     // "up" for the head
+  const px=-uy*f, py=ux*f;                                                         // toward the face
+  const s=r.sticks.find(q=>q.part==='head'&&(r.pts[q.a]===Hp||r.pts[q.b]===Hp));
+  const skin=s?partColor(r,s):L.skin||'#e2b93b';
+  if(!L.dummy){ circ(Hp.x-px*1.7+ux*0.1,Hp.y-py*1.7+uy*0.1,0.55,mixCol(skin,'#000000',0.15)); }
+  circ(Hp.x,Hp.y,2.4,skin);
+  if(L.dummy){                                     // crash-test target marks
+    ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.moveTo(Hp.x,Hp.y); ctx.arc(Hp.x,Hp.y,1.2,Math.atan2(py,px)-1.57,Math.atan2(py,px)); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(Hp.x,Hp.y); ctx.arc(Hp.x,Hp.y,1.2,Math.atan2(py,px)+1.57,Math.atan2(py,px)+3.14); ctx.fill();
+    return;
+  }
+  // hair
+  const au=Math.atan2(uy,ux);
+  if(L.style!=='bald'){
+    ctx.fillStyle=L.hair; ctx.beginPath();
+    const front=L.style==='buzz'?0.35:0.65, back=L.style==='long'?2.6:L.style==='bun'?2.0:1.9;
+    if(f>0) ctx.arc(Hp.x,Hp.y,2.55,au-back,au+front); else ctx.arc(Hp.x,Hp.y,2.55,au-front,au+back);
+    ctx.lineTo(Hp.x+ux*0.4,Hp.y+uy*0.4); ctx.closePath(); ctx.fill();
+    if(L.style==='long'){ ctx.beginPath(); ctx.moveTo(Hp.x-px*2.3,Hp.y-py*2.3); ctx.lineTo(Hp.x-px*2.5-ux*3.4,Hp.y-py*2.5-uy*3.4); ctx.lineTo(Hp.x-px*1.2-ux*3.0,Hp.y-py*1.2-uy*3.0); ctx.lineTo(Hp.x-px*0.6,Hp.y-py*0.6); ctx.fill(); }
+    if(L.style==='bun') circ(Hp.x-px*1.8+ux*1.9,Hp.y-py*1.8+uy*1.9,0.9,L.hair,false);
+  }
+  // face
+  const dead=!n||n.dead, out=dead||!n||n.conscious<25, hurt=n&&!out&&n.pain>45;
+  const ex=Hp.x+px*1.2+ux*0.35, ey=Hp.y+py*1.2+uy*0.35;
+  ctx.strokeStyle='#1a1414'; ctx.lineWidth=0.28;
+  if(out||hurt){ ctx.beginPath(); ctx.moveTo(ex-px*0.4,ey-py*0.4); ctx.lineTo(ex+px*0.35,ey+py*0.35+(hurt?uy*0.3:0)); ctx.stroke(); }
+  else { circ(ex,ey,0.34,'#1a1414',false); circ(ex+px*0.08+ux*0.1,ey+py*0.08+uy*0.1,0.11,'#ffffff',false); }
+  // eyebrow tilts with pain
+  ctx.beginPath(); ctx.moveTo(ex-px*0.5+ux*0.75,ey-py*0.5+uy*0.75); ctx.lineTo(ex+px*0.45+ux*(hurt?1.1:0.8),ey+py*0.45+uy*(hurt?1.1:0.8)); ctx.stroke();
+  const mx=Hp.x+px*1.55-ux*0.95, my=Hp.y+py*1.55-uy*0.95;
+  const scream=n&&!out&&(n.pain>45||n.burning>0||n.ai.state==='flee');
+  if(scream){ circ(mx,my,0.42,'#3a0d10',false); }
+  else { ctx.beginPath(); ctx.moveTo(mx-px*0.45,my-py*0.45); ctx.lineTo(mx+px*0.25,my+py*0.25); ctx.stroke(); }
+}
+function drawShadow(r,sx,sy){
+  let minX=1e9,maxX=-1e9,bottom=-1e9,cx=0;
+  for(const p of r.pts){ minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x); bottom=Math.max(bottom,p.y); cx+=p.x; }
+  cx/=r.pts.length;
+  const gy=groundBelow(cx,bottom,40); if(gy===null) return;
+  const hgt=gy-bottom, a=clamp(0.35-hgt*0.012,0,0.35); if(a<=0.01) return;
+  ctx.fillStyle=`rgba(0,0,0,${a})`; ctx.beginPath(); ctx.ellipse(cx*sx,gy*sy,Math.max(3,(maxX-minX)/2+2)*sx,0.9*sy,0,0,Math.PI*2); ctx.fill();
+}
+function render(){
+  renderGrid();
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+  if(bgCv.width===cv.width&&bgCv.height===cv.height) ctx.drawImage(bgCv,0,0); else { ctx.fillStyle='#2a2e36'; ctx.fillRect(0,0,cv.width,cv.height); }
+  if(shake>0.3){ const s=shake*cv.width/cv.clientWidth*0.5; ctx.translate((R()-0.5)*s,(R()-0.5)*s); shake*=0.86; } else shake=0;
+  const sx=cv.width/W, sy=cv.height/H, dpr=cv.width/cv.clientWidth;
+  for(const r of rags) drawShadow(r,sx,sy);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(off,0,0,cv.width,cv.height);
+  // people: loose parts first, then everyone else
+  for(const r of rags) if(!r.npc) drawRag(r,sx,sy);
+  for(const r of rags) if(r.npc) drawRag(r,sx,sy);
+  if(selected&&rags.includes(selected.rag)){ const h=J(selected,'head')||selected.rag.pts[0]; if(h){ ctx.fillStyle='#ffcf4a'; ctx.beginPath(); const X=h.x*sx, Y=(h.y-5.2)*sy; ctx.moveTo(X-4*dpr,Y-6*dpr); ctx.lineTo(X+4*dpr,Y-6*dpr); ctx.lineTo(X,Y); ctx.fill(); } }
+  // glow from fire, lava and electricity
+  const ng=gW*gH;
+  for(let g=0;g<ng;g++){ const r=gAcc[g*3]*0.075, gg=gAcc[g*3+1]*0.075, b=gAcc[g*3+2]*0.075; gBuf[g]=pk(r>255?255:r|0,gg>255?255:gg|0,b>255?255:b|0); }
+  glowCtx.putImageData(gImg,0,0);
+  ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.75; ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(glowCv,0,0,gW*4/W*cv.width,gH*4/H*cv.height);
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+  drawEffects(sx,sy,dpr);
+  ctx.setTransform(1,0,0,1,0,0);
+  if(vignette){ ctx.fillStyle=vignette; ctx.fillRect(0,0,cv.width,cv.height); }
+  if(flash>0){ ctx.fillStyle=`rgba(235,245,255,${flash})`; ctx.fillRect(0,0,cv.width,cv.height); flash=Math.max(0,flash-0.05); }   // fades even while paused
+  drawCursor(sx,sy,dpr);
+}
+function drawEffects(sx,sy,dpr){
+  for(const a of actives){
+    const X=a.x*sx, Y=a.y*sy;
+    if(a.k==='orb'){
+      const rr=a.r*sx, g=ctx.createRadialGradient(X,Y,0,X,Y,rr);
+      g.addColorStop(0,'rgba(255,255,255,.95)'); g.addColorStop(0.45,'rgba(140,190,255,.75)'); g.addColorStop(1,'rgba(60,110,255,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(X,Y,rr,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='rgba(220,240,255,.8)'; ctx.lineWidth=1.5*dpr;
+      for(let k=0;k<3;k++){ ctx.beginPath(); ctx.ellipse(X,Y,rr*0.85,rr*0.35,a.age*0.35+k*2.1,0,Math.PI*1.3); ctx.stroke(); }
+    } else if(a.k==='well'){
+      const rr=11*sx, g=ctx.createRadialGradient(X,Y,0,X,Y,rr);
+      g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(0.3,'rgba(0,0,0,1)'); g.addColorStop(0.38,'rgba(200,140,255,.9)'); g.addColorStop(1,'rgba(90,40,160,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(X,Y,rr,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='rgba(210,170,255,.6)'; ctx.lineWidth=1.2*dpr;
+      for(let k=0;k<2;k++){ ctx.beginPath(); ctx.ellipse(X,Y,7*sx,2.4*sx,-a.age*0.08+k*1.6,0,Math.PI*1.5); ctx.stroke(); }
+    }
+  }
+  for(const s of sparks){ ctx.fillStyle=s.c; ctx.fillRect(s.x*sx-sx*0.3,s.y*sy-sy*0.3,sx*0.6,sy*0.6); }
+  for(const f of fx){
+    const al=f.life/f.max;
+    if(f.k==='line'){
+      ctx.lineCap='round';
+      ctx.strokeStyle=f.c; ctx.globalAlpha=al*0.35; ctx.lineWidth=(f.w*3+1)*sx; ctx.beginPath(); ctx.moveTo(f.x0*sx,f.y0*sy); ctx.lineTo(f.x1*sx,f.y1*sy); ctx.stroke();
+      ctx.globalAlpha=al; ctx.lineWidth=Math.max(1,f.w*sx*al); ctx.beginPath(); ctx.moveTo(f.x0*sx,f.y0*sy); ctx.lineTo(f.x1*sx,f.y1*sy); ctx.stroke();
+      ctx.globalAlpha=1; ctx.lineCap='butt';
+    } else if(f.k==='bolt'){
+      for(const [lw,a2] of [[6,0.3],[2,1]]){
+        ctx.strokeStyle=f.c; ctx.globalAlpha=al*a2; ctx.lineWidth=lw*dpr*(f.w||1); ctx.beginPath();
+        f.pts.forEach((p,k)=>{ if(k) ctx.lineTo(p[0]*sx,p[1]*sy); else ctx.moveTo(p[0]*sx,p[1]*sy); }); ctx.stroke();
+      }
+      ctx.globalAlpha=1;
+    } else if(f.k==='ring'){
+      ctx.strokeStyle=f.c; ctx.globalAlpha=al; ctx.lineWidth=2.5*dpr; ctx.beginPath(); ctx.arc(f.x*sx,f.y*sy,Math.max(1,(f.r1+(f.r0-f.r1)*al)*sx),0,Math.PI*2); ctx.stroke(); ctx.globalAlpha=1;
+    } else if(f.k==='gun'){
+      ctx.save(); ctx.translate(f.x*sx,f.y*sy); ctx.rotate(f.a); ctx.globalAlpha=Math.min(1,al*2);
+      const L=f.sg?9:6;
+      ctx.fillStyle='#22252a'; ctx.fillRect(-L*0.4*sx,-0.7*sy,L*sx,1.4*sy);
+      ctx.fillStyle='#3b2c20'; ctx.fillRect(-L*0.4*sx,0,(f.sg?3:1.6)*sx,(f.sg?1.6:2.6)*sy);
+      if(f.life>f.max-4){ ctx.fillStyle='#ffe38a'; ctx.beginPath(); ctx.arc(L*0.62*sx,0,1.6*sx,0,Math.PI*2); ctx.fill(); }
+      ctx.restore(); ctx.globalAlpha=1;
+    } else if(f.k==='text'){
+      ctx.font=`800 ${Math.round(11*dpr)}px system-ui,sans-serif`; ctx.textAlign='center';
+      ctx.globalAlpha=Math.min(1,al*2); ctx.lineWidth=3*dpr; ctx.strokeStyle='#000'; ctx.strokeText(f.s,f.x*sx,f.y*sy);
+      ctx.fillStyle=f.c; ctx.fillText(f.s,f.x*sx,f.y*sy); ctx.globalAlpha=1;
+    }
+  }
+}
+function drawCursor(sx,sy,dpr){
+  if(!pointer.in) return;
+  const X=pointer.x*dpr, Y=pointer.y*dpr, t=sel.id;
+  ctx.lineWidth=1.5*dpr;
+  if(sel.cat>=4){ ctx.strokeStyle=t==='eraser'?'rgba(255,110,110,.85)':'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(X,Y,Math.max(3,(brush-0.5)*sx),0,Math.PI*2); ctx.stroke(); }
+  if(aim){ ctx.setLineDash([5*dpr,4*dpr]); ctx.strokeStyle=t==='slice'?'rgba(255,255,255,.85)':'rgba(255,224,102,.9)'; ctx.beginPath(); ctx.moveTo(aim.x*sx,aim.y*sy); ctx.lineTo(X,Y); ctx.stroke(); ctx.setLineDash([]); }
+  if(t==='sword'){                                   // the blade trails behind the cursor
+    const a=Math.atan2(swordDir.y,swordDir.x);
+    ctx.save(); ctx.translate(X,Y); ctx.rotate(a);
+    ctx.fillStyle='#d9e1e8'; ctx.strokeStyle=OUTLINE; ctx.lineWidth=dpr;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-13*sx,-0.7*sy); ctx.lineTo(-13*sx,0.7*sy); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#8b6b2a'; ctx.fillRect(-14*sx,-1.6*sy,1*sx,3.2*sy); ctx.fillStyle='#2b2320'; ctx.fillRect(-18*sx,-0.6*sy,4*sx,1.2*sy);
+    ctx.restore();
+  }
+  if(t==='knife'||t==='hammer'||t==='taser'||t==='pistol'||t==='shotgun'){ ctx.strokeStyle='rgba(255,224,102,.85)'; ctx.beginPath(); ctx.moveTo(X-7*dpr,Y); ctx.lineTo(X-3*dpr,Y); ctx.moveTo(X+3*dpr,Y); ctx.lineTo(X+7*dpr,Y); ctx.moveTo(X,Y-7*dpr); ctx.lineTo(X,Y-3*dpr); ctx.moveTo(X,Y+3*dpr); ctx.lineTo(X,Y+7*dpr); ctx.stroke(); }
+}
+
+// ================= TOOLS =================
+const CATS=['People','Hands','Weapons','Powers','Elements','Build'];
+const TOOLS=[
+  [0,'human','Human','#e0b48a','Click to drop in a person. They walk around, feel pain, bleed, pass out and can die.'],
+  [0,'dummy','Crash dummy','#e2b93b','A crash test dummy: no blood, no pain, just a body to test things on.'],
+  [1,'drag','Drag','#e0c9a6','Grab any body part and drag it. Fling to throw. Also selects the person for the vitals sheet.'],
+  [1,'pin','Pin','#9aa3ad','Nail a body part to the wall. Click it again to pull the nail out.'],
+  [1,'bandage','Bandage','#eeeae2','Click a wound or stump to stop it bleeding.'],
+  [1,'painkiller','Painkiller','#7dd3fc','Injection that takes the edge off pain for 30 seconds.'],
+  [1,'adrenaline','Adrenaline','#f472b6','Injection that wakes someone up and speeds the heart. Might restart a stopped one.'],
+  [1,'defib','Defibrillator','#facc15','Shock the chest. Can restart a stopped heart, but hurts a healthy one.'],
+  [1,'heal','Heal','#4ade80','Fixes everything except lost limbs. Can’t bring back the dead.'],
+  [2,'sword','Sword','#d9e1e8','Swing through people. Fast swings cut limbs off, slow ones just cut.'],
+  [2,'knife','Knife','#b8c0c8','Click to stab. Hold to keep stabbing.'],
+  [2,'hammer','Hammer','#a0785a','Blunt hits. Breaks bones and causes concussions.'],
+  [2,'pistol','Pistol','#3b3f46','Drag to aim, let go to fire. Tap to shoot from the left wall.'],
+  [2,'shotgun','Shotgun','#5a4127','Like the pistol, but nine pellets.'],
+  [2,'taser','Taser','#67e8f9','Hold on someone to shock them. Muscles lock up; too long can stop the heart.'],
+  [2,'bomb','Explosive','#ff5a3a','Click to blow it up. Throws bodies and tears them apart.'],
+  [3,'slice','Slice','#ffffff','Drag a line and let go: an energy slash cuts through everything on it.'],
+  [3,'thorns','Thorns','#c0395f','Spikes burst out of the floor and impale anyone above. Drag along the floor for more.'],
+  [3,'lightning','Lightning','#8fdcff','Bolt from the ceiling. Burns, stops hearts, jumps to people nearby, travels through water and metal.'],
+  [3,'fireblast','Fire Blast','#ff7a2a','A burst of flame. Sets people on fire; water puts them out.'],
+  [3,'waterjet','Water Jet','#3b82f6','Hold and drag the direction: a high-pressure jet that knocks people over and floods the room.'],
+  [3,'orb','Spiral Orb','#6aa8ff','Hold to grow a grinding sphere and drag it into someone. Let go and it bursts.'],
+  [3,'crush','Crush','#d6b27a','Slams everything in the area into the floor. Breaks bones.'],
+  [3,'blackhole','Black Hole','#b07cff','Pulls everything in, rips it apart and swallows it.'],
+  [3,'freeze','Freeze','#a9dcf5','Flash-freezes the area. People get hypothermia and can freeze solid, then shatter.'],
+  [3,'telekinesis','Telekinesis','#c4b5fd','Hold to lift everything near the cursor and move it around. Let go to throw.'],
+  [4,'water','Water',hex(COLOR[WATER]),'Pour water. People can drown if it covers their head.'],
+  [4,'fire','Fire','#ff7a2a','Light things up. People catch fire.'],
+  [4,'oil','Oil',hex(COLOR[OIL]),'Floats on water and burns.'],
+  [4,'acid','Acid',hex(COLOR[ACID]),'Eats through almost anything, including people.'],
+  [4,'lava','Lava',hex(COLOR[LAVA]),'1200°C. Sets everything on fire.'],
+  [4,'ice','Ice',hex(COLOR[ICE]),'Cold and solid. Melts slowly.'],
+  [4,'heat','Heat','#ff9a3a','Raise the temperature under the brush. Hot enough burns.'],
+  [4,'cold','Cold','#7dd3fc','Lower the temperature under the brush.'],
+  [5,'concrete','Concrete',hex(COLOR[WALL]),'Build walls, floors and platforms.'],
+  [5,'wood','Wood',hex(COLOR[WOOD]),'Burns.'],
+  [5,'metal','Metal',hex(COLOR[METAL]),'Carries electricity from batteries. Touching live metal shocks people.'],
+  [5,'glass','Glass',hex(COLOR[GLASS]),'Breaks when shot or crushed.'],
+  [5,'battery','Battery',hex(COLOR[BATTERY]),'Sends electric pulses into metal it touches.'],
+  [5,'eraser','Eraser','#ff6e6e','Removes whatever you built and any bodies under it.'],
+  [5,'clean','Clean','#9ae6b4','Mops up blood, water and other mess.'],
+].map(a=>({cat:a[0],id:a[1],name:a[2],sw:a[3],desc:a[4]}));
+function hex(c){ return '#'+c.toString(16).padStart(6,'0'); }
+const PAINT={water:WATER,fire:FIRE,oil:OIL,acid:ACID,lava:LAVA,ice:ICE,concrete:WALL,wood:WOOD,metal:METAL,glass:GLASS,battery:BATTERY};
+let sel=TOOLS[2], brush=4, paused=false, speed=1;
+const pointer={x:0,y:0,wx:0,wy:0,in:false};
+let drawing=false, aim=null, grabbed=null, holdT=0, lastW=null, swordDir={x:1,y:0}, swordHit=new Map(), jet=null, curOrb=null, thornX=-99;
+function toWorld(px,py){ return [px/cv.clientWidth*W, py/cv.clientHeight*H]; }
+function select(n){ if(n){ selected=n; vitalsDirty=true; } }
+function personAt(x,y,maxD){ const ns=nearestStick(x,y,maxD); return ns&&ns.r.npc?ns.r.npc:null; }
+function toolDown(t,x,y){
+  holdT=0; lastW={x,y};
+  switch(t){
+    case 'human': case 'dummy': { const n=spawnPerson(x,y,t==='dummy'); if(n) select(n); break; }
+    case 'drag': {
+      const np=nearestPoint(x,y,4);
+      if(np){ grabbed=np.p; np.p.held=true; np.p.tvx=0; np.p.tvy=0; if(np.r.npc){ select(np.r.npc); knockDown(np.r.npc); } }
+      break;
+    }
+    case 'pin': { const np=nearestPoint(x,y,3); if(np){ np.p.pinned=!np.p.pinned; if(np.r.npc){ select(np.r.npc); knockDown(np.r.npc); } } break; }
+    case 'bandage': {
+      const ns=nearestStick(x,y,3); if(!ns) break;
+      let done=false;
+      for(const w of ns.s.wounds) if(!w.band){ w.band=true; done=true; }
+      for(const p of ns.r.pts) if(p.cut&&!p.band&&Math.hypot(p.x-x,p.y-y)<6){ p.band=true; done=true; }
+      if(ns.r.npc) select(ns.r.npc);
+      popup(x,y-3,done?'Bandaged':'Nothing to bandage here',done?'#eeeae2':'#9aa0ad');
+      break;
+    }
+    case 'painkiller': case 'adrenaline': case 'defib': case 'heal': {
+      const n=personAt(x,y,3); if(!n) break; select(n);
+      medical(t,n,x,y); break;
+    }
+    case 'knife': stab(x,y); break;
+    case 'hammer': {
+      const ns=nearestStick(x,y,2.5);
+      if(ns){ damageSeg(ns.r,ns.i,ns.t,40,'blunt',0,1.8); if(ns.r.npc) select(ns.r.npc); }
+      const i=Math.floor(y)*W+Math.floor(x); if(i>=0&&i<W*H&&!frame[i]&&(type[i]===GLASS||type[i]===ICE)) set(i,EMPTY);
+      fx.push({k:'ring',x,y,r0:0.5,r1:4,c:'#ffffff',life:8,max:8}); shake=Math.min(16,shake+3);
+      break;
+    }
+    case 'taser': taser(x,y); break;
+    case 'bomb': explode(Math.floor(x),Math.floor(y),5+Math.round(brush/3),7); break;
+    case 'pistol': case 'shotgun': case 'slice': aim={x,y}; break;
+    case 'thorns': thorns(x,y); thornX=x; break;
+    case 'lightning': lightning(x,y); break;
+    case 'fireblast': fireBlast(x,y); break;
+    case 'waterjet': jet={x,y}; break;
+    case 'orb': curOrb={k:'orb',x,y,tx:x,ty:y,r:3,age:0,held:true}; actives.push(curOrb); break;
+    case 'crush': crush(x,y); break;
+    case 'blackhole': actives.push({k:'well',x,y,age:0,life:360}); break;
+    case 'freeze': freeze(x,y); break;
+    case 'telekinesis': {
+      tkTarget={x,y}; const rad=9+brush;
+      for(const r of rags) for(const p of r.pts) if(Math.hypot(p.x-x,p.y-y)<rad){ p.tk={ox:p.x-x,oy:p.y-y}; if(r.npc) knockDown(r.npc); }
+      break;
+    }
+  }
+}
+function toolHold(t,x,y){
+  holdT++;
+  const lx=lastW?lastW.x:x, ly=lastW?lastW.y:y, mdx=x-lx, mdy=y-ly, md=Math.hypot(mdx,mdy);
+  switch(t){
+    case 'drag': if(grabbed){ grabbed.tvx=grabbed.tvx*0.5+(x-grabbed.x)*0.5; grabbed.tvy=grabbed.tvy*0.5+(y-grabbed.y)*0.5; if(!blockedAt(x,y,grabbed.r*0.6)){ grabbed.x=grabbed.lx=x; grabbed.y=grabbed.ly=y; } } break;
+    case 'human': case 'dummy': if(holdT%20===0&&md<1){ const n=spawnPerson(x,y,t==='dummy'); if(n) select(n); } break;
+    case 'knife': if(holdT%16===0) stab(x,y); break;
+    case 'taser': if(holdT%4===0) taser(x,y); break;
+    case 'sword':
+      if(md>0.05){ swordDir={x:mdx/md,y:mdy/md}; }
+      if(md>0.6){
+        const dmg=clamp(md*15,8,170);
+        for(const h of lineHits(lx,ly,x,y,0.4)){
+          if((swordHit.get(h.s)||-99)>tick-10) continue;
+          swordHit.set(h.s,tick);
+          hit(h.s,h.t,dmg,'sharp',mdx/md*Math.min(1.6,md*0.2),mdy/md*Math.min(1.6,md*0.2));
+          const L=locate(h.s); if(L&&L[0].npc) select(L[0].npc);
+        }
+        fx.push({k:'line',x0:lx,y0:ly,x1:x,y1:y,c:'#e8f1ff',w:0.5,life:8,max:8});
+      }
+      break;
+    case 'thorns': if(Math.abs(x-thornX)>=6){ thorns(x,y); thornX=x; } break;
+    case 'waterjet': if(jet){
+      let dx=x-jet.x, dy=y-jet.y; const l=Math.hypot(dx,dy); if(l<2){ dx=0; dy=1; } else { dx/=l; dy/=l; }
+      for(let k=0;k<6;k++){
+        const px=Math.floor(jet.x+dx*(1+k*0.6)+(R()-0.5)*1.5), py=Math.floor(jet.y+dy*(1+k*0.6)+(R()-0.5)*1.5);
+        if(px<0||py<0||px>=W||py>=H) continue; const i=py*W+px;
+        if(type[i]===EMPTY){ spawn(i,WATER); VX[i]=dx*6; VY[i]=dy*6; }
+      }
+      for(const r of rags) for(const p of r.pts){ const rx=p.x-jet.x, ry=p.y-jet.y, al=rx*dx+ry*dy; if(al<0||al>45) continue; if(Math.abs(rx*dy-ry*dx)<2.5+al*0.08){ kick(p,dx*0.3,dy*0.3); if(r.npc&&r.npc.mode==='stand'&&R()<0.05) knockDown(r.npc); } }
+      fx.push({k:'line',x0:jet.x,y0:jet.y,x1:jet.x+dx*8,y1:jet.y+dy*8,c:'#93c5fd',w:0.6,life:3,max:3});
+    } break;
+    case 'telekinesis': tkTarget={x,y}; break;
+    case 'orb': if(curOrb){ curOrb.tx=x; curOrb.ty=y; } break;
+  }
+  if(PAINT[t]!==undefined||t==='heat'||t==='cold'||t==='eraser'||t==='clean') paintLine(t,lx,ly,x,y);
+  lastW={x,y};
+}
+function toolUp(t,x,y){
+  if(aim){
+    if(t==='slice') slice(aim.x,aim.y,x,y);
+    else if(t==='pistol'||t==='shotgun') shootFrom(aim.x,aim.y,x,y,t==='shotgun');
+  }
+  aim=null; jet=null; swordHit.clear();
+  if(curOrb){ curOrb.held=false; curOrb=null; }
+  if(grabbed){ grabbed.held=false; grabbed.px=grabbed.x-clamp(grabbed.tvx*1.3,-5,5); grabbed.py=grabbed.y-clamp(grabbed.tvy*1.3,-5,5); grabbed=null; }
+  if(t==='telekinesis') for(const r of rags) for(const p of r.pts) p.tk=null;
+  lastW=null;
+}
+function stab(x,y){
+  const ns=nearestStick(x,y,2); if(!ns) return;
+  damageSeg(ns.r,ns.i,ns.t,45,'stab',0,0.3);
+  if(ns.r.npc) select(ns.r.npc);
+  fx.push({k:'line',x0:x-2,y0:y-3,x1:x+0.5,y1:y+0.5,c:'#dfe6ee',w:0.5,life:10,max:10});
+}
+function taser(x,y){
+  const ns=nearestStick(x,y,2.5); if(!ns) return;
+  const n=ns.r.npc; if(n){ select(n); shock(n,30); if(n.kind==='human'&&!n.dead){ n.pain=Math.min(100,n.pain+2); if(!n.stopped&&R()<0.004) arrest(n,'Electrocution'); } }
+  damageSeg(ns.r,ns.i,ns.t,0.4,'burn',0,0);
+  const A=ns.r.pts[ns.s.a]; fx.push({k:'bolt',pts:jagged(x,y,A.x,A.y,4,1.5),c:'#9fe8ff',w:0.7,life:4,max:4});
+}
+function medical(t,n,x,y){
+  if(n.kind!=='human'){ popup(x,y-3,'It’s a dummy','#9aa0ad'); return; }
+  if(n.dead&&t!=='defib'){ popup(x,y-3,'Too late, they’re dead','#9aa0ad'); return; }
+  if(t==='painkiller'){ n.painkillerT=1800; n.pain=Math.max(0,n.pain-40); popup(x,y-3,'Painkiller','#7dd3fc'); }
+  else if(t==='adrenaline'){
+    n.adrenaline=1; n.conscious=Math.min(100,n.conscious+30); n.concussion=Math.max(0,n.concussion-30);
+    if(n.stopped&&!n.heartDestroyed&&R()<0.25){ n.stopped=false; n.vf=0; n.hr=60; popup(x,y-3,'Heart restarted','#4ade80'); } else popup(x,y-3,'Adrenaline','#f472b6');
+  } else if(t==='defib'){
+    const c=J(n,'chest'); if(c){ fx.push({k:'bolt',pts:jagged(c.x-3,c.y,c.x+3,c.y,4,2),c:'#fff59e',w:1.2,life:8,max:8}); for(const p of n.rag.pts) kick(p,(R()-0.5)*0.5,-R()*0.6); }
+    if(n.dead){ popup(x,y-3,'No response','#9aa0ad'); return; }
+    if(n.stopped){
+      if(!n.heartDestroyed&&n.blood>18&&R()<0.65){ n.stopped=false; n.vf=0; n.hr=55; n.brain=Math.max(0,n.brain-10); popup(x,y-3,'Heart restarted!','#4ade80'); }
+      else popup(x,y-3,n.heartDestroyed?'Heart too damaged':'No rhythm, try again','#f5d76e');
+    } else { n.pain=Math.min(100,n.pain+30); knockDown(n); if(R()<0.2) arrest(n,'Defibrillated'); else popup(x,y-3,'Ouch','#f5d76e'); }
+  } else if(t==='heal'){
+    n.paralyzed=false; n.blood=100; n.pain=0; n.o2=100; n.brain=0; n.concussion=0; n.bodyT=37; n.burning=0; n.stopped=false; n.vf=0; n.heartDestroyed=false; n.hr=Math.max(n.hr,70); n.conscious=100;
+    if(n.frozen) thawBody(n);
+    for(const s of n.rag.sticks){ if(s.hidden) continue; s.hp=s.max; s.wounds=[]; s.broken=false; s.bruise=0; s.burn=0; }
+    for(const p of n.rag.pts) if(p.cut) p.band=true;
+    popup(x,y-3,'Healed','#4ade80');
+  }
+}
+function paintLine(t,x0,y0,x1,y1){
+  const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)/Math.max(1,brush*0.5)));
+  for(let k=1;k<=n;k++) paintAt(t,Math.floor(x0+(x1-x0)*k/n),Math.floor(y0+(y1-y0)*k/n));
+}
+function paintAt(t,gx,gy){
+  const r=brush-0.5, ri=Math.ceil(r), r2=r*r, mat=PAINT[t];
+  const loose=mat!==undefined&&(KIND[mat]===K_LIQUID||KIND[mat]===K_FIRE);
+  for(let dy=-ri;dy<=ri;dy++) for(let dx=-ri;dx<=ri;dx++){
+    if(dx*dx+dy*dy>r2) continue;
+    const x=gx+dx, y=gy+dy; if(x<0||y<0||x>=W||y>=H) continue;
+    const i=y*W+x; if(frame[i]) continue;
+    const u=type[i];
+    if(t==='eraser'){ set(i,EMPTY); temp[i]=AMB; }
+    else if(t==='clean'){ if(KIND[u]!==K_STATIC){ set(i,EMPTY); temp[i]=AMB; } }
+    else if(t==='heat') temp[i]=Math.min(2000,temp[i]+25);
+    else if(t==='cold') temp[i]=Math.max(-200,temp[i]-25);
+    else if(u===EMPTY){ if(!loose||R()<0.45) spawn(i,mat); }
+    else if(mat===FIRE&&FLAM[u]) ignite(x,y,i);
+  }
+  if(t==='eraser'){ const rr=brush+1; for(const rg of rags) if(rg.pts.some(p=>Math.hypot(p.x-gx-0.5,p.y-gy-0.5)<rr)) rg.gone=true; }
+}
+
+// ================= VITALS SHEET =================
+const $=id=>document.getElementById(id);
+const vitalsEl=$('vitals'), ecgCv=$('ecg'), ecgCtx=ecgCv.getContext('2d'), diaCv=$('diagram'), diaCtx=diaCv.getContext('2d');
+let vitalsDirty=true;
+$('vmin').onclick=()=>{ vitalsEl.classList.toggle('min'); $('vmin').textContent=vitalsEl.classList.contains('min')?'+':'–'; };
+function statusOf(n){
+  if(n.kind==='dummy') return ['Dummy','dead'];
+  if(n.dead) return ['Dead','dead'];
+  if(n.stopped) return ['Cardiac arrest','bad'];
+  if(n.frozen) return ['Frozen','bad'];
+  if(n.conscious<25) return ['Unconscious','bad'];
+  if(n.blood<55||n.o2<55||n.pain>75||n.bleedRate>3) return ['Critical','bad'];
+  if(n.pain>15||n.bleedRate>0.05||n.rag.pts.some(p=>p.cut)||n.rag.sticks.some(s=>s.broken)) return ['Injured','warn'];
+  return ['Healthy',''];
+}
+function setBar(id,v,good){
+  const u=$('b'+id), t=$('t'+id);
+  u.style.width=clamp(v,0,100)+'%';
+  const q=good?v:100-v;
+  u.style.background=q>65?'var(--good)':q>35?'var(--warn)':'var(--bad)';
+  t.textContent=Math.round(v)+'%';
+}
+function partState(n,part){
+  const r=n.rag, ss=r.sticks.filter(s=>s.part===part&&!s.hidden);
+  if(!ss.length) return {k:'gone'};
+  if(ss.some(s=>!r.pts[s.a].role||!r.pts[s.b].role)) return {k:'cut'};
+  const s=ss[0];
+  return {k:s.broken?'broken':'ok',h:clamp(s.hp/s.max,0,1),bleed:s.wounds.some(w=>!w.band&&w.bleed>0.05),burn:s.burn};
+}
+function updateVitals(){
+  const n=selected;
+  if(!n){ $('vName').textContent='Vitals'; $('vStatus').textContent='—'; $('vStatus').className='pill dead'; $('vempty').style.display=''; $('vfull').style.display='none'; return; }
+  $('vempty').style.display='none'; $('vfull').style.display='';
+  const [st,cls]=statusOf(n);
+  $('vName').textContent=n.name; const ps=$('vStatus'); ps.textContent=st; ps.className='pill '+cls;
+  const human=n.kind==='human';
+  $('vBpm').textContent=human?Math.round(n.hr):'—';
+  setBar('Blood',human?n.blood:0,true); setBar('Pain',human?n.pain:0,false); setBar('Con',human?n.conscious:0,true); setBar('O2',human?n.o2:0,true);
+  $('vTemp').textContent=human?n.bodyT.toFixed(1)+'°C':'—';
+  // injuries
+  const items=[];
+  if(n.dead) items.push(['r','Cause: '+n.cause]);
+  else if(n.stopped) items.push(['r',n.vf>0?'Heart fibrillating':'Heart stopped']);
+  const PARENT={shinB:'thighB',shinF:'thighF',lArmB:'uArmB',lArmF:'uArmF',head:'neck'};
+  for(const part of Object.keys(PART_NAME)){
+    const s=partState(n,part), nm=PART_NAME[part];
+    if((s.k==='gone'||s.k==='cut')&&PARENT[part]&&['gone','cut'].includes(partState(n,PARENT[part]).k)) continue;   // went with the limb above it
+    if(s.k==='gone') items.push(['r',nm+' missing']);
+    else if(s.k==='cut') items.push(['r',nm+' cut off']);
+    else { if(s.k==='broken') items.push(['p',nm+' broken']); if(s.bleed) items.push(['r',nm+' bleeding']); else if(s.burn>0.3) items.push(['y',nm+' burned']); }
+  }
+  if(human&&!n.dead){
+    if(n.paralyzed) items.push(['p','Paralyzed']);
+    if(n.concussion>20) items.push(['y','Concussion']);
+    if(n.bodyT<35) items.push(['y','Hypothermia']); else if(n.bodyT>39.5) items.push(['y','Overheating']);
+    if(n.burning>0) items.push(['r','On fire']);
+    if(n.breath<6&&n.o2<95) items.push(['r','Drowning']);
+    if(n.painkillerT>0) items.push(['','On painkillers']);
+  }
+  if(!items.length) items.push(['','No injuries']);
+  $('injuries').innerHTML=items.slice(0,9).map(([c,t])=>'<li class="'+c+'">'+t+'</li>').join('');
+  drawDiagram(n);
+}
+function drawDiagram(n){
+  const c=diaCtx, w=diaCv.width, h=diaCv.height, sc=h*0.86/38, ox=w/2, oy=h*0.95;
+  c.clearRect(0,0,w,h); c.lineCap='round';
+  for(const [part,a,b,width] of SEGS){
+    const s=partState(n,part), A=SKEL[a], B=SKEL[b];
+    let col='#4ade80';
+    if(s.k==='gone'||s.k==='cut') col='#3a3d46';
+    else if(s.k==='broken') col='#a78bfa';
+    else col=s.h>0.7?'#4ade80':s.h>0.4?'#facc15':s.h>0.1?'#fb923c':'#ef4444';
+    c.strokeStyle=col; c.lineWidth=Math.max(3,width*sc*0.8);
+    if(s.k==='cut'||s.k==='gone') c.setLineDash([3,3]);
+    c.beginPath(); c.moveTo(ox+A[0]*sc,oy+A[1]*sc); c.lineTo(ox+B[0]*sc,oy+B[1]*sc); c.stroke(); c.setLineDash([]);
+    if(part==='head'){ c.fillStyle=col; c.beginPath(); c.arc(ox+A[0]*sc,oy+A[1]*sc,2.4*sc,0,Math.PI*2); c.fill(); }
+    if(s.bleed){ c.fillStyle='#ff3b3b'; c.beginPath(); c.arc(ox+(A[0]+B[0])/2*sc+5,oy+(A[1]+B[1])/2*sc,2.5,0,Math.PI*2); c.fill(); }
+  }
+}
+function drawEcg(){
+  const n=selected, c=ecgCtx, w=ecgCv.width, h=ecgCv.height;
+  c.fillStyle='#07120b'; c.fillRect(0,0,w,h);
+  c.strokeStyle='rgba(62,240,122,.08)'; c.lineWidth=1;
+  for(let x=0;x<w;x+=20){ c.beginPath(); c.moveTo(x,0); c.lineTo(x,h); c.stroke(); }
+  for(let y=0;y<h;y+=20){ c.beginPath(); c.moveTo(0,y); c.lineTo(w,y); c.stroke(); }
+  if(!n||n.kind!=='human') return;
+  const bad=n.stopped||n.dead;
+  c.strokeStyle=bad?'#ff5a5a':'#3ef07a'; c.lineWidth=2.4; c.shadowColor=c.strokeStyle; c.shadowBlur=6;
+  c.beginPath();
+  const L=n.ecg.length;
+  for(let k=0;k<L;k++){ const v=n.ecg[(n.ecgI+k)%L], x=k/(L-1)*w, y=h*0.62-v*h*0.5; if(k) c.lineTo(x,y); else c.moveTo(x,y); }
+  c.stroke(); c.shadowBlur=0;
+  $('vHeart').classList.toggle('beat',n.beatFlash>0);
+}
+
+// ================= UI =================
+const tabsEl=$('tabs'), toolsEl=$('tools'), descEl=$('desc');
+let curCat=1;
+function drawTabs(){
+  tabsEl.innerHTML='';
+  CATS.forEach((c,k)=>{ const b=document.createElement('button'); b.className='tab'+(k===curCat?' on':''); b.type='button'; b.textContent=c; b.onclick=()=>{ curCat=k; drawTabs(); drawTools(); }; tabsEl.append(b); });
+}
+function drawTools(){
+  toolsEl.innerHTML='';
+  TOOLS.filter(t=>t.cat===curCat).forEach(t=>{
+    const b=document.createElement('button'); b.className='tool'+(t===sel?' on':''); b.type='button';
+    const i=document.createElement('i'); i.style.background=t.sw; b.append(i,t.name);
+    b.onclick=()=>{ sel=t; descEl.innerHTML='<b>'+t.name+'</b> — '+t.desc; drawTools(); };
+    toolsEl.append(b);
+  });
+}
+drawTabs(); drawTools(); descEl.innerHTML='<b>'+sel.name+'</b> — '+sel.desc;
+const sizeEl=$('size'); sizeEl.addEventListener('input',()=>brush=+sizeEl.value);
+const pauseBtn=$('pause');
+function togglePause(){ paused=!paused; pauseBtn.textContent=paused?'Play':'Pause'; pauseBtn.classList.toggle('on',paused); }
+pauseBtn.onclick=togglePause;
+$('speed').onclick=()=>{ speed=speed===1?0.5:speed===0.5?0.25:1; $('speed').textContent=(speed===1?'1':speed===0.5?'½':'¼')+'×'; $('speed').classList.toggle('on',speed!==1); };
+$('gore').onclick=()=>{ gore=!gore; $('gore').textContent='Gore: '+(gore?'on':'off'); $('gore').classList.toggle('on',gore); };
+$('clearPeople').onclick=()=>{ rags=[]; selected=null; grabbed=null; };
+$('reset').onclick=resetRoom;
+function resetRoom(){
+  for(let i=0;i<W*H;i++) if(!frame[i]){ type[i]=EMPTY; life[i]=0; temp[i]=AMB; col[i]=0; VX[i]=0; VY[i]=0; }
+  rags=[]; actives=[]; fx=[]; sparks=[]; selected=null; grabbed=null; curOrb=null; aim=null; jet=null;
+}
+let toastT=0;
+function toast(msg){ const el=$('toast'); el.textContent=msg; el.style.opacity='1'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.opacity='0',1600); }
+addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return; if(e.code==='Space'){ e.preventDefault(); togglePause(); } });
+
+// ---------- pointer ----------
+const hintEl=$('hint');
+function pos(e){ const r=cv.getBoundingClientRect(); pointer.x=e.clientX-r.left; pointer.y=e.clientY-r.top; [pointer.wx,pointer.wy]=toWorld(pointer.x,pointer.y); }
+cv.addEventListener('pointerdown',e=>{
+  e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  pos(e); pointer.in=true; drawing=true; hintEl.style.opacity='0';
+  toolDown(sel.id,pointer.wx,pointer.wy);
+});
+cv.addEventListener('pointermove',e=>{ pos(e); pointer.in=true; });
+const end=e=>{ if(!drawing) return; pos(e); drawing=false; toolUp(sel.id,pointer.wx,pointer.wy); if(e.pointerType!=='mouse') pointer.in=false; };
+cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
+cv.addEventListener('pointerleave',()=>{ if(!drawing) pointer.in=false; });
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+const hud=$('hud');
+function updateHud(){
+  if(!pointer.in||!W){ hud.textContent=''; return; }
+  const n=personAt(pointer.wx,pointer.wy,1.5);
+  if(n){ const [st]=statusOf(n); hud.innerHTML='<b>'+n.name+'</b> · '+st; return; }
+  const gx=Math.floor(pointer.wx), gy=Math.floor(pointer.wy);
+  if(gx<0||gy<0||gx>=W||gy>=H){ hud.textContent=''; return; }
+  const i=gy*W+gx; hud.innerHTML='<b>'+(frame[i]?'Room':NAME[type[i]])+'</b> · '+Math.round(temp[i])+'°C';
+}
+
+// ================= LOOP =================
+new ResizeObserver(resize).observe(cv);
+resize();
+for(const fx_ of [0.3,0.5,0.7]){ const n=spawnPerson(W*fx_,H-FLOOR_T-30,false); if(fx_===0.5) select(n); }
+let acc=0, prev=performance.now(), frames=0;
+function loop(now){
+  acc+=Math.min(100,now-prev)*speed; prev=now;
+  let steps=0;
+  while(acc>=1000/60&&steps<4){
+    if(!paused){ if(drawing) toolHold(sel.id,pointer.wx,pointer.wy); step(); }
+    acc-=1000/60; steps++;
+  }
+  if(paused&&drawing&&(sel.id==='drag'||sel.id==='telekinesis')) toolHold(sel.id,pointer.wx,pointer.wy);
+  render();
+  drawEcg();
+  frames++;
+  if(frames%5===0){ updateVitals(); updateHud(); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// console / testing API
+window.room={
+  el:Object.fromEntries(NAME.map((n,i)=>[n,i])),
+  get W(){return W;}, get H(){return H;}, get rags(){return rags;}, get people(){return rags.filter(r=>r.npc).map(r=>r.npc);},
+  get floorY(){return H-FLOOR_T;}, get fx(){return fx;},
+  spawn:spawnPerson, step(k){ for(let i=0;i<(k||1);i++) step(); }, pause(p){ if(p!==paused) togglePause(); },
+  reset:resetRoom, J, canStand, damageSeg, cutStick, lineHits, slice, thorns, lightning, fireBlast, crush, freeze, explode,
+  shoot:shootFrom, stab, taser, medical, toolDown, toolHold, toolUp, select, get selected(){return selected;}, setGore(v){ gore=v; },
+  fill(x0,y0,x1,y1,t){ for(let y=Math.max(0,y0);y<=Math.min(H-1,y1);y++) for(let x=Math.max(0,x0);x<=Math.min(W-1,x1);x++) spawn(y*W+x,t); },
+  count(t){ let c=0; for(let i=0;i<type.length;i++) if(type[i]===t&&!frame[i]) c++; return c; },
+  cell(x,y){ const i=y*W+x; return {type:NAME[type[i]],temp:temp[i],frame:frame[i]}; },
+};
+})();
+</script>
+</body>
+</html>
