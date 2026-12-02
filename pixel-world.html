@@ -90,7 +90,7 @@ body.globe #dock,body.globe #tip,body.titling #ghint{display:none}
 .who h3{font:700 22px/1.05 var(--px);margin:0}
 .who p{margin:2px 0 0;color:var(--mute)}
 .doing{margin:10px 0 8px;font-weight:600}
-.bar{display:grid;grid-template-columns:62px minmax(0,1fr) 34px;gap:8px;align-items:center;margin:4px 0;font-size:13px;color:var(--mute)}
+.bar{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;align-items:center;margin:4px 0;font-size:13px;color:var(--mute)}
 .bar i{display:block;height:8px;border-radius:2px;background:#0d1310;overflow:hidden}
 .bar i u{display:block;height:100%}
 .bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
@@ -123,7 +123,10 @@ h4{font:700 16px var(--px);margin:14px 0 5px}
 .kitem b{font:700 16px var(--px);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kitem small{color:var(--mute);font-size:13px;display:block}
 .kitem em{font:700 19px var(--px);font-style:normal;font-variant-numeric:tabular-nums}
-.wild{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.agebox{background:#0f1612;border:2px solid var(--line);border-radius:10px;padding:9px 11px;margin:10px 0 0}
+.agebox>b{display:block;font:700 18px var(--px);color:var(--god)}
+.agebox>span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.wild{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .wild div{background:#18241e;border-radius:10px;padding:7px 4px;text-align:center}
 .wild canvas{width:32px;height:32px;image-rendering:pixelated;display:block;margin:0 auto}
 .wild b{display:block;font:700 18px var(--px);font-variant-numeric:tabular-nums}
@@ -294,7 +297,7 @@ const HAIR=['#2b1d14','#5a3a22','#8c5a2b','#d9b45a','#161616','#a33d1f','#e0d6c8
 const SKIN=['#f1c6a0','#d9a27a','#a8714d','#6e4630','#f6d2b6','#c68a5e'];
 const JOBS={
   farmer:{n:'Farmer',c:'#e8c95a'},fisher:{n:'Fisher',c:'#4d8fe0'},lumberjack:{n:'Lumberjack',c:'#d0503f'},
-  builder:{n:'Builder',c:'#f39a2b'},hunter:{n:'Hunter',c:'#5aa045'},shepherd:{n:'Shepherd',c:'#c49a64'},soldier:{n:'Soldier',c:'#b8bcc4'}
+  builder:{n:'Builder',c:'#f39a2b'},miner:{n:'Miner',c:'#8f97a3'},hunter:{n:'Hunter',c:'#5aa045'},shepherd:{n:'Herder',c:'#c49a64'},soldier:{n:'Soldier',c:'#d9dde3'}
 };
 const JK=Object.keys(JOBS);
 const BL=[0,.5,1,2,3.5];
@@ -302,9 +305,18 @@ const ANI={
   sheep:{n:'Sheep',life:28,hp:4,sp:6,fsp:13,cap:90,bi:22,bp:.55,adult:2},
   deer:{n:'Deer',life:26,hp:5,sp:8,fsp:18,cap:110,bi:26,bp:.5,adult:2},
   wolf:{n:'Wolf',life:34,hp:9,sp:9,fsp:0,cap:30,bi:24,bp:.75,adult:3},
+  cow:{n:'Cow',life:30,hp:6,sp:4,fsp:9,cap:70,bi:26,bp:.5,adult:2},
+  horse:{n:'Horse',life:30,hp:6,sp:9,fsp:21,cap:60,bi:30,bp:.45,adult:2},
   fish:{n:'Fish',life:14,hp:1,sp:7,fsp:0,cap:260,bi:16,bp:.7,adult:1}
 };
-const COST={house:8,tower:12,dock:6};
+const COST={house:{w:8},tower:{w:12},dock:{w:6},granary:{w:15},smithy:{w:10,s:10},market:{w:14,s:6},church:{w:10,s:24},mill:{w:12,s:4}};
+const AGES=['Tribal Age','Village Age','Iron Age','Medieval Age'];
+const AGE_REQ=[null,{pop:8,know:25},{pop:16,know:90,stone:15},{pop:24,know:200,stone:45,gold:8}];
+const BNAME={granary:'Granary',smithy:'Smithy',market:'Market',church:'Church',mill:'Windmill',tower:'Watchtower',dock:'Dock'};
+const buildCost=(K,t)=>t==='house'&&K.age>=2?{w:5,s:4}:COST[t];
+const canPay=(K,c)=>K.wood>=(c.w||0)&&K.stone>=(c.s||0)&&K.gold>=(c.g||0);
+const pay=(K,c)=>{K.wood-=c.w||0;K.stone-=c.s||0;K.gold-=c.g||0;};
+const soldierHp=(K,h)=>h&&h.mount?26:[12,14,18,21][K?K.age:0];
 const SY=['ka','ra','to','mi','vel','dor','an','eth','lo','sa','ri','gal','mor','tha','in','bri','ul','en','os','va','ny','ke','dra','sil','bo','fen','ar','li'];
 const KSUF=['','ia','mark','hold','heim','or','wyn','dale'];
 const cap1=s=>s[0].toUpperCase()+s.slice(1);
@@ -317,7 +329,8 @@ let fires=[],lavas=[],events=[],shake=0,lastFireLog=-99;
 let bld=new Array(N).fill(null);
 let humans=[],animals=[],kingdoms=[],buildings=[],parts=[],bolts=[],logs=[];
 let simT=0,uid=1,seed=1,flash=0,logDirty=true,anyDead=false;
-const cnt={sheep:0,deer:0,wolf:0,fish:0};
+const cnt={sheep:0,deer:0,wolf:0,fish:0,cow:0,horse:0};
+const road=new Float32Array(N),ROADT=16;let tradeLog=new Set();
 let hist=[],histT=0;
 const WALKT=[0,0,1,1,1,1,0,0,0,1,0];const walk=i=>i>=0&&WALKT[ter[i]]===1;
 const wet=i=>i>=0&&ter[i]<=SHAL;
@@ -448,7 +461,8 @@ function farmSpot(i,K){
 function findBuildSpot(K,type){
   const hall=K.hy*MW+K.hx;
   const goal=i=>{if(bld[i]||!walk(i))return false;const o=own[i];if(o!==K.id&&o!==-1)return false;const x=i%MW,y=(i/MW)|0;
-    if(type==='house')return isHouseSlot(x,y,K)&&i!==hall;
+    if(type==='house'||type==='granary'||type==='smithy'||type==='market'||type==='church')return isHouseSlot(x,y,K)&&i!==hall;
+    if(type==='mill'){for(const j of [i-1,i+1,i-MW,i+MW]){const b=bld[j];if(b&&b.type==='farm'&&b.k===K.id)return true;}return false;}
     if(type==='dock')return hasWater(i);
     if(type==='tower'){const d=Math.max(Math.abs(x-K.hx),Math.abs(y-K.hy));if(d<4||d>9)return false;
       for(const b of buildings)if(b.type==='tower'&&b.k===K.id&&Math.abs(b.tx-x)+Math.abs(b.ty-y)<5)return false;return true;}
@@ -464,7 +478,8 @@ function newKingdom(tx,ty,founder,quiet){
   const K={id:kingdoms.length,name:gname(ri(1,2))+pick(KSUF),color,dark:shade(color,-.35),tint:color+'2a',edge:color+'d0',
     hx:-1,hy:-1,food:14,wood:6,wool:0,alive:true,war:new Set(),bl:Object.fromEntries(JK.map(j=>[j,2])),born:year(),bornT:simT,
     king:founder?founder.id:0,pop:0,jobs:{},hallHp:60,splitCD:40,rad:5,coast:false,pending:-1,mile:0,
-    nHouse:0,nFarm:0,nDock:0,nTower:0,deerN:0,sheepN:0,wolfN:0,ext:0,land:0,lp:9,mood:'settled',reach:{},shipT:-99};
+    nHouse:0,nFarm:0,nDock:0,nTower:0,deerN:0,sheepN:0,wolfN:0,ext:0,land:0,lp:9,mood:'settled',reach:{},shipT:-99,
+    stone:0,gold:0,age:0,know:0,built:{},tame:{},castle:false,mil:0,warPop:0,fireN:0,herdN:0,rockNear:false,tradeT:0,nGranary:0,nSmithy:0,nMarket:0,nChurch:0,nMill:0,firsts:{}};
   K.rgb=rgb(color);
   if(K.name.length>12)K.name=K.name.slice(0,10);
   for(let k=0;k<20&&kingdoms.some(o=>o.alive&&o.name===K.name);k++)K.name=gname(ri(1,2))+pick(KSUF);
@@ -475,11 +490,11 @@ function newKingdom(tx,ty,founder,quiet){
 function placeHall(K,ti){
   const e=bfs(ti,i=>walk(i)&&!bld[i],800,walk);if(e<0)return false;
   placeBuilding('hall',e%MW,(e/MW)|0,K.id,1);K.hx=e%MW;K.hy=(e/MW)|0;K.pending=-1;K.hallHp=60;
-  K.coast=false;for(let y=K.hy-8;y<=K.hy+8;y++)for(let x=K.hx-8;x<=K.hx+8;x++)if(x>=0&&y>=0&&x<MW&&y<MH&&wet(y*MW+x))K.coast=true;
+  K.coast=false;let rk=0;for(let y=K.hy-14;y<=K.hy+14;y++)for(let x=K.hx-14;x<=K.hx+14;x++){if(x<0||y<0||x>=MW||y>=MH)continue;const t=ter[y*MW+x];if(t===HILL||t===MOUNT||t===SNOW)rk++;if(Math.abs(x-K.hx)<=8&&Math.abs(y-K.hy)<=8&&t<=SHAL)K.coast=true;}K.rockNear=rk>=4;
   return true;
 }
 function rulerTitle(K){const k=humans.find(h=>h.id===K.king&&!h.dead);return k?`${k.male?'King':'Queen'} ${k.name}`:'No ruler';}
-function setJob(h,j){h.job=j;h.maxHp=j==='soldier'?16:10;h.hp=Math.min(h.hp,h.maxHp);h.path=null;h.act=null;h.timer=0;h.chase=null;h.onArrive=null;}
+function setJob(h,j){h.job=j;if(j!=='soldier')h.mount=false;h.maxHp=j==='soldier'?soldierHp(kingdoms[h.k],h):10;h.hp=Math.min(h.hp,h.maxHp);h.path=null;h.act=null;h.timer=0;h.chase=null;h.onArrive=null;}
 function startChase(h,t,mode){h.chase=t;h.mode=mode;h.chaseT=0;h.path=null;h.act=null;h.timer=0;h.onArrive=null;}
 
 function kingdomTick(K){
@@ -487,8 +502,8 @@ function kingdomTick(K){
   const mem=humans.filter(h=>h.k===K.id&&!h.dead);K.pop=mem.length;
   if(K.pop===0){fallK(K);return;}
   const adults=mem.filter(h=>h.age>=14);
-  K.rad=Math.min(26,4+Math.sqrt(K.pop)*1.4+K.ext);
-  if(!mem.some(h=>h.id===K.king)){const o=(adults.length?adults:mem).reduce((a,b)=>a.age>b.age?a:b);K.king=o.id;const t=`${o.male?'King':'Queen'} of ${K.name}`;if(K.oldKing)addLog(`${K.oldKing} died of old age. ${o.name} is the new ${t}`,K);else if(K.pop>1)addLog(`${o.name} is now ${t}`,K);K.oldKing=null;}
+  K.rad=Math.min(29,4+Math.sqrt(K.pop)*1.4+K.ext+(K.castle?3:0));
+  if(!mem.some(h=>h.id===K.king)){const heirs=adults.filter(h=>h.age>=18),o=(heirs.length?heirs:adults.length?adults:mem).reduce((a,b)=>(a.maxAge-a.age)>(b.maxAge-b.age)?a:b);K.king=o.id;const t=`${o.male?'King':'Queen'} of ${K.name}`;if(K.oldKing)addLog(`${K.oldKing} died of old age. ${o.name} is the new ${t}`,K);else if(K.pop>1)addLog(`${o.name} is now ${t}`,K);K.oldKing=null;}
   if(K.hx<0){ // migrating or lost hall
     if(!mem.some(h=>(h.path&&h.onArrive==='found')||h.ship)){const ld=mem.find(h=>h.id===K.king)||mem[0];if(placeHall(K,tI(ld)))addLog(`${K.name} raised a new hall`,K);}
     return;
@@ -497,16 +512,34 @@ function kingdomTick(K){
     let best=null,bd=45;for(const o of kingdoms)if(o!==K&&o.alive&&o.hx>=0&&!o.war.has(K.id)){const d=Math.hypot(o.hx-K.hx,o.hy-K.hy);if(d<bd){bd=d;best=o;}}
     if(best){addLog(`The last people of ${K.name} left to join ${best.name}`,best);for(const h of mem){h.k=best.id;h.locked=false;setJob(h,null);}fallK(K,true);return;}
   }
-  K.food=Math.min(K.food,40+K.pop*10);K.hallHp=Math.min(60,K.hallHp+1);
+  K.food=Math.min(K.food,40+K.pop*10+(K.built.granary?150:0));K.hallHp=Math.min(K.castle?150:60+K.age*15,K.hallHp+1);
+  // ideas pile up with people, markets and churches; enough of them moves the kingdom into a new age
+  K.know+=.06+K.pop*.015+(K.built.market?.12:0)+(K.built.church?.3:0);
+  const nx=AGE_REQ[K.age+1];
+  if(nx&&K.pop>=nx.pop&&K.know>=nx.know&&K.stone>=(nx.stone||0)&&K.gold>=(nx.gold||0)){K.age++;addLog(`${K.name} entered the ${AGES[K.age]}`,K);for(const h of mem)if(h.job==='soldier')h.maxHp=soldierHp(K,h);}
+  if(K.age>=3&&!K.castle&&K.stone>=40&&K.gold>=6){K.castle=true;K.stone-=40;K.gold-=6;K.hallHp=150;addLog(`${K.name} raised a great stone castle`,K);}
+  if(K.built.market){if(K.wool>=2&&R()<.25){K.wool-=2;K.gold+=1;}if(K.food>K.pop*7+40&&R()<.2){K.food-=15;K.gold+=1;}
+    if(K.age>=3&&(K.tame.horse||0)<3&&K.gold>=5&&R()<.05){K.gold-=5;const a=mkAnimal('horse',K.hx*8+4+ri(-12,12),K.hy*8+5+ri(-10,10),4);if(walk(tI(a))){a.k=K.id;animals.push(a);if(!K.firsts.buyh){K.firsts.buyh=1;addLog(`${K.name} bought warhorses at market`,K);}}}}
+  K.fireN=0;for(const i of fires)if(fireT[i]>0&&own[i]===K.id)K.fireN++;
   // land hunger: spare food and wood are spent pushing the borders outward
   const lp=K.land/Math.max(1,K.pop),surplus=K.food-(K.pop*4+15);K.lp=lp;
   if(surplus>0&&K.wood>=6&&K.ext<14){K.ext+=.05+Math.min(.12,surplus*.0006);K.food-=1.2;}
   K.mood=lp<5?'crowded':surplus>0&&K.ext<14?'expanding':'settled';
   // surroundings
-  K.deerN=K.sheepN=K.wolfN=0;const hx=K.hx*8+4,hy=K.hy*8+5,R2=(26*8)**2;
-  for(const a of animals){if(a.dead)continue;const dx=a.x-hx,dy=a.y-hy,d2=dx*dx+dy*dy;if(d2>R2)continue;
-    if(a.kind==='deer')K.deerN++;else if(a.kind==='sheep')K.sheepN++;else if(a.kind==='wolf'&&d2<(16*8)**2)K.wolfN++;}
+  K.deerN=K.sheepN=K.wolfN=K.herdN=0;K.tame={};const hx=K.hx*8+4,hy=K.hy*8+5,R2=(26*8)**2;
+  for(const a of animals){if(a.dead)continue;if(a.k===K.id){K.tame[a.kind]=(K.tame[a.kind]||0)+1;continue;}if(a.k>=0)continue;const dx=a.x-hx,dy=a.y-hy,d2=dx*dx+dy*dy;if(d2>R2)continue;
+    if(a.kind==='deer')K.deerN++;else if(a.kind==='sheep')K.sheepN++;else if(a.kind==='cow'||a.kind==='horse')K.herdN++;else if(a.kind==='wolf'&&d2<(16*8)**2)K.wolfN++;}
   assignJobs(K,adults);
+  // knights: soldiers of the Medieval Age ride the kingdom's tamed horses
+  {const sold=adults.filter(h=>h.job==='soldier'),hn=K.age>=3?(K.tame.horse||0):0;
+   sold.forEach((h,i)=>{const m=i<hn;if(m!==!!h.mount){h.mount=m;h.maxHp=soldierHp(K,h);if(m&&!K.firsts.knight){K.firsts.knight=1;addLog(`The first knights of ${K.name} rode out on horseback`,K);}}});
+   K.mil=sold.length*(1+K.age*.35)*(K.built.smithy?1.3:1)+Math.min(hn,sold.length)*.8+K.pop*.15;}
+  // trade caravans between friendly market towns
+  if(K.built.market&&simT-K.tradeT>40){K.tradeT=simT;
+    const ps=kingdoms.filter(B=>B!==K&&B.alive&&B.hx>=0&&B.age>=1&&!K.war.has(B.id)&&Math.hypot(B.hx-K.hx,B.hy-K.hy)<70&&landReach(K,B));
+    if(ps.length){const B=pick(ps),tr=adults.find(h=>!h.locked&&h.job!=='soldier'&&!h.carry&&!h.trade&&!h.chase&&!h.ship);
+      if(tr){tr.trade={to:B.id,back:false};tr.path=null;tr.act=null;tr.timer=0;if(!route(tr,i=>i===B.hy*MW+B.hx,'trade',20000))tr.trade=null;
+        else{const key=[K.id,B.id].sort((a,b)=>a-b).join('-');if(!tradeLog.has(key)){tradeLog.add(key);addLog(`${K.name} and ${B.name} opened a trade road`,K);}}}}}
   // war across water: build warships
   if(K.war.size&&K.coast&&K.wood>=14&&simT-K.shipT>25&&ships.filter(o=>!o.dead&&o.k===K.id&&o.mode==='war').length<1+Math.floor(K.pop/16)){
     let need=false;for(const id of K.war){const B=kingdoms[id];if(B&&B.alive&&B.hx>=0&&!landReach(K,B)){need=true;break;}}
@@ -552,10 +585,12 @@ function findSite(cx,cy,dmin,dmax){
 }
 function assignJobs(K,adults){
   const w={},war=K.war.size>0;
-  w.farmer=3;w.fisher=K.coast?2.2:0;w.lumberjack=K.wood>50+K.pop*2?.5:1.6;w.builder=(K.pop+2>3+K.nHouse*4&&K.wood>=COST.house)?2.5:K.pop>=4?1:.5;
-  w.hunter=(K.deerN>2?1:0)+(K.wolfN>0?.8:0);w.shepherd=K.sheepN>=2?1.1:0;
+  w.farmer=3;w.fisher=K.coast?2.2:0;w.lumberjack=K.wood>50+K.pop*2?.5:1.6;w.builder=(K.pop+2>3+K.nHouse*4&&canPay(K,buildCost(K,'house')))?2.5:K.pop>=4?1:.5;
+  w.hunter=(K.deerN>2?1:0)+(K.wolfN>0?.8:0);w.shepherd=(K.sheepN+K.herdN>=2||Object.keys(K.tame).length)?1.2:0;
+  w.miner=K.age>=1&&K.rockNear?(K.stone<60?1.3:.4):0;
   w.soldier=war?3.5:(K.pop>=10?.5:0)+(K.wolfN>1?.5:0);
   if(K.food>K.pop*8){w.farmer*=.6;w.fisher*=.6;}
+  if(K.food<K.pop*2){w.farmer*=1.8;w.fisher*=1.8;w.hunter+=.6;w.miner*=.3;if(!war)w.soldier*=.3;}
   for(const j of JK)w[j]*=BL[K.bl[j]];
   const free=adults.filter(h=>!h.locked);let tot=0;for(const j of JK)tot+=w[j];
   if(tot<=0){w.farmer=1;tot=1;}
@@ -583,17 +618,20 @@ function conquer(A,B){
   B.alive=false;
   for(const h of humans)if(h.k===B.id){h.k=A.id;h.locked=false;setJob(h,null);}
   for(const b of buildings)if(b.k===B.id){if(b.type==='hall')b.type='house';b.k=A.id;}
-  A.food+=B.food;A.wood+=B.wood;A.wool+=B.wool;B.hx=-1;
+  A.food+=B.food;A.wood+=B.wood;A.wool+=B.wool;A.stone+=B.stone;A.gold+=B.gold;A.know=Math.max(A.know,B.know);B.hx=-1;
+  for(const a of animals)if(a.k===B.id)a.k=A.id;
   for(const o of kingdoms)o.war.delete(B.id);B.war.clear();
 }
-function declareWar(A,B,god){if(A.war.has(B.id))return;A.war.add(B.id);B.war.add(A.id);addLog(god?`The gods set ${A.name} against ${B.name}`:`${A.name} declared war on ${B.name}`,A);}
+function declareWar(A,B,god){if(A.war.has(B.id))return;A.war.add(B.id);B.war.add(A.id);A.warPop=A.pop;B.warPop=B.pop;addLog(god?`The gods set ${A.name} against ${B.name}`:`${A.name} declared war on ${B.name}`,A);}
 function makePeace(A,B,god){if(!A.war.has(B.id))return;A.war.delete(B.id);B.war.delete(A.id);addLog(god?`The gods forced peace between ${A.name} and ${B.name}`:`${A.name} and ${B.name} made peace`,A);}
 function warTick(){
   const al=kingdoms.filter(K=>K.alive&&K.hx>=0);
   for(let a=0;a<al.length;a++)for(let b=a+1;b<al.length;b++){
     const A=al[a],B=al[b],d=Math.hypot(A.hx-B.hx,A.hy-B.hy);
-    if(A.war.has(B.id)){if(R()<.035||A.pop<3||B.pop<3)makePeace(A,B);}
-    else if(d<(A.coast&&B.coast?80:55)&&A.pop>=6&&B.pop>=6&&A.war.size<2&&B.war.size<2&&R()<.02*(1+(A.pop+B.pop)/30)*(d<30?2:1)*((A.lp<5||B.lp<5)?2.2:1))declareWar(A,B);
+    if(A.war.has(B.id)){const la=A.pop<A.warPop*.65,lb=B.pop<B.warPop*.65;
+      if((la||lb)&&R()<.25){const L=la?A:B,W=la?B:A;A.war.delete(B.id);B.war.delete(A.id);W.gold+=Math.min(L.gold,4);L.gold=Math.max(0,L.gold-4);addLog(`${L.name} sued for peace and paid tribute to ${W.name}`,L);}
+      else if(R()<.03||A.pop<3||B.pop<3)makePeace(A,B);}
+    else if(d<(A.coast&&B.coast?80:55)&&A.pop>=6&&B.pop>=6&&A.war.size<2&&B.war.size<2&&R()<.02*(1+(A.pop+B.pop)/30)*(d<30?2:1)*((A.lp<5||B.lp<5)?2.2:1)){const at=A.mil>=B.mil?A:B,df=at===A?B:A;if(at.mil>=df.mil*.9)declareWar(at,df);}
   }
 }
 function recomputeTerritory(){
@@ -618,9 +656,9 @@ function mkHuman(x,y,k,age){
 function mkAnimal(kind,x,y,age){
   const A=ANI[kind];
   return {kind,id:uid++,x,y,age:age??R()*A.life*.5,maxAge:A.life*(.8+R()*.4),hp:A.hp,maxHp:A.hp,hunger:R()*30,dir:R()<.5?1:-1,
-    tx:null,ty:null,idle:R()*3,breed:5+R()*A.bi,flee:0,fx:0,fy:0,target:null,atkCD:0,wool:1,male:R()<.5,moving:false,sense:R(),dead:false};
+    k:-1,milk:0,tx:null,ty:null,idle:R()*3,breed:5+R()*A.bi,flee:0,fx:0,fy:0,target:null,atkCD:0,wool:1,male:R()<.5,moving:false,sense:R(),dead:false};
 }
-const spd=h=>(h.age<14?9:h.job==='soldier'?14:13)*(h.hunger>=100?.7:1)*(h.sick>0?.7:1);
+const spd=h=>(h.age<14?9:h.job==='soldier'?(h.mount?21:14):13)*(road[tI(h)]>ROADT?1.25:1)*(h.hunger>=100?.7:1)*(h.sick>0?.7:1);
 function stepToward(e,tx,ty,sp,dt,ok){
   const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);if(d<.01)return true;
   const s=Math.min(d,sp*dt),nx=e.x+dx/d*s,ny=e.y+dy/d*s;
@@ -633,7 +671,7 @@ function stepToward(e,tx,ty,sp,dt,ok){
 function followPath(h,dt,sp){
   const i=h.path[h.pi],tx=tcx(i),ty=tcy(i),dx=tx-h.x,dy=ty-h.y,d=Math.hypot(dx,dy);h.moving=true;
   if(dx>.05)h.dir=1;else if(dx<-.05)h.dir=-1;
-  if(d<=sp*dt){h.x=tx;h.y=ty;h.pi++;if(h.pi>=h.path.length){h.path=null;arrive(h);}}
+  if(d<=sp*dt){h.x=tx;h.y=ty;h.pi++;road[i]+=1;if(h.pi>=h.path.length){h.path=null;arrive(h);}}
   else{h.x+=dx/d*sp*dt;h.y+=dy/d*sp*dt;}
 }
 function hit(t,dmg,src){
@@ -646,7 +684,7 @@ function hit(t,dmg,src){
 function kill(t,src,why){
   if(t.dead)return;t.dead=true;t.hp=0;anyDead=true;
   if(src&&src.kind==='human'&&!src.dead){
-    if(t.kind==='deer')src.carry={t:'food',n:6};else if(t.kind==='sheep')src.carry={t:'food',n:4};
+    if(t.kind==='deer'||t.kind==='cow')src.carry={t:'food',n:6};else if(t.kind==='sheep')src.carry={t:'food',n:4};
     src.chase=null;
   }
   if(src&&src.kind==='wolf'){src.hunger=0;src.target=null;}
@@ -663,7 +701,12 @@ function arrive(h){
   const a=h.onArrive;h.onArrive=null;const K=kingdoms[h.k];
   switch(a){
     case 'eat':if(K&&K.food>=1){K.food-=1;h.hunger=Math.max(0,h.hunger-65);h.act='eat';h.timer=.8;}else h.cool=1;break;
-    case 'deposit':if(K&&h.carry){K[h.carry.t]+=h.carry.n;}h.carry=null;break;
+    case 'deposit':if(K&&h.carry){K[h.carry.t]+=h.carry.n;if(h.carry.g)K.gold+=h.carry.g;}h.carry=null;break;
+    case 'mine':h.act='mine';h.timer=3;break;
+    case 'douse':h.act='douse';h.timer=1.2;break;
+    case 'trade':{const tr=h.trade;if(!tr)break;const B=kingdoms[tr.to];
+      if(!tr.back){if(B&&B.alive){B.gold+=2;B.know+=4;}if(K){K.gold+=3;K.know+=4;}burst(h.x,h.y-8,'#ffd84a',6);tr.back=true;if(!K||K.hx<0||!goHall(h,'trade'))h.trade=null;}
+      else h.trade=null;break;}
     case 'chop':h.act='chop';h.timer=2.5;break;
     case 'harvest':h.act='harvest';h.timer=1.5;break;
     case 'till':h.act='till';h.timer=2.5;break;
@@ -680,7 +723,7 @@ function finishAct(h){
   const a=h.act;h.act=null;const i=h.tgt,K=kingdoms[h.k];
   switch(a){
     case 'chop':if(ter[i]===FOREST){setTer(i,GRASS);h.carry={t:'wood',n:3};burst(tcx(i),tcy(i)-3,'#3a9140',5);}break;
-    case 'harvest':{const b=bld[i];if(b&&b.type==='farm'&&b.grow>=1){b.grow=0;h.carry={t:'food',n:5};burst(tcx(i),tcy(i)-2,'#f2d25a',4);}break;}
+    case 'harvest':{const b=bld[i];if(b&&b.type==='farm'&&b.grow>=1){b.grow=0;h.carry={t:'food',n:5+(K?K.age:0)};burst(tcx(i),tcy(i)-2,'#f2d25a',4);}break;}
     case 'till':if(K&&!bld[i]&&ter[i]===GRASS){const b=placeBuilding('farm',i%MW,(i/MW)|0,K.id,1);b.grow=.05;}break;
     case 'tend':{const b=bld[i];if(b&&b.type==='farm')b.grow=Math.min(1,b.grow+.15);break;}
     case 'fish':{
@@ -691,10 +734,16 @@ function finishAct(h){
       else{h.fails=0;route(h,j=>walk(j)&&hasWater(j)&&R()<.05,'fish',4000);}
       break;}
     case 'build':{const b=bld[i];if(b&&b.prog<1&&b.k===h.k){b.prog=Math.min(1,b.prog+.2);burst(tcx(i),tcy(i)-6,'#d6b07a',2);if(b.prog<1){h.act='build';h.timer=1;}}break;}
+    case 'mine':{const rock=nearRock(i);h.carry={t:'stone',n:rock?3:2};if(K&&K.age>=2&&R()<(rock?.22:.08))h.carry.g=1;burst(tcx(i),tcy(i)-3,'#a29c91',5);break;}
+    case 'douse':{const x=i%MW;for(const j of [i,x>0?i-1:-1,x<MW-1?i+1:-1,i-MW,i+MW])if(j>=0&&j<N&&fireT[j]>0){fireT[j]=0;for(let k=0;k<5;k++)parts.push({type:'px',x:tcx(j)+(R()-.5)*6,y:tcy(j)-4,vx:(R()-.5)*10,vy:-14,g:0,life:.8,max:.8,col:'#d6f0f4'});}break;}
+    case 'milk':{const a=h.tgtE;if(a&&!a.dead&&a.milk>=1){a.milk=0;h.carry={t:'food',n:3};burst(a.x,a.y-5,'#ffffff',4);}h.tgtE=null;break;}
+    case 'tame':{const a=h.tgtE;h.tgtE=null;if(a&&!a.dead&&a.k<0&&K&&dist(a,h)<14){a.k=K.id;a.tx=null;heart(a.x,a.y-8);
+      const nm={horse:'horses',cow:'cows',wolf:'a wolf pup, now a loyal guard dog'}[a.kind];if(nm&&!K.firsts['t'+a.kind]){K.firsts['t'+a.kind]=1;addLog(`${K.name} tamed ${a.kind==='wolf'?nm:'its first '+nm}`,K);}}break;}
     case 'shear':{const s=h.tgtE;if(s&&!s.dead&&s.wool>=1){s.wool=0;h.carry={t:'wool',n:1};burst(s.x,s.y-5,'#f4f4f0',4);}h.tgtE=null;break;}
     case 'siege':{const b=bld[i];if(b&&b.type==='hall'&&K&&K.war.has(b.k)){const B=kingdoms[b.k];B.hallHp-=3;burst(tcx(i),tcy(i)-6,'#9a958c',3);if(B.hallHp<=0)conquer(K,B);}break;}
   }
 }
+function nearRock(i){const x=i%MW;for(const j of [x>0?i-1:-1,x<MW-1?i+1:-1,i-MW,i+MW])if(j>=0&&j<N&&(ter[j]===MOUNT||ter[j]===SNOW))return true;return false;}
 function nearestAnimal(e,kind,maxD,f){let best=null,bd=maxD*maxD;for(const a of animals){if(a.dead||a.kind!==kind||(f&&!f(a)))continue;const dx=a.x-e.x,dy=a.y-e.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=a;}}return best;}
 function nearestHuman(e,f,maxD){let best=null,bd=maxD*maxD;for(const o of humans){if(o.dead||o===e||!f(o))continue;const dx=o.x-e.x,dy=o.y-e.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=o;}}return best;}
 function goHall(h,action){const K=kingdoms[h.k],hi=K.hy*MW+K.hx;return route(h,i=>i===hi,action,9000);}
@@ -709,7 +758,10 @@ function think(h){
   if(K.hx<0){if(K.pending>=0&&route(h,i=>i===K.pending,'found',20000))return;if(placeHall(K,tI(h)))addLog(`${K.name} built its first hall`,K);h.cool=.5;return;}
   if(h.hunger>60&&K.food>=1&&goHall(h,'eat'))return;
   if(h.carry){if(goHall(h,'deposit'))return;h.carry=null;}
+  if(h.trade)h.trade=null;
   if(h.age<14){idleNear(h,K.hx,K.hy,3);return;}
+  // put out fires in the kingdom before anything else
+  if(K.fireN>0&&h.job!=='soldier'&&h.job!=='hunter'&&R()<.7&&route(h,i=>{if(!walk(i)||fireT[i]>0)return false;const x=i%MW;for(const j of [x>0?i-1:-1,x<MW-1?i+1:-1,i-MW,i+MW])if(j>=0&&j<N&&fireT[j]>0&&own[j]===K.id)return true;return false;},'douse',1500))return;
   const hallP={x:K.hx*8+4,y:K.hy*8+5};
   switch(h.job){
     case 'farmer':
@@ -724,22 +776,31 @@ function think(h){
     case 'builder':{
       if(route(h,i=>{const b=bld[i];return b&&b.k===K.id&&b.prog<1;},'build',4000))return;
       const need=buildNeed(K);
-      if(need&&K.wood>=COST[need]){const s=findBuildSpot(K,need);if(s>=0){K.wood-=COST[need];placeBuilding(need,s%MW,(s/MW)|0,K.id,.01);K['n'+cap1(need)]++;if(route(h,i=>i===s,'build',5000))return;}}
+      if(need&&canPay(K,buildCost(K,need))){const s=findBuildSpot(K,need);if(s>=0){pay(K,buildCost(K,need));placeBuilding(need,s%MW,(s/MW)|0,K.id,.01);K['n'+cap1(need)]++;if(route(h,i=>i===s,'build',5000))return;}}
       if(route(h,i=>ter[i]===FOREST&&claim[i]<simT,'chop',5000)){claim[h.tgt]=simT+10;return;}
       break;}
     case 'fisher':
       if(route(h,i=>walk(i)&&hasWater(i)&&claim[i]<simT,'fish',5000)){claim[h.tgt]=simT+8;return;}
       break;
     case 'hunter':{
-      const w=nearestAnimal(hallP,'wolf',9*8);if(w){startChase(h,w,'attack');return;}
+      const w=nearestAnimal(hallP,'wolf',9*8,a=>a.k<0);if(w){startChase(h,w,'attack');return;}
       const d=nearestAnimal(h,'deer',30*8);if(d){startChase(h,d,'attack');return;}
       break;}
     case 'shepherd':{
-      const w=nearestAnimal(h,'wolf',12*8);if(w){startChase(h,w,'attack');return;}
-      const s=nearestAnimal(hallP,'sheep',25*8,a=>a.wool>=1&&a.age>=2);if(s){startChase(h,s,'shear');return;}
-      if(K.food<K.pop*1.2&&K.sheepN>=6){const m=nearestAnimal(h,'sheep',25*8,a=>a.age>=2);if(m){startChase(h,m,'attack');return;}}
-      const any=nearestAnimal(hallP,'sheep',25*8);if(any){idleNear(h,Math.floor(any.x/8),Math.floor(any.y/8),2);return;}
+      const w=nearestAnimal(h,'wolf',12*8,a=>a.k<0&&a.age>=ANI.wolf.adult);if(w){startChase(h,w,'attack');return;}
+      const s=nearestAnimal(hallP,'sheep',25*8,a=>a.k===K.id&&a.wool>=1&&a.age>=2);if(s){startChase(h,s,'shear');return;}
+      const c=nearestAnimal(hallP,'cow',25*8,a=>a.k===K.id&&a.milk>=1);if(c){startChase(h,c,'milk');return;}
+      let tn=0;for(const k in K.tame)tn+=K.tame[k];
+      if(tn<3+K.pop*.5){let best=null;
+        for(const kind of ['sheep','cow',K.age>=1?'horse':null,K.age>=1&&(K.tame.wolf||0)<2?'wolf':null]){if(!kind)continue;
+          const a=nearestAnimal(hallP,kind,20*8,o=>o.k<0&&(kind!=='wolf'||o.age<ANI.wolf.adult));if(a&&(!best||dist(a,h)<dist(best,h)))best=a;}
+        if(best){startChase(h,best,'tame');return;}}
+      if(K.food<K.pop*1.2&&(K.tame.sheep||0)+(K.tame.cow||0)>=6){const m=nearestAnimal(h,'sheep',25*8,a=>a.k===K.id&&a.age>=2)||nearestAnimal(h,'cow',25*8,a=>a.k===K.id&&a.age>=2);if(m){startChase(h,m,'attack');return;}}
+      const any=nearestAnimal(hallP,'sheep',25*8,a=>a.k===K.id)||nearestAnimal(hallP,'cow',25*8,a=>a.k===K.id);if(any){idleNear(h,Math.floor(any.x/8),Math.floor(any.y/8),2);return;}
       break;}
+    case 'miner':
+      if(route(h,i=>walk(i)&&claim[i]<simT&&(ter[i]===HILL||nearRock(i)),'mine',5000)){claim[h.tgt]=simT+8;return;}
+      break;
     case 'soldier':{
       if(K.war.size){
         const en=nearestHuman(h,o=>K.war.has(o.k),22*8);if(en){startChase(h,en,'attack');return;}
@@ -749,7 +810,7 @@ function think(h){
           if(h.rV){if(route(h,i=>i===hi,'siege',20000))return;}
           else{const sh=ships.find(o=>!o.dead&&o.k===K.id&&o.mode==='war'&&o.state==='board'&&o.troops.length<6);if(sh&&route(h,i=>i===sh.dock,'board',8000)){h.boardShip=sh;return;}}}
       }
-      const w=nearestAnimal(hallP,'wolf',9*8);if(w){startChase(h,w,'attack');return;}
+      const w=nearestAnimal(hallP,'wolf',9*8,a=>a.k<0);if(w){startChase(h,w,'attack');return;}
       idleNear(h,K.hx,K.hy,Math.round(K.rad));return;}
   }
   idleNear(h,K.hx,K.hy,4);
@@ -758,6 +819,11 @@ function buildNeed(K){
   if(K.pop+2>3+K.nHouse*4)return 'house';
   if(K.war.size&&K.nTower<1+Math.floor(K.pop/12))return 'tower';
   if(K.coast&&K.nDock<1&&(K.jobs.fisher||0)>0)return 'dock';
+  if(K.age>=1&&K.nGranary<1)return 'granary';
+  if(K.age>=2&&K.nSmithy<1&&canPay(K,COST.smithy))return 'smithy';
+  if(K.age>=2&&K.nMarket<1&&canPay(K,COST.market))return 'market';
+  if(K.age>=3&&K.nChurch<1&&canPay(K,COST.church))return 'church';
+  if(K.age>=3&&K.nMill<Math.floor(K.nFarm/6)&&canPay(K,COST.mill))return 'mill';
   if(K.nHouse<2+K.pop/4&&K.wood>20)return 'house';
   return null;
 }
@@ -782,12 +848,14 @@ function doChase(h,dt){
   if(d>range){if(!stepToward(h,t.x,t.y,spd(h)*1.2,dt,walk)){h.stuck+=dt;if(h.stuck>1.5){h.stuck=0;h.chase=null;h.cool=1;}}return;}
   h.dir=t.x>h.x?1:-1;
   if(h.mode==='shear'){h.chase=null;h.act='shear';h.tgtE=t;h.timer=1.2;return;}
-  if(h.atkCD<=0){h.atkCD=.9;const dmg=h.job==='soldier'?3:h.job==='hunter'?2.5:h.job==='shepherd'?2:1.5;
+  if(h.mode==='milk'){h.chase=null;h.act='milk';h.tgtE=t;h.timer=1.2;return;}
+  if(h.mode==='tame'){h.chase=null;h.act='tame';h.tgtE=t;h.timer=2;t.idle=2.5;t.flee=0;return;}
+  if(h.atkCD<=0){h.atkCD=.9;const KK=kingdoms[h.k],ag=KK?KK.age:0,dmg=(h.job==='soldier'?(h.mount?4.5:[2.2,2.7,3.3,3.8][ag]):h.job==='hunter'?2.5+ag*.3:h.job==='shepherd'?2:1.5)*(KK&&KK.built.smithy&&(h.job==='soldier'||h.job==='hunter')?1.25:1);
     if(range>6)parts.push({type:'line',x:h.x,y:h.y-6,x2:t.x,y2:t.y-3,life:.15,max:.15,col:'#f4ead0'});hit(t,dmg,h);}
 }
 function updHuman(h,dt){
   h.age+=dt/YEAR;h.hunger+=dt*1.9;
-  if(h.hunger>=92&&h.k>=0&&kingdoms[h.k]&&kingdoms[h.k].food>=1&&(kingdoms[h.k].hx<0||h.ship||h.lost>0||(h.job==='soldier'&&kingdoms[h.k].war.size>0)||h.path&&h.onArrive==='found')){kingdoms[h.k].food-=1;h.hunger-=60;}
+  if(h.hunger>=92&&h.k>=0&&kingdoms[h.k]&&kingdoms[h.k].food>=1&&(kingdoms[h.k].hx<0||h.ship||h.trade||h.lost>0||(h.job==='soldier'&&kingdoms[h.k].war.size>0)||h.path&&h.onArrive==='found')){kingdoms[h.k].food-=1;h.hunger-=60;}
   if(h.hunger>=100){h.hunger=100;h.hp-=dt*.6;if(h.hp<=0){kill(h,null,'starved');return;}}
   else if(h.hp<h.maxHp&&!(h.sick>0))h.hp=Math.min(h.maxHp,h.hp+dt*.15);
   if(h.age>h.maxAge){kill(h,null,'old');return;}
@@ -799,6 +867,9 @@ function updHuman(h,dt){
   if(ti>=0&&fireT[ti]>0){h.hp-=dt*2.5;if(h.hp<=0){kill(h,null,'fire');return;}}
   if(!walk(ti)){const e=bfs(ti,walk,300,()=>true);if(e>=0){h.x=tcx(e);h.y=tcy(e);h.path=null;}else{kill(h,null,'drowned');return;}}
   h.moving=false;if(h.atkCD>0)h.atkCD-=dt;
+  if(h.fleeT>0){h.fleeT-=dt;const dx=h.x-h.fx,dy=h.y-h.fy,dd=Math.hypot(dx,dy)||1,s2=spd(h)*1.35;if(!stepToward(h,h.x+dx/dd*10,h.y+dy/dd*10,s2,dt,walk))stepToward(h,h.x-dy/dd*10,h.y+dx/dd*10,s2,dt,walk);return;}
+  if(!h.chase&&(h.scan2=(h.scan2||0)-dt)<=0){h.scan2=.5;const fighter=h.age>=14&&(h.job==='soldier'||h.job==='hunter'||h.job==='shepherd');const dz=humanDanger(h,fighter);
+    if(dz){h.fleeT=1.5;h.fx=dz.x;h.fy=dz.y;h.path=null;h.act=null;h.timer=0;h.onArrive=null;h.trade=null;return;}}
   if(h.chase){doChase(h,dt);return;}
   if(h.path){
     followPath(h,dt,spd(h));
@@ -810,19 +881,34 @@ function updHuman(h,dt){
   think(h);
 }
 
+function humanDanger(h,fighter){
+  const ti=tI(h);if(ti<0)return null;if(fireT[ti]>0)return {x:tcx(ti)+(R()-.5)*2,y:tcy(ti)+(R()-.5)*2};
+  const x0=ti%MW;for(const j of [ti,x0>0?ti-1:-1,x0<MW-1?ti+1:-1,ti-MW,ti+MW])if(j>=0&&j<N&&ter[j]===LAVA)return {x:tcx(j),y:tcy(j)};
+  for(const e of events)if(e.k==='tornado'&&Math.hypot(e.x-h.x,e.y-h.y)<56)return {x:e.x,y:e.y};
+  if(!fighter)for(const a of animals)if(a.kind==='wolf'&&a.k<0&&!a.dead&&(a.target===h||a.hunger>90)&&Math.abs(a.x-h.x)<36&&Math.abs(a.y-h.y)<36)return {x:a.x,y:a.y};
+  return null;
+}
+
 /* ================= animals ================= */
 function updAnimal(a,dt){
   const A=ANI[a.kind];a.age+=dt/YEAR;
   if(a.age>a.maxAge){kill(a,null);return;}
   if(a.air>0){airStep(a,dt);return;}
+  if(a.k>=0){const KK=kingdoms[a.k];if(!KK||!KK.alive||KK.hx<0)a.k=-1;}
   {const t0=tI(a);if(t0>=0&&ter[t0]===LAVA){kill(a,null);return;}if(t0>=0&&fireT[t0]>0&&a.kind!=='fish'){a.hp-=dt*2.5;if(a.hp<=0){kill(a,null);return;}}}
   const ok=a.kind==='fish'?wet:walk,ti=tI(a);
   if(!ok(ti)){const e=ti>=0?bfs(ti,ok,60,()=>true):-1;if(e>=0){a.x=tcx(e);a.y=tcy(e);}else{kill(a,null);return;}}
   a.moving=false;if(a.atkCD>0)a.atkCD-=dt;a.sense-=dt;
   if((a.breed-=dt)<=0){a.breed=A.bi*(.7+R()*.6);
-    if(a.age>A.adult&&cnt[a.kind]<A.cap&&(a.kind!=='wolf'||a.hunger<110)&&R()<A.bp*(1-cnt[a.kind]/A.cap)*(a.kind==='sheep'&&own[ti]>=0?1.6:1)){
-      const b=mkAnimal(a.kind,a.x+(R()-.5)*6,a.y+(R()-.5)*4,0);if(!ok(tI(b))){b.x=a.x;b.y=a.y;}animals.push(b);cnt[a.kind]++;}}
+    if(a.age>A.adult&&cnt[a.kind]<A.cap&&(a.kind!=='wolf'||a.hunger<110)&&(a.k<0||!kingdoms[a.k]||(kingdoms[a.k].tame[a.kind]||0)<kingdoms[a.k].pop*.3+2)&&R()<A.bp*(1-cnt[a.kind]/A.cap)*(a.k>=0?1.7:1)){
+      const b=mkAnimal(a.kind,a.x+(R()-.5)*6,a.y+(R()-.5)*4,0);b.k=a.k;if(!ok(tI(b))){b.x=a.x;b.y=a.y;}animals.push(b);cnt[a.kind]++;}}
   if(a.kind==='sheep')a.wool=Math.min(1,a.wool+dt/30);
+  if(a.kind==='cow'&&a.k>=0)a.milk=Math.min(1,a.milk+dt/25);
+  if(a.kind==='wolf'&&a.k>=0){ // guard dog: chases wild wolves away from the flock
+    a.hunger=0;let t=a.target;if(t&&(t.dead||dist(a,t)>TS*14))t=a.target=null;
+    if(!t&&a.sense<=0){a.sense=1;t=a.target=nearestAnimal(a,'wolf',10*8,o=>o.k<0);}
+    if(t){const d=dist(a,t);if(d>5){if(!stepToward(a,t.x,t.y,20,dt,walk)){a.target=null;a.idle=1;}}else if(a.atkCD<=0){a.atkCD=.9;a.dir=t.x>a.x?1:-1;hit(t,3,a);}return;}
+    wanderA(a,dt,A.sp,ok);return;}
   if(a.kind==='wolf'){
     a.hunger+=dt*1.4;if(a.hunger>160){a.hp-=dt*.5;if(a.hp<=0){kill(a,null);return;}}
     let t=a.target;if(t&&(t.dead||dist(a,t)>TS*30))t=a.target=null;
@@ -831,8 +917,9 @@ function updAnimal(a,dt){
     wanderA(a,dt,A.sp,ok);return;
   }
   if(a.kind!=='fish'&&a.sense<=0){a.sense=.4;
-    const w=nearestAnimal(a,'wolf',a.kind==='deer'?40:32);let th=w;
+    const w=nearestAnimal(a,'wolf',a.kind==='deer'||a.kind==='horse'?40:32,o=>o.k<0);let th=w;
     if(!th&&a.kind==='deer'){th=nearestHuman(a,o=>o.age>=14,20);}
+    if(!th&&a.kind==='horse'&&a.k<0){th=nearestHuman(a,o=>o.job==='hunter',20);}
     if(!th)th=danger(a);
     if(th){a.flee=2;a.fx=th.x;a.fy=th.y;}}
   if(a.flee>0){a.flee-=dt;const dx=a.x-a.fx,dy=a.y-a.fy,d=Math.hypot(dx,dy)||1;
@@ -841,14 +928,16 @@ function updAnimal(a,dt){
 }
 function nearestPrey(a){
   let best=null,bd=(22*8)**2;
-  const tame=a.hunger<90;for(const o of animals){if(o.dead||(o.kind!=='sheep'&&o.kind!=='deer'))continue;if(tame&&own[tI(o)]>=0)continue;const dx=o.x-a.x,dy=o.y-a.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=o;}}
+  const tame=a.hunger<90;for(const o of animals){if(o.dead||(o.kind!=='sheep'&&o.kind!=='deer'&&o.kind!=='cow'&&o.kind!=='horse'))continue;if(tame&&own[tI(o)]>=0)continue;const dx=o.x-a.x,dy=o.y-a.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=o;}}
   if(a.hunger>90){const h=nearestHuman(a,()=>true,10*8);if(h&&(!best||dist(a,h)**2<bd))best=h;}
   return best;
 }
 function wanderA(a,dt,sp,ok){
   if(a.idle>0){a.idle-=dt;return;}
+  if(a.tx==null&&a.k>=0){const K=kingdoms[a.k],r=Math.min(11,Math.max(6,K.rad*.9));
+    for(let k=0;k<8;k++){const tx=K.hx+Math.round((R()-.5)*2*r),ty=K.hy+Math.round((R()-.5)*2*r),t=ty*MW+tx;if(tx<0||ty<0||tx>=MW||ty>=MH||!ok(t)||own[t]!==a.k||bld[t]||Math.abs(tx-K.hx)+Math.abs(ty-K.hy)<5)continue;a.tx=tcx(t)+(R()-.5)*4;a.ty=tcy(t);break;}}
   if(a.tx==null){for(let k=0;k<6;k++){const x=a.x+(R()-.5)*80,y=a.y+(R()-.5)*80,t=tileAt(x,y-1);if(!ok(t))continue;
-      if(a.kind==='deer'&&ter[t]!==FOREST&&R()<.5)continue;if(a.kind==='sheep'&&ter[t]!==GRASS&&R()<.6)continue;a.tx=x;a.ty=y;break;}
+      if(a.kind==='deer'&&ter[t]!==FOREST&&R()<.5)continue;if((a.kind==='sheep'||a.kind==='cow')&&ter[t]!==GRASS&&R()<.6)continue;if(a.kind==='horse'&&ter[t]===FOREST&&R()<.7)continue;a.tx=x;a.ty=y;break;}
     if(a.tx==null){a.idle=1;return;}}
   if(!stepToward(a,a.tx,a.ty,sp,dt,ok)||Math.hypot(a.tx-a.x,a.ty-a.y)<1){a.tx=null;a.idle=R()*3+(a.kind==='fish'?0:1);}
 }
@@ -1009,7 +1098,7 @@ function unloadShip(s){
   const K=kingdoms[s.k],n=s.troops.filter(h=>!h.dead).length;
   for(const h of s.troops){if(h.dead)continue;h.ship=null;h.x=tcx(land)+ri(-2,2);h.y=tcy(land);h.path=null;h.act=null;h.timer=0;h.cool=.2;h.rT=-99;
     if(s.mode==='settle'&&s.site>=0)route(h,i=>i===s.site,'found',20000);}
-  if(n&&s.mode==='war'&&K&&kingdoms[s.target])addLog(`${K.name} landed ${n} soldiers on the shores of ${kingdoms[s.target].name}`,K);
+  if(n&&s.mode==='war'&&K&&kingdoms[s.target])addLog(`${K.name} landed ${n} soldier${n>1?'s':''} on the shores of ${kingdoms[s.target].name}`,K);
   s.troops=[];return true;
 }
 function updShip(s,dt){
@@ -1034,7 +1123,7 @@ function updShip(s,dt){
     if(!K.war.size){if(s.troops.length)unloadShip(s);s.state='idle';return;}
     s.wait-=dt;
     const n=s.troops.length;
-    if(n>=5||(s.wait<=0&&n>=3)||(s.wait<=-20&&n>0)){if(launchShip(s)){s.state='sail';const B=kingdoms[s.target];addLog(`A warship of ${K.name} set sail for ${B?B.name:'the enemy'} with ${n} soldiers`,K);}else s.wait=10;}
+    if(n>=5||(s.wait<=0&&n>=3)||(s.wait<=-20&&n>0)){if(launchShip(s)){s.state='sail';const B=kingdoms[s.target];addLog(`A warship of ${K.name} set sail for ${B?B.name:'the enemy'} with ${n} soldier${n>1?'s':''}`,K);}else s.wait=10;}
     else if(s.wait<=-40)s.wait=16;
   }else if(s.state==='idle'&&K.war.size){s.state='board';s.wait=16;}
 }
@@ -1045,22 +1134,24 @@ function heart(x,y){parts.push({type:'heart',x,y,vx:0,vy:-8,life:1.4,max:1.4,g:0
 function addLog(text,K){logs.unshift({y:year(),text,col:K?K.color:'#888'});if(logs.length>80)logs.pop();logDirty=true;}
 
 /* ================= simulation step ================= */
-let tK=0,tT=0,tW=0,tG=0;
+let tK=0,tT=0,tW=0,tG=0,tRd=0;
 function step(dt){
   simT+=dt;
-  cnt.sheep=cnt.deer=cnt.wolf=cnt.fish=0;for(const a of animals)if(!a.dead)cnt[a.kind]++;
+  cnt.sheep=cnt.deer=cnt.wolf=cnt.fish=cnt.cow=cnt.horse=0;for(const a of animals)if(!a.dead)cnt[a.kind]++;
   for(const h of humans)if(!h.dead)updHuman(h,dt);
   for(const a of animals)if(!a.dead)updAnimal(a,dt);
-  for(const b of buildings){if(b.type==='farm'&&b.grow<1)b.grow=Math.min(1,b.grow+dt/32);}
+  for(const b of buildings){if(b.type==='farm'&&b.grow<1)b.grow=Math.min(1,b.grow+dt/32*(b.boost||1));}
   natureStep(dt);
   for(const c of clouds){c.x+=c.sp*dt;if(c.x>WPX+40){c.x=-200;c.y=R()*HPX-60;}}
   if((tK+=dt)>=1){tK=0;
-    if(parts.length<1200)for(const b of buildings)if(b.type==='house'&&b.prog>=1&&R()<.16)parts.push({type:'smoke',x:b.tx*8+6,y:b.ty*8-2,vx:2+R()*2,vy:-5-R()*2,g:-1,life:2.2,max:2.2,col:'#d9d4cc'});
+    if(parts.length<1200)for(const b of buildings){if(b.prog<1)continue;if(b.type==='house'&&R()<.16)parts.push({type:'smoke',x:b.tx*8+6,y:b.ty*8-(kingdoms[b.k]&&kingdoms[b.k].age>=3?5:2),vx:2+R()*2,vy:-5-R()*2,g:-1,life:2.2,max:2.2,col:'#d9d4cc'});else if(b.type==='smithy'&&R()<.6)parts.push({type:'smoke',x:b.tx*8+6,y:b.ty*8-4,vx:1+R()*2,vy:-6-R()*2,g:-1,life:2,max:2,col:'#6a645d'});}
     if((histT+=1)>=5){histT=0;hist.push([humans.length,cnt.sheep,cnt.deer,cnt.wolf,cnt.fish]);if(hist.length>300)hist.shift();}
-    for(const K of kingdoms){K.nHouse=K.nFarm=K.nDock=K.nTower=0;}
+    for(const K of kingdoms){K.nHouse=K.nFarm=K.nDock=K.nTower=K.nGranary=K.nSmithy=K.nMarket=K.nChurch=K.nMill=0;K.built={};}
     for(let j=buildings.length-1;j>=0;j--){const b=buildings[j];
       if(b.type==='ruin'){if((b.decay-=1)<=0)removeBuilding(b);continue;}
-      const K=kingdoms[b.k];if(!K)continue;if(b.type==='house')K.nHouse++;else if(b.type==='farm')K.nFarm++;else if(b.type==='dock')K.nDock++;else if(b.type==='tower')K.nTower++;}
+      const K=kingdoms[b.k];if(!K)continue;const key='n'+cap1(b.type);if(key in K)K[key]++;if(b.prog>=1)K.built[b.type]=(K.built[b.type]||0)+1;}
+    {const mills=buildings.filter(b=>b.type==='mill'&&b.prog>=1);for(const b of buildings)if(b.type==='farm'){const K=kingdoms[b.k];b.boost=1+(K&&K.age>=1?.15:0)+(K&&K.age>=1&&K.tame&&K.tame.horse?.2:0)+(mills.some(m=>m.k===b.k&&Math.abs(m.tx-b.tx)<=4&&Math.abs(m.ty-b.ty)<=4)?.45:0);}}
+    if((tRd+=1)>=10){tRd=0;for(let i=0;i<N;i++)if(road[i]>0)road[i]*=.96;}
     for(const K of kingdoms)kingdomTick(K);}
   if((tT+=dt)>=2){tT=0;recomputeTerritory();}
   if((tW+=dt)>=5){tW=0;warTick();}
@@ -1083,10 +1174,13 @@ function drawHuman(c,h,x,y,t,m){
   if(h.age<14){P('rgba(0,0,0,.22)',-1,0,3,1);P('#3a2c24',-1,-1,1,1);P('#3a2c24',1,-1,1,1);P(shirt,-1,-3,3,2);P(SK,-1,-5,3,2);P(h.hair,-1,-6,3,1);return;}
   const st=h.moving?(Math.floor(t*8+h.id)&1):0,sw=h.act&&h.act!=='eat'&&(Math.floor(t*5+h.id)&1)?-1:0;
   P('rgba(0,0,0,.25)',-2,0,5,1);
+  if(h.mount&&h.job==='soldier'){P('rgba(0,0,0,.25)',-5,0,10,1);P('#3b2614',-3,-3,1,st?2:3);P('#3b2614',-2,-3,1,st?3:2);P('#3b2614',2,-3,1,st?2:3);P('#3b2614',3,-3,1,st?3:2);
+    P('#8a5a2b',-4,-6,8,3);P('#a8784a',-3,-6,6,1);P('#8a5a2b',3,-9,2,4);P('#8a5a2b',4,-10,3,2);P('#1b1b1b',5,-10,1,1);P('#3b2614',2,-9,1,3);P('#3b2614',-5,-6,1,4);P(shirt,-2,-5,4,2);P(dk,-2,-4,4,1);y-=5;}
+  if(h.trade){P('#7a5232',-8,-4,4,2);P('#5a3a20',-8,-2,4,1);P('#2b1d14',-8,-1,1,1);P('#2b1d14',-5,-1,1,1);P('#f0c43c',-8,-5,2,1);P('#e8e4dc',-6,-5,2,1);P('#7a5232',-4,-3,2,1);}
   P('#3a2c24',-1,-2,1,st?1:2);P('#3a2c24',1,-2,1,st?2:1);
   P(h.job==='soldier'?'#5d636e':'#4b3a2c',-1,-3,3,1);
   P(shirt,-1,-6,3,3);P(dk,1,-6,1,3);
-  if(h.job==='soldier'){P('#a7adb6',-1,-6,3,1);P(shirt,-3,-6,1,3);}
+  if(h.job==='soldier'&&K&&K.age>=1){P(K.age>=2?'#a7adb6':'#9a7a4a',-1,-6,3,1);if(K.age>=2){P(shirt,-3,-6,1,3);P('#8a8f98',-3,-6,1,1);}}
   P(SK,-2,-5,1,2);P(SK,2,-5,1,2);
   P(SK,-1,-8,3,2);P('#1b1b1b',1,-8,1,1);
   switch(h.job){
@@ -1096,10 +1190,15 @@ function drawHuman(c,h,x,y,t,m){
     case 'builder':P('#f39a2b',-1,-10,3,2);P('#f39a2b',-2,-9,5,1);P('#7a5634',3,-6+sw,1,3);P('#8f949c',2,-7+sw,3,1);break;
     case 'hunter':P('#3f7d3a',-2,-9,4,1);P('#3f7d3a',-2,-8,1,2);P('#7a5634',3,-8,1,5);P('#7a5634',2,-9,1,1);P('#7a5634',2,-3,1,1);break;
     case 'shepherd':P('#8a6236',-2,-9,4,1);P('#8a6236',-2,-8,1,2);P('#9b7444',3,-10,1,9);P('#9b7444',4,-11,1,2);break;
-    case 'soldier':P('#b8bcc4',-1,-10,3,2);P(shirt,0,-11,1,1);P('#7a5634',3,-12,1,11);P('#e4e8ee',3,-13,1,1);break;
+    case 'soldier':{const ag=K&&K.alive?K.age:0;
+      if(ag===0){P(h.hair,-1,-9,3,1);P('#7a5232',-1,-9,3,1);P('#7a5634',3,-11,1,10);P('#9a958c',3,-12,1,1);}
+      else{P(ag===1?'#c08a4a':ag===2?'#b8bcc4':'#e6eaf0',-1,-10,3,2);if(ag>=2)P('#4d525b',1,-9,1,1);if(ag===3)P(shirt,-1,-12,2,2);
+        P('#7a5634',3,h.mount?-14:-12,1,h.mount?13:11);P(ag>=2?'#e4e8ee':'#c08a4a',3,h.mount?-15:-13,1,1);if(h.mount)P(shirt,4,-14,2,1);}
+      break;}
+    case 'miner':P('#8a6236',-1,-9,3,1);P('#ffd84a',1,-9,1,1);P('#7a5634',3,-8+sw,1,5);P('#8f949c',2,-9+sw,3,1);break;
     default:P(h.hair,-1,-9,3,1);if(!h.male)P(h.hair,-2,-9,1,4);
   }
-  if(h.carry){const cc=h.carry.t==='wood'?'#8a5a2b':h.carry.t==='wool'?'#f4f4f0':'#f0c43c';P(cc,-1,-13,3,2);if(h.carry.t==='wood')P('#b07a40',-1,-13,1,2);}
+  if(h.carry){const cc=h.carry.t==='wood'?'#8a5a2b':h.carry.t==='wool'?'#f4f4f0':h.carry.t==='stone'?'#a29c91':'#f0c43c';P(cc,-1,-13,3,2);if(h.carry.t==='wood')P('#b07a40',-1,-13,1,2);}
   if(K&&K.king===h.id&&K.alive)P('#ffd84a',-1,h.job==='soldier'||h.job==='builder'||h.job==='farmer'?-12:-11,3,1);
 }
 function drawAnimal(c,a,x,y,t,m){
@@ -1109,41 +1208,76 @@ function drawAnimal(c,a,x,y,t,m){
   if(a.kind==='sheep'){const col=a.wool>=1?'#f4f2ea':'#d7ccbb';
     if(baby){P('rgba(0,0,0,.2)',-2,0,5,1);P('#2b2b2b',-1,-1,1,1);P('#2b2b2b',1,-1,1,1);P(col,-2,-3,4,2);P('#3b3632',2,-4,2,2);return;}
     P('rgba(0,0,0,.2)',-3,0,7,1);P('#2b2b2b',-2,-2,1,st?1:2);P('#2b2b2b',1,-2,1,st?2:1);
-    P(col,-3,-5,6,3);P(col,-2,-6,4,1);P('#d9d3c4',-3,-3,6,1);P('#3b3632',3,-6,2,2);P('#3b3632',2,-6,1,1);return;}
+    P(col,-3,-5,6,3);P(col,-2,-6,4,1);P('#d9d3c4',-3,-3,6,1);P('#3b3632',3,-6,2,2);P('#3b3632',2,-6,1,1);if(a.k>=0&&kingdoms[a.k])P(kingdoms[a.k].color,2,-4,1,1);return;}
   if(a.kind==='deer'){
     if(baby){P('rgba(0,0,0,.2)',-2,0,5,1);P('#5a3a22',-1,-2,1,2);P('#5a3a22',1,-2,1,2);P('#b8794a',-2,-4,4,2);P('#f2ece0',-1,-4,1,1);P('#b8794a',2,-6,2,2);return;}
     P('rgba(0,0,0,.2)',-3,0,7,1);P('#5a3a22',-2,-3,1,st?2:3);P('#5a3a22',2,-3,1,st?3:2);
     P('#a8693a',-3,-6,6,3);P('#d9b48a',-2,-4,4,1);P('#f2ece0',-4,-6,1,1);P('#a8693a',2,-8,1,2);P('#a8693a',3,-9,2,2);P('#2b1d14',5,-8,1,1);
     if(a.male){P('#e8dcc0',2,-11,1,2);P('#e8dcc0',4,-11,1,2);P('#e8dcc0',1,-12,1,1);P('#e8dcc0',5,-12,1,1);}return;}
-  if(a.kind==='wolf'){
-    if(baby){P('rgba(0,0,0,.2)',-2,0,5,1);P('#4a4e55',-1,-1,1,1);P('#4a4e55',1,-1,1,1);P('#8f959d',-2,-3,4,2);P('#8f959d',2,-4,2,2);return;}
-    P('rgba(0,0,0,.2)',-3,0,7,1);P('#4a4e55',-2,-2,1,st?1:2);P('#4a4e55',2,-2,1,st?2:1);
-    P('#7f858d',-3,-5,6,3);P('#5f656d',-3,-5,6,1);P('#b9bec4',-2,-3,4,1);P('#7f858d',-5,-5,2,1);P('#7f858d',-6,-6,1,1);
-    P('#7f858d',3,-6,2,2);P('#7f858d',5,-5,1,1);P('#5f656d',3,-7,1,1);P('#f5d142',4,-6,1,1);
-    if(a.target)P('#e2483a',4,-6,1,1);}
+  const KC=a.k>=0&&kingdoms[a.k]?kingdoms[a.k].color:null;
+  if(a.kind==='cow'){
+    if(baby){P('rgba(0,0,0,.2)',-2,0,6,1);P('#3b2b22',-1,-1,1,1);P('#3b2b22',2,-1,1,1);P('#f2efe8',-2,-4,5,3);P('#2b2622',0,-4,2,1);P('#f2efe8',3,-5,2,2);return;}
+    P('rgba(0,0,0,.2)',-4,0,9,1);P('#3b2b22',-3,-2,1,st?1:2);P('#3b2b22',2,-2,1,st?2:1);
+    P('#f2efe8',-4,-6,8,4);P('#2b2622',-2,-6,3,2);P('#2b2622',1,-4,2,2);P('#e9b8b0',-1,-2,2,1);P('#2b2622',-5,-6,1,3);
+    P('#f2efe8',4,-7,2,3);P('#2b2622',4,-7,2,1);P('#d9c9a8',4,-8,1,1);P('#d9c9a8',6,-8,1,1);P('#1b1b1b',5,-6,1,1);P('#f0b8b0',6,-5,1,1);
+    if(KC)P(KC,3,-5,1,1);return;}
+  if(a.kind==='horse'){
+    if(baby){P('rgba(0,0,0,.2)',-2,0,6,1);P('#3b2614',-1,-3,1,3);P('#3b2614',2,-3,1,3);P('#a8784a',-2,-6,5,3);P('#a8784a',2,-8,2,3);return;}
+    P('rgba(0,0,0,.2)',-4,0,9,1);P('#3b2614',-3,-3,1,st?2:3);P('#3b2614',-2,-3,1,st?3:2);P('#3b2614',2,-3,1,st?2:3);P('#3b2614',3,-3,1,st?3:2);
+    P('#8a5a2b',-4,-6,8,3);P('#a8784a',-3,-6,6,1);P('#8a5a2b',3,-9,2,4);P('#8a5a2b',4,-10,3,2);P('#1b1b1b',5,-10,1,1);P('#3b2614',2,-10,1,4);P('#3b2614',-5,-6,1,4);
+    if(KC)P(KC,3,-7,1,1);return;}
+  if(a.kind==='wolf'){const dog=a.k>=0,c1=dog?'#9a6b3c':'#7f858d',c2=dog?'#6b4426':'#5f656d',c3=dog?'#e2c49a':'#b9bec4',c4=dog?'#4a2f1a':'#4a4e55';
+    if(baby){P('rgba(0,0,0,.2)',-2,0,5,1);P(c4,-1,-1,1,1);P(c4,1,-1,1,1);P(c1,-2,-3,4,2);P(c1,2,-4,2,2);return;}
+    P('rgba(0,0,0,.2)',-3,0,7,1);P(c4,-2,-2,1,st?1:2);P(c4,2,-2,1,st?2:1);
+    P(c1,-3,-5,6,3);P(c2,-3,-5,6,1);P(c3,-2,-3,4,1);P(c1,-5,-5,2,1);P(c1,-6,-6,1,1);
+    P(c1,3,-6,2,2);P(c1,5,-5,1,1);P(c2,3,-7,1,1);P(dog?'#1b1b1b':'#f5d142',4,-6,1,1);
+    if(KC)P(KC,2,-5,1,2);else if(a.target)P('#e2483a',4,-6,1,1);}
 }
 function drawBuilding(c,b,t){
-  const x=b.tx*8,y=b.ty*8,K=kingdoms[b.k],col=K?K.color:'#888',dk=K?K.dark:'#555';
+  const x=b.tx*8,y=b.ty*8,K=kingdoms[b.k],col=K?K.color:'#888',dk=K?K.dark:'#555',ag=K?K.age:1,fl=Math.floor(t*8+b.i)&1,wv=Math.floor(t*3+b.i)&1;
   if(b.prog<1){F(c,'rgba(0,0,0,.2)',x,y+7,8,1);const h=Math.max(1,Math.round(b.prog*7));F(c,'#b8915c',x+1,y+8-h,6,h);
     F(c,'#7a5634',x,y+1,1,7);F(c,'#7a5634',x+7,y+1,1,7);F(c,'#7a5634',x,y+1,8,1);F(c,'#7a5634',x,y+4,8,1);return;}
+  const flag=(fx,fy,h)=>{F(c,'#5a4632',fx,fy,1,h);F(c,col,fx+1,fy,4,3);F(c,dk,fx+1,fy+2,4,1);F(c,col,fx+5,fy+wv,1,2);};
   switch(b.type){
-    case 'hall':{
-      F(c,'rgba(0,0,0,.28)',x-2,y+7,13,2);
-      F(c,'#9a958c',x-2,y-2,12,9);F(c,'#b5b0a6',x-2,y-2,4,9);F(c,'#77726a',x+7,y-2,3,9);
-      for(let k=0;k<6;k++)F(c,'#9a958c',x-2+k*2,y-4,1,2);
-      F(c,'#a9a499',x+1,y-7,6,5);F(c,'#c3beb3',x+1,y-7,2,5);for(let k=0;k<3;k++)F(c,'#a9a499',x+1+k*2,y-9,1,2);
-      F(c,'#4a2f1a',x+3,y+2,2,5);{const fl=Math.floor(t*8+b.k)&1;F(c,fl?'#ffd84a':'#ff8a2a',x+1,y+2,1,1);F(c,fl?'#ff8a2a':'#ffd84a',x+6,y+2,1,1);}F(c,'#2a2a30',x-1,y,1,2);F(c,'#2a2a30',x+8,y,1,2);F(c,'#2a2a30',x+3,y-5,2,1);
-      const wv=Math.floor(t*3+b.k)&1;F(c,'#5a4632',x+4,y-16,1,8);F(c,col,x+5,y-16,4,3);F(c,dk,x+5,y-14,4,1);F(c,col,x+9,y-16+wv,1,2);
-      break;}
+    case 'hall':
+      if(K&&K.castle){
+        F(c,'rgba(0,0,0,.3)',x-6,y+7,21,2);
+        F(c,'#a7a196',x-5,y,18,7);F(c,'#c2bcb0',x-5,y,5,7);F(c,'#837d73',x+9,y,4,7);for(let k=0;k<9;k++)F(c,'#a7a196',x-5+k*2,y-2,1,2);
+        for(const tx of [x-7,x+11]){F(c,'#9a958c',tx,y-6,4,13);F(c,'#b8b2a6',tx,y-6,1,13);F(c,'#77726a',tx+3,y-6,1,13);F(c,'#9a958c',tx,y-8,1,2);F(c,'#9a958c',tx+3,y-8,1,2);F(c,col,tx+1,y-3,2,3);F(c,'#2a2a30',tx+1,y-5,2,1);}
+        F(c,'#b3ada2',x,y-11,8,11);F(c,'#cdc7bb',x,y-11,3,11);F(c,'#8a8479',x+6,y-11,2,11);for(let k=0;k<4;k++)F(c,'#b3ada2',x+k*2,y-13,1,2);
+        F(c,'#2a2a30',x+2,y-8,1,2);F(c,'#2a2a30',x+5,y-8,1,2);F(c,'#3b2614',x+2,y+2,4,5);F(c,'#5a3a20',x+3,y+1,2,1);
+        F(c,fl?'#ffd84a':'#ff8a2a',x+1,y+3,1,1);F(c,fl?'#ff8a2a':'#ffd84a',x+6,y+3,1,1);flag(x+4,y-20,9);flag(x-6,y-13,5);flag(x+12,y-13,5);
+      }else if(ag>=2){
+        F(c,'rgba(0,0,0,.28)',x-2,y+7,13,2);
+        F(c,'#9a958c',x-2,y-2,12,9);F(c,'#b5b0a6',x-2,y-2,4,9);F(c,'#77726a',x+7,y-2,3,9);for(let k=0;k<6;k++)F(c,'#9a958c',x-2+k*2,y-4,1,2);
+        F(c,'#a9a499',x+1,y-7,6,5);F(c,'#c3beb3',x+1,y-7,2,5);for(let k=0;k<3;k++)F(c,'#a9a499',x+1+k*2,y-9,1,2);
+        F(c,'#4a2f1a',x+3,y+2,2,5);F(c,fl?'#ffd84a':'#ff8a2a',x+1,y+2,1,1);F(c,fl?'#ff8a2a':'#ffd84a',x+6,y+2,1,1);F(c,'#2a2a30',x-1,y,1,2);F(c,'#2a2a30',x+8,y,1,2);F(c,'#2a2a30',x+3,y-5,2,1);flag(x+4,y-16,8);
+      }else if(ag===1){
+        F(c,'rgba(0,0,0,.28)',x-4,y+7,16,2);
+        F(c,'#9a6b3c',x,y-6,8,8);F(c,'#b58250',x,y-6,3,8);F(c,col,x-1,y-8,10,2);F(c,dk,x+4,y-8,5,2);F(c,'#2a1a10',x+3,y-3,2,2);
+        for(let k=0;k<8;k++){F(c,k%2?'#7a5232':'#8f6a42',x-4+k*2,y,2,7);F(c,'#5a3a20',x-4+k*2,y-1,1,1);}
+        F(c,'#3b2614',x+3,y+2,2,5);F(c,fl?'#ffd84a':'#ff8a2a',x+1,y+1,1,1);F(c,fl?'#ff8a2a':'#ffd84a',x+6,y+1,1,1);flag(x+4,y-16,8);
+      }else{
+        F(c,'rgba(0,0,0,.28)',x-4,y+7,16,2);
+        F(c,'#8a6a45',x-3,y+1,14,6);F(c,'#6e5236',x+7,y+1,4,6);F(c,'#c9a55a',x-4,y-3,16,4);F(c,'#e0c27a',x-4,y-3,16,1);F(c,'#a8873f',x-4,y,16,1);
+        F(c,'#3b2614',x+3,y+3,2,4);F(c,fl?'#ffd84a':'#ff8a2a',x,y+3,1,1);flag(x+9,y-11,10);
+      }
+      break;
     case 'house':
-      F(c,'rgba(0,0,0,.25)',x+1,y+8,7,1);F(c,'#d8b47e',x+1,y+3,6,5);F(c,'#b48f5c',x+5,y+3,2,5);
-      F(c,col,x,y+1,8,2);F(c,col,x+1,y,6,1);F(c,dk,x+4,y,3,1);F(c,dk,x+4,y+2,4,1);
-      F(c,'#5b3a1f',x+2,y+5,2,3);F(c,'#ffe08a',x+5,y+4,1,1);F(c,'#7d6c5c',x+6,y-1,1,2);break;
+      if(ag===0){F(c,'rgba(0,0,0,.25)',x+1,y+8,7,1);F(c,'#8a6a45',x+2,y+4,5,4);F(c,'#c9a55a',x+1,y+1,7,4);F(c,'#b08a45',x+2,y,5,1);F(c,'#e0c27a',x+1,y+1,3,1);F(c,'#3b2614',x+3,y+5,2,3);}
+      else if(ag===1){F(c,'rgba(0,0,0,.25)',x+1,y+8,7,1);F(c,'#d8b47e',x+1,y+3,6,5);F(c,'#b48f5c',x+5,y+3,2,5);
+        F(c,col,x,y+1,8,2);F(c,col,x+1,y,6,1);F(c,dk,x+4,y,3,1);F(c,dk,x+4,y+2,4,1);F(c,'#5b3a1f',x+2,y+5,2,3);F(c,'#ffe08a',x+5,y+4,1,1);F(c,'#7d6c5c',x+6,y-1,1,2);}
+      else if(ag===2){F(c,'rgba(0,0,0,.25)',x+1,y+8,7,1);F(c,'#aaa499',x+1,y+3,6,5);F(c,'#878278',x+5,y+3,2,5);F(c,'#c2bcb0',x+1,y+3,6,1);
+        F(c,col,x,y+1,8,2);F(c,col,x+1,y,6,1);F(c,dk,x+4,y,3,1);F(c,dk,x+4,y+2,4,1);F(c,'#4a2f1a',x+2,y+5,2,3);F(c,'#ffe08a',x+5,y+4,1,1);F(c,'#6e6a64',x+6,y-1,1,2);}
+      else{F(c,'rgba(0,0,0,.25)',x+1,y+8,7,1);F(c,'#efe6d2',x+1,y,6,8);F(c,'#d6cbb2',x+5,y,2,8);F(c,'#5b3a1f',x+1,y+3,6,1);F(c,'#5b3a1f',x+1,y,1,8);F(c,'#5b3a1f',x+6,y,1,8);F(c,'#5b3a1f',x+3,y,1,3);
+        F(c,col,x,y-2,8,2);F(c,col,x+1,y-3,6,1);F(c,col,x+2,y-4,4,1);F(c,dk,x+4,y-4,3,3);F(c,'#ffe08a',x+2,y+1,1,1);F(c,'#ffe08a',x+5,y+1,1,1);F(c,'#4a2f1a',x+3,y+5,2,3);F(c,'#7d6c5c',x+6,y-5,1,2);}
+      break;
     case 'farm':{
       F(c,'#7c5130',x,y,8,8);for(let r=1;r<8;r+=2)F(c,'#69432a',x,y+r,8,1);const g=b.grow;
       if(g<.4){for(let r=0;r<8;r+=2)for(const k of [1,4,6])F(c,'#86d45e',x+k,y+r,1,1);}
       else if(g<1){for(let r=0;r<8;r+=2){F(c,'#4fae3f',x,y+r,8,1);F(c,'#6cc451',x+((r>>1)&1)*3,y+r,2,1);}}
       else{for(let r=0;r<8;r+=2){F(c,'#e8c547',x,y+r,8,1);F(c,'#fbe27c',x+((r>>1)&1)*4+1,y+r,2,1);}}
+      if(ag>=2){F(c,'#8f6a42',x,y,8,1);F(c,'#8f6a42',x,y,1,8);}
       break;}
     case 'dock':{
       const o=[[-1,0],[1,0],[0,-1],[0,1]][b.dir],px=x+o[0]*6,py=y+o[1]*6;
@@ -1151,8 +1285,25 @@ function drawBuilding(c,b,t){
       for(let k=0;k<3;k++)F(c,'#6e4826',Math.min(x,px)+2+k*4,Math.min(y,py)+2,1,Math.abs(py-y)+4);
       F(c,'#5a3a20',px+1,py+6,1,2);F(c,'#5a3a20',px+6,py+6,1,2);break;}
     case 'tower':
-      F(c,'rgba(0,0,0,.28)',x,y+7,9,2);F(c,'#9a958c',x+1,y-6,6,13);F(c,'#b5b0a6',x+1,y-6,2,13);F(c,'#77726a',x+5,y-6,2,13);
-      for(let k=0;k<3;k++)F(c,'#9a958c',x+1+k*2,y-8,1,2);F(c,col,x+3,y-3,2,4);F(c,'#2a2a30',x+3,y-5,2,1);F(c,'#4a2f1a',x+3,y+3,2,4);break;
+      if(ag<2){F(c,'rgba(0,0,0,.25)',x,y+7,9,2);F(c,'#7a5232',x+1,y-3,1,10);F(c,'#7a5232',x+6,y-3,1,10);F(c,'#5a3a20',x+2,y+1,4,1);F(c,'#5a3a20',x+2,y+4,4,1);
+        F(c,'#8f6a42',x,y-5,8,3);F(c,'#6b4426',x,y-3,8,1);F(c,col,x+1,y-8,6,3);F(c,dk,x+4,y-8,3,3);}
+      else{F(c,'rgba(0,0,0,.28)',x,y+7,9,2);F(c,'#9a958c',x+1,y-6,6,13);F(c,'#b5b0a6',x+1,y-6,2,13);F(c,'#77726a',x+5,y-6,2,13);
+        for(let k=0;k<3;k++)F(c,'#9a958c',x+1+k*2,y-8,1,2);F(c,col,x+3,y-3,2,4);F(c,'#2a2a30',x+3,y-5,2,1);F(c,'#4a2f1a',x+3,y+3,2,4);}
+      break;
+    case 'granary':F(c,'rgba(0,0,0,.25)',x,y+8,8,1);F(c,'#9a6b3c',x+1,y+2,6,6);F(c,'#7a5232',x+5,y+2,2,6);F(c,'#c9a55a',x,y-1,8,3);F(c,'#e0c27a',x,y-1,8,1);F(c,'#a8873f',x+1,y-2,6,1);
+      F(c,'#3b2614',x+3,y+4,2,4);F(c,'#e8d49a',x,y+6,2,2);F(c,'#d8c182',x+6,y+6,2,2);break;
+    case 'smithy':F(c,'rgba(0,0,0,.25)',x,y+8,8,1);F(c,'#8a857c',x,y+1,8,7);F(c,'#6e6a64',x+5,y+1,3,7);F(c,'#5a5f6e',x-1,y-1,10,2);F(c,'#6e6a64',x+5,y-4,2,3);
+      F(c,'#2a1a10',x+1,y+3,3,4);F(c,fl?'#ff8a2a':'#ffd84a',x+2,y+5,1,1);F(c,'#ff5a1a',x+1,y+6,3,1);F(c,'#3a3a40',x+5,y+6,3,1);F(c,'#3a3a40',x+6,y+5,1,1);break;
+    case 'market':F(c,'rgba(0,0,0,.25)',x,y+8,8,1);for(let k=0;k<4;k++)F(c,k%2?col:'#f4efe4',x+k*2,y+1,2,2);F(c,'#7a5232',x,y+3,1,5);F(c,'#7a5232',x+7,y+3,1,5);
+      F(c,'#8f6a42',x,y+5,8,2);F(c,'#e2483a',x+1,y+4,1,1);F(c,'#f0c43c',x+3,y+4,1,1);F(c,'#7bd85a',x+5,y+4,1,1);F(c,'#f4efe4',x+6,y+4,1,1);break;
+    case 'church':F(c,'rgba(0,0,0,.25)',x,y+8,9,1);F(c,'#d8d1c4',x+1,y+1,6,7);F(c,'#b5ad9f',x+5,y+1,2,7);F(c,'#596070',x,y-1,8,2);
+      F(c,'#d8d1c4',x+1,y-7,3,7);F(c,'#b5ad9f',x+3,y-7,1,7);F(c,'#596070',x+1,y-9,3,2);F(c,'#596070',x+2,y-11,1,2);F(c,'#f0c43c',x+2,y-5,1,1);
+      F(c,'#4a2f1a',x+3,y+5,2,3);F(c,'#5a8fd8',x+5,y+3,1,2);F(c,'#d85a8f',x+1,y+3,1,2);break;
+    case 'mill':{F(c,'rgba(0,0,0,.25)',x+1,y+8,7,1);F(c,'#cfc8bb',x+2,y,4,8);F(c,'#aaa395',x+4,y,2,8);F(c,'#7a4a2a',x+2,y-2,4,2);F(c,'#7a4a2a',x+3,y-3,2,1);F(c,'#4a2f1a',x+3,y+5,2,3);
+      const hx=x+4,hy=y+1,ph=Math.floor(t*4+b.i)&1;c.fillStyle='#efe8d8';
+      if(ph){c.fillRect(hx,hy-5,1,11);c.fillRect(hx-5,hy,11,1);c.fillStyle='#d9cfb9';c.fillRect(hx+1,hy-5,1,4);c.fillRect(hx-5,hy+1,4,1);c.fillRect(hx-1,hy+2,1,4);c.fillRect(hx+2,hy-1,4,1);}
+      else for(let k=-4;k<=4;k++){c.fillRect(hx+k,hy+k,1,1);c.fillRect(hx+k,hy-k,1,1);}
+      F(c,'#5a3a20',hx,hy,1,1);break;}
     case 'ruin':F(c,'#8a857c',x+1,y+5,2,2);F(c,'#77726a',x+4,y+4,3,3);F(c,'#9a958c',x+2,y+2,1,3);F(c,'#5c4a36',x+5,y+6,2,1);break;
   }
 }
@@ -1239,6 +1390,7 @@ function resize(){
   const dk=document.getElementById('dock');if(dk)stage.style.setProperty('--dockH',dk.offsetHeight+'px');
 }
 const OC='#211912';
+const K_castle=b=>{const K=kingdoms[b.k];return K&&K.castle;};
 function drawObj(o,t,OL){
   if(o.b){drawBuilding(ctx,o.b,t);return;}
   if(o.s){const sx=Math.round(o.s.x),sy=Math.round(o.s.y);if(OL){drawShip(ctx,o.s,sx-1,sy,t,OC);drawShip(ctx,o.s,sx+1,sy,t,OC);drawShip(ctx,o.s,sx,sy-1,t,OC);}drawShip(ctx,o.s,sx,sy,t);return;}
@@ -1260,6 +1412,10 @@ function render(t){
   for(let y=Math.max(1,ty0);y<=Math.min(MH-2,ty1);y++)for(let x=Math.max(1,tx0);x<=Math.min(MW-2,tx1);x++){const i=y*MW+x;
     if(ter[i]<=SHAL&&hash(x,y,fr)>.955&&wet(i-1)&&wet(i+1)&&wet(i-MW)&&wet(i+MW))ctx.fillRect(x*8+(hash(x,y,9)*5|0),y*8+(hash(y,x,4)*7|0),hash(x,y,fr+1)>.5?3:2,1);}
   if(SET.borders)ctx.drawImage(oc,0,0);
+  for(let y=ty0;y<=ty1;y++)for(let x=tx0;x<=tx1;x++){const i=y*MW+x;if(road[i]<=ROADT||!walk(i)||(bld[i]&&bld[i].type==='farm'))continue;const K=kingdoms[own[i]],stone=K&&K.age>=2;
+    ctx.fillStyle=stone?'rgba(150,145,135,.85)':'rgba(150,116,78,.7)';ctx.fillRect(x*8+2,y*8+2,4,4);
+    if(x<MW-1&&road[i+1]>ROADT&&walk(i+1))ctx.fillRect(x*8+6,y*8+2,4,4);if(y<MH-1&&road[i+MW]>ROADT&&walk(i+MW))ctx.fillRect(x*8+2,y*8+6,4,4);
+    if(stone){ctx.fillStyle='rgba(110,106,100,.6)';ctx.fillRect(x*8+3,y*8+3,1,1);ctx.fillRect(x*8+5,y*8+4,1,1);}}
   const fr2=Math.floor(t*6);
   for(const i of lavas){const x=(i%MW)*8,y=((i/MW)|0)*8;if(x<vx0||x>vx1||y<vy0||y>vy1)continue;for(let k=0;k<3;k++){const h=hash(i,k,fr2);F(ctx,h>.5?'#ffd84a':'#ffb02e',x+(((h*97)|0)%7),y+(((h*53)|0)%7),1+(k&1),1);}}
   const inV=e=>e.x>vx0&&e.x<vx1&&e.y>vy0&&e.y<vy1;
@@ -1314,7 +1470,7 @@ function render(t){
     lx.globalCompositeOperation='destination-out';
     const Lt=(wx,wy,r,a)=>{const sx=(wx*S-ox)*q,sy=(wy*S-oy)*q,rr=r*S*q;if(sx<-rr||sy<-rr||sx>lw+rr||sy>lh+rr)return;lx.globalAlpha=a;lx.drawImage(LIGHT,sx-rr,sy-rr,rr*2,rr*2);};
     for(const b of buildings){if(b.prog<1||b.k<0)continue;const x=b.tx*8+4,y=b.ty*8+3;
-      if(b.type==='hall')Lt(x,y,28,.92);else if(b.type==='tower')Lt(x,y-4,18,.85);else if(b.type==='house')Lt(x+1,y+3,12,.68+.1*Math.sin(t*3+b.i));}
+      if(b.type==='hall')Lt(x,y,K_castle(b)?40:28,.92);else if(b.type==='church'||b.type==='market'||b.type==='smithy'||b.type==='granary')Lt(x,y+2,13,.72);else if(b.type==='tower')Lt(x,y-4,18,.85);else if(b.type==='house')Lt(x+1,y+3,12,.68+.1*Math.sin(t*3+b.i));}
     let n=0;for(const i of fires){if(n++>400)break;Lt(tcx(i),tcy(i)-3,22,.95);}
     n=0;for(let k=0;k<lavas.length;k+=2){if(n++>300)break;Lt(tcx(lavas[k]),tcy(lavas[k]),22,.9);}
     for(const ev of events){if(ev.k==='volcano')Lt(ev.cx*8+4,ev.cy*8,72,1);else if(ev.k==='meteor'){const qq=1-ev.t/ev.max;Lt(ev.x+140*(1-qq),ev.y-180*(1-qq),44,1);}}
@@ -1329,6 +1485,7 @@ function render(t){
   n=0;for(let k=0;k<lavas.length;k+=2){if(n++>250)break;G(tcx(lavas[k]),tcy(lavas[k]),18,.5);}
   if(dk>.15)for(const b of buildings){if(b.prog<1||b.k<0)continue;if(b.type==='hall')G(b.tx*8+4,b.ty*8+4,18,.55);else if(b.type==='house')G(b.tx*8+5,b.ty*8+5,9,.5);else if(b.type==='tower')G(b.tx*8+4,b.ty*8,10,.5);}
   for(const ev of events){if(ev.k==='volcano')G(ev.cx*8+4,ev.cy*8,46,.9);}
+  for(const b of buildings)if(b.type==='smithy'&&b.prog>=1)G(b.tx*8+3,b.ty*8+6,7,.6);
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';ctx.imageSmoothingEnabled=false;
   // ---- god's-eye overlays stay bright ----
   ctx.setTransform(S,0,0,S,-ox,-oy);
@@ -1392,9 +1549,11 @@ function renderGlobe(t){
 const TOOLS=[
   {id:'look',n:'Look',d:'Drag to move around. Tap a person, animal or castle to inspect it and give jobs.'},
   {id:'human',cat:'life',n:'Human',d:'Drop people on land. Alone they found a kingdom. Near one, they join it.'},
-  {id:'sheep',cat:'life',n:'Sheep',d:'Shepherds shear them for wool, which helps babies arrive.'},
+  {id:'sheep',cat:'life',n:'Sheep',d:'Herders tame them and shear their wool. Wool helps families grow and sells at market.'},
+  {id:'cow',cat:'life',n:'Cow',d:'Herders tame cows and milk them, a steady food supply that never runs out.'},
+  {id:'horse',cat:'life',n:'Horse',d:'Wild horses. Tamed ones help plow fields and carry knights in the Medieval Age.'},
   {id:'deer',cat:'life',n:'Deer',d:'Live in forests. Hunters bring them home as meat.'},
-  {id:'wolf',cat:'life',n:'Wolf',d:'Hunt sheep and deer. Very hungry wolves attack people.'},
+  {id:'wolf',cat:'life',n:'Wolf',d:'Hunt deer and livestock. Herders can tame pups into guard dogs that chase wolves off.'},
   {id:'fish',cat:'life',n:'Fish',d:'Drop into water. Fishers catch them for food.'},
   {id:'bless',cat:'life',n:'Bless',d:'Ripen crops, heal and cure people, put out fires and gift food.'},
   {id:'raise',cat:'land',n:'Raise',d:'Lift the land one step: sea to beach, meadow to hills, hills to mountains.'},
@@ -1577,8 +1736,8 @@ tlist.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){clearTimeo
 buildTools();
 {const lg=$('logo').getContext('2d');drawPix(lg,PIX.bless,0,0);$('tlogo').getContext('2d').drawImage($('logo'),0,0);$('menuBtn').appendChild(toolIcon('menu'));$('globeBtn').appendChild(toolIcon('globe'));}
 const wildDiv=$('wild');
-wildDiv.innerHTML=['sheep','deer','wolf','fish'].map(k=>`<div data-w="${k}"></div>`).join('');
-for(const k of ['sheep','deer','wolf','fish']){const d=wildDiv.querySelector(`[data-w=${k}]`);d.appendChild(toolIcon(k));d.insertAdjacentHTML('beforeend',`<b id="w_${k}">0</b><span>${k==='wolf'?'Wolves':ANI[k].n}</span>`);}
+wildDiv.innerHTML=['sheep','cow','horse','deer','wolf','fish'].map(k=>`<div data-w="${k}"></div>`).join('');
+for(const k of ['sheep','cow','horse','deer','wolf','fish']){const d=wildDiv.querySelector(`[data-w=${k}]`);d.appendChild(toolIcon(k));d.insertAdjacentHTML('beforeend',`<b id="w_${k}">0</b><span>${k==='wolf'?'Wolves':ANI[k].n}</span>`);}
 // ---- side panel ----
 const side=$('side');let sideBusy=false,pane='inspect';
 side.addEventListener('pointerdown',()=>{sideBusy=true;});window.addEventListener('pointerup',()=>{setTimeout(()=>{sideBusy=false;},0);});
@@ -1594,13 +1753,15 @@ const bar=(l,v,c,txt)=>`<div class="bar"><span>${l}</span><i><u style="width:${M
 function doing(h){
   if(h.dead)return 'Has died';
   if(h.air>0)return 'Flying through the air';
+  if(h.fleeT>0)return 'Running from danger';
+  if(h.trade){const B=kingdoms[h.trade.to];return h.trade.back?'Bringing gold home from market':`Taking a cart of goods to ${B?B.name:'market'}`;}
   if(h.ship)return h.ship.mode==='war'?'Sailing to war on a warship':'Sailing to a new land';
-  if(h.chase){const t=h.chase;if(h.mode==='shear')return 'Going to shear a sheep';
+  if(h.chase){const t=h.chase;if(h.mode==='shear')return 'Going to shear a sheep';if(h.mode==='milk')return 'Going to milk a cow';if(h.mode==='tame')return `Trying to tame a wild ${t.kind==='wolf'?'wolf pup':t.kind}`;
     if(t.kind==='human')return `Fighting ${t.name}`;if(t.kind==='deer')return 'Hunting a deer';if(t.kind==='wolf')return 'Fighting a wolf';if(t.kind==='sheep')return 'Butchering a sheep for food';}
-  const A={chop:'Chopping a tree',harvest:'Harvesting wheat',till:'Plowing a new field',tend:'Tending the crops',fish:'Fishing',build:'Building',shear:'Shearing a sheep',siege:'Attacking the enemy castle',eat:'Eating'};
+  const A={mine:'Mining stone',douse:'Putting out a fire',milk:'Milking a cow',tame:'Taming an animal',chop:'Chopping a tree',harvest:'Harvesting wheat',till:'Plowing a new field',tend:'Tending the crops',fish:'Fishing',build:'Building',shear:'Shearing a sheep',siege:'Attacking the enemy castle',eat:'Eating'};
   if(h.act)return A[h.act]||'Busy';
   const K=kingdoms[h.k];
-  if(h.path){const O={eat:'Going home to eat',deposit:h.carry?`Bringing ${h.carry.n} ${h.carry.t} home`:'Going home',chop:'Walking to the forest',harvest:'Going to harvest',till:'Going to plow a field',tend:'Going to tend crops',fish:'Heading to the shore',build:'Going to build',siege:'Marching to war',found:`Migrating to found ${K?K.name:'a kingdom'}`};return O[h.onArrive]||'Strolling';}
+  if(h.path){const O={mine:'Walking to the quarry',douse:'Running to fight a fire',eat:'Going home to eat',deposit:h.carry?`Bringing ${h.carry.n} ${h.carry.t} home`:'Going home',chop:'Walking to the forest',harvest:'Going to harvest',till:'Going to plow a field',tend:'Going to tend crops',fish:'Heading to the shore',build:'Going to build',siege:'Marching to war',found:`Migrating to found ${K?K.name:'a kingdom'}`};return O[h.onArrive]||'Strolling';}
   if(h.k<0)return 'Wandering, looking for a home';
   if(h.age<14)return 'Playing';
   return 'Resting';
@@ -1616,7 +1777,7 @@ function selHTML(){
   const e=sel.e;
   if(e.dead)return `<div class="card"><h3 style="font:700 20px var(--px);margin:0">${e.kind==='human'?e.name:ANI[e.kind].n} has died</h3><p class="small">Pick someone else to follow.</p></div>`;
   if(e.kind==='human'){
-    const K=kingdoms[e.k],ok=K&&K.alive,role=e.age<14?'Child':e.job?JOBS[e.job].n:e.k<0?'Wanderer':'Unassigned';
+    const K=kingdoms[e.k],ok=K&&K.alive,role=e.age<14?'Child':e.mount&&e.job==='soldier'?'Knight':e.job?JOBS[e.job].n:e.k<0?'Wanderer':'Unassigned';
     const ruler=ok&&K.king===e.id?`${e.male?'King':'Queen'} of ${K.name}`:`${role}${ok?' of '+K.name:''}`;
     return `<div class="card"${ok?` style="border-color:${K.color}"`:''}><div class="who"><canvas id="port" width="13" height="17"></canvas><div><h3>${e.name}</h3><p>${ruler}, ${Math.floor(e.age)} years old</p></div></div>
     <p class="doing">${doing(e)}</p>${bar('Health',e.hp/e.maxHp,'#7bd85a')}${bar('Hunger',e.hunger/100,'#f0a33c')}
@@ -1630,17 +1791,26 @@ function selHTML(){
     <p class="doing">${st}</p>${bar('Hull',e.hp/e.maxHp,'#7bd85a')}<p class="small">${e.troops.length} ${war?'soldiers':'settlers'} aboard</p>
     <div class="row"><button class="btn" data-act="follow">${follow===e?'Stop following':'Follow'}</button></div></div>`;}
   const A=ANI[e.kind];
-  return `<div class="card"><div class="who"><canvas id="port" width="13" height="17"></canvas><div><h3>${e.age<A.adult?'Young ':''}${A.n}</h3><p>${Math.floor(e.age)} years old${e.kind==='deer'&&e.male&&e.age>=A.adult?', stag':''}</p></div></div>
+  const TK=e.k>=0&&kingdoms[e.k]?kingdoms[e.k]:null,nm=e.kind==='wolf'&&TK?'Guard dog':A.n;
+  return `<div class="card"${TK?` style="border-color:${TK.color}"`:''}><div class="who"><canvas id="port" width="13" height="17"></canvas><div><h3>${e.age<A.adult?'Young ':''}${nm}</h3><p>${TK?'Tamed by '+TK.name:'Wild'}, ${Math.floor(e.age)} years old${e.kind==='deer'&&e.male&&e.age>=A.adult?', stag':''}</p></div></div>
   <p class="doing">${e.air>0?'Flying through the air':e.kind==='wolf'?(e.target?`Hunting ${e.target.kind==='human'?e.target.name:'a '+e.target.kind}`:'Roaming'):e.flee>0?'Running away':e.kind==='fish'?'Swimming':'Grazing'}</p>
-  ${bar('Health',e.hp/e.maxHp,'#7bd85a')}${e.kind==='wolf'?bar('Hunger',Math.min(1,e.hunger/100),'#f0a33c'):''}${e.kind==='sheep'?bar('Wool',e.wool,'#f4f4f0'):''}
+  ${bar('Health',e.hp/e.maxHp,'#7bd85a')}${e.kind==='wolf'?bar('Hunger',Math.min(1,e.hunger/100),'#f0a33c'):''}${e.kind==='sheep'?bar('Wool',e.wool,'#f4f4f0'):''}${e.kind==='cow'&&TK?bar('Milk',e.milk,'#ffffff'):''}
   <div class="row"><button class="btn" data-act="follow">${follow===e?'Stop following':'Follow'}</button></div></div>`;
 }
+function ageBox(K){const nx=AGE_REQ[K.age+1];if(!nx)return `<div class="agebox"><b>${AGES[K.age]}</b><span>The height of civilisation${K.castle?', with a great castle':''}</span></div>`;
+  const ok=(v,n)=>v>=n?'✓':'';const req=[`${K.pop}/${nx.pop} people ${ok(K.pop,nx.pop)}`];if(nx.stone)req.push(`${Math.floor(K.stone)}/${nx.stone} stone ${ok(K.stone,nx.stone)}`);if(nx.gold)req.push(`${Math.floor(K.gold)}/${nx.gold} gold ${ok(K.gold,nx.gold)}`);
+  return `<div class="agebox"><b>${AGES[K.age]}</b><span>Next: ${AGES[K.age+1]}. Needs ${req.join(', ')}</span>${bar('Ideas',K.know/nx.know,'#b6f24a',Math.floor(Math.min(K.know,nx.know))+'/'+nx.know)}</div>`;}
+function kExtra(K){
+  const bl=Object.keys(BNAME).filter(k=>K.built[k]).map(k=>K.built[k]>1?`${K.built[k]} ${BNAME[k].toLowerCase()}s`:BNAME[k]);if(K.castle)bl.unshift('Castle');
+  const an=['sheep','cow','horse','wolf'].filter(k=>K.tame[k]).map(k=>`${K.tame[k]} ${k==='wolf'?(K.tame[k]>1?'dogs':'dog'):k==='sheep'?'sheep':k+(K.tame[k]>1?'s':'')}`);
+  const kn=humans.filter(h=>h.k===K.id&&h.mount).length;
+  return `<p class="small" style="margin-top:0"><b style="color:var(--ink)">Buildings:</b> ${bl.length?bl.join(', '):'Only homes and fields so far'}.</p><p class="small"><b style="color:var(--ink)">Animals:</b> ${an.length?an.join(', '):'None tamed yet'}${kn?`. ${kn} knights on horseback`:''}.</p>`;}
 function kingdomHTML(K){
   if(!K.alive)return `<div class="card"><h3 style="font:700 20px var(--px);margin:0">${K.name} is no more</h3></div>`;
   const others=kingdoms.filter(o=>o.alive&&o!==K),sick=humans.filter(h=>h.k===K.id&&h.sick>0).length;
   return `<div class="card" style="border-color:${K.color}"><div class="who"><div><h3 style="color:${K.color}">${K.name}</h3><p>${rulerTitle(K)}, founded year ${K.born}</p></div></div>
-  <div class="res"><div><b>${K.pop}</b><span>of ${3+K.nHouse*4} homes</span></div><div><b>${Math.floor(K.food)}</b><span>Food</span></div><div><b>${Math.floor(K.wood)}</b><span>Wood</span></div>
-  <div><b>${K.land}</b><span>Land</span></div><div><b>${K.nHouse}</b><span>Houses</span></div><div><b>${K.nFarm}</b><span>Fields</span></div></div><p class="small" style="margin-top:0">${K.mood==='crowded'?'Crowded and hungry for more land, so settlers will leave soon':K.mood==='expanding'?'Rich in food, pushing its borders outward':'Settled. More spare food would let it grow'}. ${Math.floor(K.wool)} wool${ships.some(o=>o.k===K.id&&o.mode==='war')?`, ${ships.filter(o=>o.k===K.id&&o.mode==='war').length} warships`:''}.</p>${sick?`<p class="small" style="color:#9fe07a">${sick} sick with plague</p>`:''}
+  ${ageBox(K)}<div class="res"><div><b>${K.pop}</b><span>of ${3+K.nHouse*4} homes</span></div><div><b>${Math.floor(K.food)}</b><span>Food</span></div><div><b>${Math.floor(K.wood)}</b><span>Wood</span></div><div><b>${Math.floor(K.stone)}</b><span>Stone</span></div><div><b>${Math.floor(K.gold)}</b><span>Gold</span></div>
+  <div><b>${K.land}</b><span>Land</span></div><div><b>${K.nHouse}</b><span>Houses</span></div><div><b>${K.nFarm}</b><span>Fields</span></div><div><b>${humans.filter(h=>h.k===K.id&&h.job==='soldier').length}</b><span>${K.age>=3?'Soldiers, knights':'Soldiers'}</span></div></div>${kExtra(K)}<p class="small" style="margin-top:0">${K.mood==='crowded'?'Crowded and hungry for more land, so settlers will leave soon':K.mood==='expanding'?'Rich in food, pushing its borders outward':'Settled. More spare food would let it grow'}. ${Math.floor(K.wool)} wool${ships.some(o=>o.k===K.id&&o.mode==='war')?`, ${ships.filter(o=>o.k===K.id&&o.mode==='war').length} warships`:''}.</p>${sick?`<p class="small" style="color:#9fe07a">${sick} sick with plague</p>`:''}
   <h4>Jobs</h4><p class="small" style="margin:0 0 4px">Use − and + to tell the kingdom what you want more of.</p>
   ${JK.map(j=>`<div class="jr"><span><i style="background:${JOBS[j].c}"></i>${JOBS[j].n}</span><b>${K.jobs[j]||0}</b><button data-bias="${j}" data-d="-1" aria-label="Fewer ${JOBS[j].n}s">−</button><span class="dots">${[1,2,3,4].map(n=>`<s class="${K.bl[j]>=n?'on':''}"></s>`).join('')}</span><button data-bias="${j}" data-d="1" aria-label="More ${JOBS[j].n}s">+</button></div>`).join('')}
   ${others.length?`<h4>Relations</h4>${others.map(o=>`<div class="rel"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${o.color}"></i> ${o.name}${K.war.has(o.id)?' <span class="w">at war</span>':''}</span><button data-war="${o.id}">${K.war.has(o.id)?'Force peace':'Start war'}</button></div>`).join('')}`:''}
@@ -1676,11 +1846,11 @@ function refreshSide(force){
   if(pane==='inspect'){$('sel').innerHTML=selHTML();if(sel&&sel.e&&!sel.e.dead)portrait(sel.e);}
   else if(pane==='kingdoms'){const al=kingdoms.filter(K=>K.alive).sort((a,b)=>b.pop-a.pop);
     $('klist').innerHTML=al.length?al.map(K=>{const wars=[...K.war].map(i=>kingdoms[i].name);
-      return `<button class="kitem${sel&&sel.K===K?' on':''}" data-k="${K.id}"><i style="background:${K.color}"></i><span><b>${K.name}</b><small>${wars.length?`<span class="w">At war with ${wars.join(', ')}</span>`:K.hx<0?'Settlers on the move':`${K.land} land, ${Math.floor(K.food)} food${K.mood==='crowded'?', crowded':''}`}</small></span><em>${K.pop}</em></button>`;}).join(''):'<p class="empty">No kingdoms yet. Drop some humans on a meadow.</p>';}
+      return `<button class="kitem${sel&&sel.K===K?' on':''}" data-k="${K.id}"><i style="background:${K.color}"></i><span><b>${K.name}</b><small>${wars.length?`<span class="w">At war with ${wars.join(', ')}</span>`:K.hx<0?'Settlers on the move':`${AGES[K.age]}, ${K.land} land${K.mood==='crowded'?', crowded':''}`}</small></span><em>${K.pop}</em></button>`;}).join(''):'<p class="empty">No kingdoms yet. Drop some humans on a meadow.</p>';}
   else if(pane==='world'){
     const al=kingdoms.filter(K=>K.alive),wars=al.reduce((s,K)=>s+K.war.size,0)/2,sick=humans.filter(h=>h.sick>0).length;
-    $('wstats').innerHTML=`<div><b>${humans.length}</b><span>People</span></div><div><b>${al.length}</b><span>Kingdoms</span></div><div><b>${ships.length}</b><span>Ships</span></div><div><b>${wars}</b><span>Wars</span></div><div><b>${fires.length}</b><span>Fires</span></div><div><b>${sick}</b><span>Sick</span></div>`;
-    for(const k of ['sheep','deer','wolf','fish'])$('w_'+k).textContent=cnt[k];drawChart();}
+    $('wstats').innerHTML=`<div><b>${humans.length}</b><span>People</span></div><div><b>${al.length}</b><span>Kingdoms</span></div><div><b>${ships.length}</b><span>Ships</span></div><div><b>${wars}</b><span>Wars</span></div><div><b>${kingdoms.filter(K=>K.alive&&K.age>=3).length}</b><span>Medieval</span></div><div><b>${sick}</b><span>Sick</span></div>`;
+    for(const k of ['sheep','cow','horse','deer','wolf','fish'])$('w_'+k).textContent=cnt[k];drawChart();}
   else if(pane==='log'&&logDirty){logDirty=false;$('log').innerHTML=logs.slice(0,60).map(l=>`<li style="border-left-color:${l.col}"><span>Year ${l.y}</span>${l.text}</li>`).join('');}
 }
 let lastTod='';
@@ -1722,11 +1892,11 @@ $('pause').addEventListener('click',e=>{if(e.target.id==='pause')closePause();})
 function newWorld(o){
   o=o||OPT;seed=o.seed||ri(1,999999);
   simT=0;uid=1;humans=[];animals=[];kingdoms=[];buildings=[];parts=[];bolts=[];logs=[];bld=new Array(N).fill(null);own.fill(-1);claim.fill(0);sel=null;follow=null;
-  fireT.fill(0);lavaT.fill(0);floodO.fill(-1);crater.fill(0);ships=[];fires=[];lavas=[];events=[];shake=0;lastFireLog=-99;hist=[];histT=0;tK=tT=tW=tG=0;
+  fireT.fill(0);lavaT.fill(0);floodO.fill(-1);crater.fill(0);ships=[];road.fill(0);tradeLog=new Set();fires=[];lavas=[];events=[];shake=0;lastFireLog=-99;hist=[];histT=0;tK=tT=tW=tG=0;
   genWorld(seed,o.shape);prepWarp();paintAll();initClouds();
   const land=[];for(let i=0;i<N;i++)if(walk(i))land.push(i);
   const w=o.wild??1,put=(kind,n,f)=>{n=Math.round(n*w);for(let k=0,tries=0;k<n&&tries<n*40;tries++){const i=pick(land);if(f&&!f(i))continue;animals.push(mkAnimal(kind,tcx(i),tcy(i)));k++;}};
-  if(land.length){put('sheep',34,i=>ter[i]===GRASS);put('deer',26,i=>ter[i]===FOREST);put('wolf',10,i=>ter[i]===FOREST||ter[i]===HILL);}
+  if(land.length){put('sheep',34,i=>ter[i]===GRASS);put('cow',20,i=>ter[i]===GRASS);put('horse',16,i=>ter[i]===GRASS||ter[i]===HILL);put('deer',26,i=>ter[i]===FOREST);put('wolf',10,i=>ter[i]===FOREST||ter[i]===HILL);}
   const sea=[];for(let i=0;i<N;i++)if(ter[i]===SHAL||(ter[i]===DEEP&&R()<.15))sea.push(i);
   for(let k=0;k<Math.round(140*w)&&sea.length;k++){const i=pick(sea);animals.push(mkAnimal('fish',tcx(i)+ri(-3,3),tcy(i)));}
   const want=o.kingdoms??3,sites=[];
@@ -1739,6 +1909,7 @@ function newWorld(o){
   }
   for(const s of sites){
     const K=newKingdom(s%MW,(s/MW)|0,null,true);K.food=30;K.wood=14;
+    for(let k=0;k<4;k++){const a=mkAnimal(k<3?'sheep':'cow',tcx(s)+ri(-24,24),tcy(s)+ri(-18,18),3);if(walk(tI(a))){a.k=K.id;animals.push(a);}}
     for(let k=0;k<7;k++){const h=mkHuman(tcx(s)+ri(-8,8),tcy(s)+ri(-6,6),K.id,ri(17,34));h.male=k%2===0;if(!walk(tI(h))){h.x=tcx(s);h.y=tcy(s);}humans.push(h);if(k===0)K.king=h.id;}
     const hs=findBuildSpot(K,'house');if(hs>=0)placeBuilding('house',hs%MW,(hs/MW)|0,K.id,1);
     for(let f=0;f<3;f++){const e=bfs(s,i=>farmSpot(i,K),3000,walk);if(e>=0){const b=placeBuilding('farm',e%MW,(e/MW)|0,K.id,1);b.grow=R();}}
