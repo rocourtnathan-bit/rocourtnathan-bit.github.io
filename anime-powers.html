@@ -38,7 +38,7 @@
     letter-spacing: 1px; color: #ccc; text-shadow: 0 2px 0 #000; }
   #power span { display: block; font-size: 30px; color: #fff; text-shadow: 0 0 12px var(--accent), 0 2px 0 #000; }
   #guide { position: absolute; left: 12px; bottom: 12px; background: rgba(8, 4, 20, .62); border: 1px solid rgba(255,255,255,.12);
-    border-radius: 14px; padding: 10px 14px; font-size: 13.5px; line-height: 1.7; backdrop-filter: blur(6px); pointer-events: auto; }
+    border-radius: 14px; padding: 8px 12px; font-size: 12.5px; line-height: 1.5; max-width: 330px; backdrop-filter: blur(6px); pointer-events: auto; }
   #guide b { color: var(--accent); }
   #guide.hidden { display: none; }
   #buttons { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; pointer-events: auto; }
@@ -46,9 +46,15 @@
     background: rgba(8, 4, 20, .62); color: #fff; cursor: pointer; backdrop-filter: blur(6px); }
   #buttons button:hover { background: rgba(60, 40, 110, .8); }
   #buttons button.off { opacity: .45; }
+  #power em { display: block; font-style: italic; font-size: 12px; color: #ffd34d; letter-spacing: 1px; margin-top: 2px; }
+  #modes { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); font: italic 900 18px Impact, "Arial Black", sans-serif;
+    letter-spacing: 1px; white-space: pre; text-shadow: 0 0 10px var(--accent), 0 2px 0 #000; }
+  #recDot { position: absolute; top: 48px; left: 16px; display: none; color: #ff4057; font: 700 14px system-ui, sans-serif; text-shadow: 0 1px 0 #000; }
+  #buttons button.rec { background: #c0162e; animation: pulse 1s infinite; }
+  #guide h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: 1px; color: #aaa; }
   #toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 6px 14px;
     border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .3s; }
-  @media (max-width: 640px) { #guide { font-size: 12px; line-height: 1.55; right: 12px; bottom: 66px; } .moves { grid-template-columns: repeat(2, auto); } }
+  @media (max-width: 640px) { #modes { top: 52px; font-size: 14px; } #guide { font-size: 11px; line-height: 1.45; right: 12px; bottom: 66px; } .moves { grid-template-columns: repeat(2, auto); } }
 </style>
 </head>
 <body>
@@ -60,7 +66,9 @@
   <p>Your camera, your hands, your powers. Make a gesture and the energy does the rest.</p>
   <div class="moves">
     <div>✋ <b>Spirit Orb</b></div><div>☝️ <b>Piercing Ray</b></div><div>✌️ <b>Flame Fang</b></div>
-    <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🟣🟣 <b>Violet Erasure</b></div>
+    <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🤘 <b>Glacier Spikes</b></div>
+    <div>🖖 <b>Mirage Step</b></div><div>🟣 <b>Violet Erasure</b></div><div>✊✊ <b>Limit Break</b></div>
+    <div>✌️✌️ <b>Zone: Starfall</b></div><div>☝️☝️ <b>Beam Clash</b></div><div>🎯 <b>Training</b></div>
   </div>
   <button id="go">AWAKEN ⚡</button>
   <div id="status"></div>
@@ -69,22 +77,33 @@
 
 <div id="hud">
   <div id="title">⚡ ANIME POWERS</div>
-  <div id="power">POWER LEVEL<span id="pl">1,000</span></div>
+  <div id="power">POWER LEVEL<span id="pl">1,000</span><em id="rank">ROOKIE</em></div>
+  <div id="modes"></div>
+  <div id="recDot">● REC</div>
   <div id="guide">
+    <h4>ONE HAND</h4>
     ✋ Open palm: <b>Spirit Orb</b>. Swipe fast to throw it<br>
     ✊ Fist to charge, then open ✋: <b>Shockwave</b><br>
     ☝️ Point: <b>Piercing Ray</b><br>
     ✌️ Peace sign: <b>Flame Fang</b><br>
-    🤏 Pinch: <b>Storm Spark</b> (pinch with both hands to arc)<br>
-    🟣 Both palms open: purple energy in each hand. Push them together to fuse 🟣, then <b>flick</b> a hand: <b>VIOLET ERASURE</b><br>
-    &nbsp;&nbsp;&nbsp;&nbsp;(pull apart slowly instead: <b>Overdrive</b>)
+    🤏 Pinch: <b>Storm Spark</b><br>
+    🤘 Rock sign: <b>Glacier Spikes</b><br>
+    🖖 Three fingers up: <b>Mirage Step</b> clones
+    <h4>TWO HANDS</h4>
+    🟣 Palms together, then <b>flick</b>: <b>VIOLET ERASURE</b><br>
+    ✊✊ Hold both fists, then open both: <b>LIMIT BREAK</b><br>
+    ✌️✌️ Hold two peace signs: <b>ZONE: STARFALL</b><br>
+    ☝️☝️ Cross your rays: <b>Beam Clash</b> • 🤏🤏 <b>Chain Lightning</b>
   </div>
   <div id="buttons">
     <button id="bGuide" title="Show or hide moves (H)">❔</button>
     <button id="bTheme" title="Change energy color (C)">🎨</button>
     <button id="bBones" title="Energy veins on hands (V)">🦴</button>
     <button id="bSound" title="Sound on or off (M)">🔊</button>
+    <button id="bTrain" title="Training targets (T)">🎯</button>
+    <button id="bGlow" title="Glow quality: turn off if it's laggy (G)">✨</button>
     <button id="bSnap" title="Save a screenshot (S)">📸</button>
+    <button id="bRec" title="Record a clip, up to 30s (R)">🎥</button>
   </div>
   <div id="toast"></div>
 </div>
@@ -92,15 +111,23 @@
 <script type="module">
 import { FilesetResolver, HandLandmarker } from './mediapipe/vision_bundle.mjs';
 
-const TEST = new URLSearchParams(location.search).has('test');
+const TEST = new URLSearchParams(location.search).has('test'), CAMTEST = TEST && new URLSearchParams(location.search).has('cam');
 const $ = s => document.querySelector(s);
-const cv = $('#cv'), cx = cv.getContext('2d');
+const cv = $('#cv'), main = cv.getContext('2d');
+let cx = main; // the context effects draw into (switched between layers each frame)
+const fxC = document.createElement('canvas'), fx = fxC.getContext('2d');   // effects layer
+const b1C = document.createElement('canvas'), b1 = b1C.getContext('2d');   // bloom, 1/4 size
+const b2C = document.createElement('canvas'), b2 = b2C.getContext('2d');   // bloom, 1/8 size
+const BLOOM = 'filter' in b1;
 const video = $('#video');
 let W = 0, H = 0, DPR = 1;
 function resize() {
   DPR = Math.min(devicePixelRatio || 1, 1.5);
   W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  fxC.width = cv.width; fxC.height = cv.height;
+  b1C.width = Math.ceil(cv.width / 4); b1C.height = Math.ceil(cv.height / 4);
+  b2C.width = Math.ceil(cv.width / 8); b2C.height = Math.ceil(cv.height / 8);
 }
 addEventListener('resize', resize); resize();
 
@@ -255,6 +282,16 @@ function zap() {
   const g = ctx.createGain(); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
   o.connect(g); g.connect(A.master); o.start(t); o.stop(t + 0.1);
 }
+function chime() {
+  if (!A.ctx || !A.on) return;
+  const ctx = A.ctx, t0 = ctx.currentTime;
+  [523, 659, 784, 1047].forEach((f, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + i * 0.09;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    o.connect(g); g.connect(A.master); o.start(t); o.stop(t + 0.55);
+  });
+}
 function whoosh() {
   if (!A.ctx || !A.on) return;
   const ctx = A.ctx, t = ctx.currentTime;
@@ -275,9 +312,11 @@ function classify(p, hs) {
   if (I && M && R && Pk) return 'palm';
   if (I && !M && !R && !Pk) return 'point';
   if (I && M && !R && !Pk) return 'peace';
+  if (I && !M && !R && Pk) return 'rock';
+  if (I && M && R && !Pk) return 'three';
   return 'none';
 }
-const LABEL = { palm: '✋ ORB', fist: '✊ CHARGE', point: '☝️ RAY', peace: '✌️ FLAME', pinch: '🤏 SPARK', none: '' };
+const LABEL = { palm: '✋ ORB', fist: '✊ CHARGE', point: '☝️ RAY', peace: '✌️ FLAME', pinch: '🤏 SPARK', rock: '🤘 FROST', three: '🖖 MIRAGE', none: '' };
 
 const hands = new Map();
 function palmCenter(p) {
@@ -306,14 +345,15 @@ function ingest(result, now) {
     if (!st) { st = newHand(key); hands.set(key, st); }
     if (!st.pts || now - st.seen > 300) st.pts = raw.map(q => ({ ...q }));
     else st.pts.forEach((q, j) => { q.x = lerp(q.x, raw[j].x, 0.6); q.y = lerp(q.y, raw[j].y, 0.6); });
-    st.hs = Math.max(30, dist(st.pts[0], st.pts[9]));
+    const hs0 = Math.max(30, dist(st.pts[0], st.pts[9]));
+    st.hs = hs0 * boost; // power modes make every effect bigger
     const pc = palmCenter(st.pts);
     if (st.pc && now > st.seen) {
       const dt = (now - st.seen) / 1000;
       st.vx = lerp(st.vx, (pc.x - st.pc.x) / dt, 0.5); st.vy = lerp(st.vy, (pc.y - st.pc.y) / dt, 0.5);
     }
     st.pc = pc; st.seen = now;
-    const g = classify(st.pts, st.hs);
+    const g = classify(st.pts, hs0);
     if (g === st.cand) st.candN++; else { st.cand = g; st.candN = 1; }
     if (st.candN >= (g === 'none' ? 4 : 2)) st.g = g;
   });
@@ -354,8 +394,10 @@ function shockwave(st, k) {
   burst(x, y, 140, c, hs * 14 * (0.6 + k), 16, 0.9);
   shake = Math.max(shake, 12 + 14 * k); flash = Math.max(flash, 0.3 * k);
   speedT = 0.5; speedFocus = { x, y };
-  power += Math.round(3000 * k + rnd(0, 777));
+  addPower(3000 * k + rnd(0, 777));
   boom(0.5 + 0.5 * k); callout('SHOCKWAVE!', c);
+  if (k > 0.7) impactT = Math.max(impactT, 0.06);
+  areaDamage(x, y, hs * 11, 3);
 }
 
 function updateHand(st, dt, now) {
@@ -383,7 +425,7 @@ function updateHand(st, dt, now) {
       const v = Math.max(speed * 1.3, 1700);
       comets.push({ x: st.pc.x, y: st.pc.y, vx: st.vx / speed * v, vy: st.vy / speed * v, r, c, life: 3 });
       st.orb = 0; st.cool = 0.7; whoosh(); callout('COMET ORB!', c);
-      power += 1200;
+      addPower(1200);
     }
   } else st.orb = 0;
 
@@ -413,13 +455,13 @@ function updateHand(st, dt, now) {
       if (Math.random() < 0.7) spawn({ x: tip.x + rnd(-1, 1) * hs, y: tip.y + rnd(-1, 1) * hs, vx: 0, vy: 0, life: 0.2, size: 5, c });
     } else {
       if (!st.beamOn) { st.beamOn = true; whoosh(); callout('PIERCING RAY!', c); shake = Math.max(shake, 5); }
-      act = 0.8; power += Math.round(dt * 900);
+      act = 0.8; addPower(dt * 900);
       st.beam = { x: tip.x, y: tip.y, dx, dy };
     }
   } else st.beam = null;
 
   if (g === 'peace') {
-    act = Math.max(act, 0.6); power += Math.round(dt * 600);
+    act = Math.max(act, 0.6); addPower(dt * 600);
     for (const [t, b] of [[8, 6], [12, 10]]) {
       const tip = p[t], pip = p[b];
       let dx = tip.x - pip.x, dy = tip.y - pip.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
@@ -433,7 +475,7 @@ function updateHand(st, dt, now) {
   }
 
   if (g === 'pinch') {
-    act = Math.max(act, 0.6); power += Math.round(dt * 700);
+    act = Math.max(act, 0.6); addPower(dt * 700);
     const px = (p[4].x + p[8].x) / 2, py = (p[4].y + p[8].y) / 2;
     st.pinch = { x: px, y: py };
     const lc = mixc(c, WHITE, 0.35);
@@ -445,6 +487,35 @@ function updateHand(st, dt, now) {
     if (st.gT > 0.25) callout('STORM SPARK!', lc);
   } else st.pinch = null;
 
+  if (g === 'rock') { // ice shards out of index + pinky, frost creeps over the screen
+    act = Math.max(act, 0.6); addPower(dt * 800);
+    for (const [t, b] of [[8, 6], [20, 18]]) {
+      const tip = p[t], pip = p[b];
+      let dx = tip.x - pip.x, dy = tip.y - pip.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+      for (let i = 0; i < 2; i++) {
+        const sp = rnd(900, 1500) * (hs / 110), sx = rnd(-0.12, 0.12);
+        spawn({ x: tip.x, y: tip.y, vx: (dx - dy * sx) * sp, vy: (dy + dx * sx) * sp, life: rnd(0.4, 0.7), size: rnd(8, 15) * (hs / 110),
+          c: Math.random() < 0.3 ? WHITE : ICE, kind: 'shard', drag: 0.8, grav: 250 });
+      }
+      if (Math.random() < 0.5) spawn({ x: tip.x, y: tip.y, vx: dx * 200 + rnd(-60, 60), vy: dy * 200 + rnd(-60, 60), life: 0.8, size: rnd(14, 26) * (hs / 110), c: ICE, drag: 2 });
+      glow(tip.x, tip.y, hs * 0.35, ICE, 0.9);
+    }
+    if (st.gT > 0.2) callout('GLACIER SPIKES!', ICE);
+  }
+
+  if (g === 'three') { // afterimage clones (drawn on the camera layer)
+    act = Math.max(act, 0.5); addPower(dt * 600);
+    for (const t of [8, 12, 16]) spawn({ x: p[t].x, y: p[t].y, vx: -st.vx * 0.3 + rnd(-30, 30), vy: -st.vy * 0.3 + rnd(-30, 30), life: 0.35, size: rnd(5, 9), c });
+    if (st.gT > 0.2) callout('MIRAGE STEP!', c);
+  }
+
+  if (boostT > 0 || zone.on) { // power-mode aura on every hand
+    for (let i = 0; i < 2; i++) {
+      const a = Math.random() * 6.283, R = hs * rnd(0.5, 1);
+      spawn({ x: st.pc.x + Math.cos(a) * R, y: st.pc.y + Math.sin(a) * R, vx: rnd(-20, 20), vy: -rnd(200, 420), life: rnd(0.4, 0.7), size: rnd(8, 14), c: boostT > 0 ? GOLD : STAR, drag: 0.5 });
+    }
+  }
+
   return act;
 }
 
@@ -455,8 +526,9 @@ function overdrive(x, y, k, hs, c = theme.a, c2 = theme.b) {
   burst(x, y, 380, c, hs * 22 * (0.6 + k), 22, 1.3);
   burst(x, y, 160, c2, hs * 16 * (0.6 + k), 18, 1.1);
   shake = 20 + 28 * k; flash = 0.55 + 0.45 * k; speedT = 1.4; speedFocus = { x, y };
-  power += Math.round(9000 + 40000 * k);
+  addPower(9000 + 40000 * k);
   boom(0.8 + k); callout(k > 0.6 ? 'OVERDRIVE NOVA!!' : 'OVERDRIVE!', c, true);
+  impactT = Math.max(impactT, 0.12); areaDamage(x, y, Math.max(W, H) * 1.5, 9);
 }
 
 function fireErasure(dx, dy) {
@@ -465,8 +537,8 @@ function fireErasure(dx, dy) {
   ring(x, y, PURPLE, hs * 22, hs * 0.5, 0.6); ring(x, y, WHITE, hs * 30, hs * 0.15, 0.4);
   burst(x, y, 120, PURPLE, hs * 12, 14, 0.8);
   flash = Math.max(flash, 0.75); shake = Math.max(shake, 26); speedT = 1; speedFocus = { x, y };
-  whoosh(); boom(0.9); callout('VIOLET ERASURE!!', PURPLE, true);
-  power += 25000;
+  whoosh(); boom(0.9); callout('VIOLET ERASURE!!', PURPLE, true); impactT = Math.max(impactT, 0.1);
+  addPower(25000);
   twin.on = false; twin.charge = 0; twin.fused = false; twin.cool = 1.2;
 }
 
@@ -478,7 +550,8 @@ function violetBlast(x, y) {
   burst(x, y, 150, BLUE, M * 1.2, 20, 1.2);
   burst(x, y, 150, RED, M * 1.2, 20, 1.2);
   flash = 1; shake = 50; speedT = 1.8; speedFocus = { x, y };
-  power += 150000; boom(2.2); callout('ERASED.', PURPLE, true);
+  addPower(150000); boom(2.2); callout('ERASED.', PURPLE, true);
+  impactT = Math.max(impactT, 0.2); areaDamage(x, y, M * 2, 9, M * 2.5);
 }
 
 function updateTwin(active, dt) {
@@ -523,7 +596,7 @@ function updateTwin(active, dt) {
       }
     }
     shake = Math.max(shake, twin.charge * 2.2);
-    power += Math.round(dt * 2500 * (1 + twin.charge));
+    addPower(dt * 2500 * (1 + twin.charge));
     speedFocus = { x: twin.x, y: twin.y };
   } else if (twin.on) {
     if (twin.fused) overdrive(twin.x, twin.y, clamp((twin.charge - 0.7) / 2, 0, 1), twin.hs, PURPLE, BLUE);
@@ -548,12 +621,8 @@ function drawOrb(x, y, r, c, spin, a = 1) {
   }
 }
 
-function drawBeam(b, c, hs) {
-  const { x, y, dx, dy } = b;
-  let t = 1e5;
-  if (dx > 0) t = Math.min(t, (W - x) / dx); if (dx < 0) t = Math.min(t, -x / dx);
-  if (dy > 0) t = Math.min(t, (H - y) / dy); if (dy < 0) t = Math.min(t, -y / dy);
-  t = Math.max(t, 50);
+function drawBeam(b, c, hs, clashing) {
+  const { x, y, dx, dy } = b, t = b.len || beamLen(b);
   const ex = x + dx * t, ey = y + dy * t, f = rnd(0.85, 1.15);
   cx.lineCap = 'round';
   const layers = [[0.75, rgba(c, 0.18)], [0.42, rgba(c, 0.45)], [0.22, rgba(mixc(c, WHITE, 0.6), 0.9)], [0.09, rgba(WHITE, 1)]];
@@ -564,7 +633,7 @@ function drawBeam(b, c, hs) {
     const k = Math.random();
     spawn({ x: x + dx * t * k, y: y + dy * t * k, vx: dx * 900 + rnd(-120, 120), vy: dy * 900 + rnd(-120, 120), life: 0.25, size: rnd(3, 7), c, kind: 'spark' });
   }
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (clashing ? 0 : 3); i++) {
     const a = Math.atan2(-dy, -dx) + rnd(-1.3, 1.3), s = rnd(300, 900);
     spawn({ x: ex, y: ey, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(0.2, 0.45), size: rnd(4, 9), c: mixc(c, WHITE, 0.5), kind: 'spark', drag: 2 });
   }
@@ -641,64 +710,326 @@ function drawCallouts(dt) {
   });
 }
 
+// ---------- power & ranks ----------
+// gains scale with how strong you already are, so the number snowballs
+function addPower(n) { power += n * (1 + power / 250000); }
+const RANKS = [[0, 'ROOKIE'], [25e3, 'FIGHTER'], [1e5, 'ELITE'], [5e5, 'HERO'], [3e6, 'LEGEND'], [3e7, 'MYTHIC'],
+  [1e9, 'GODLIKE'], [1e12, '1,000,000,000,000× BETTER']];
+let rankI = 0;
+function checkRank() {
+  let i = 0; while (i + 1 < RANKS.length && power >= RANKS[i + 1][0]) i++;
+  if (i > rankI) { rankI = i; callout('RANK UP: ' + RANKS[i][1], GOLD, true); chime(); impactT = Math.max(impactT, 0.08); }
+  $('#rank').textContent = RANKS[rankI][1] + (rankI + 1 < RANKS.length ? ` • next ${fmtBig(RANKS[rankI + 1][0])}` : '');
+}
+function fmtBig(n) {
+  if (n >= 1e12) return (n / 1e12).toFixed(n >= 1e13 ? 0 : 1) + 'T';
+  if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M';
+  if (n >= 1e3) return Math.round(n / 1e3) + 'K';
+  return '' + Math.round(n);
+}
+
+// ---------- extra colors ----------
+const GOLD = [255, 200, 60], ICE = [170, 230, 255], STAR = [150, 170, 255];
+
+// ---------- combo systems ----------
+let boost = 1, boostT = 0, impactT = 0, lastAct = 0, frostK = 0, mirageK = 0;
+const limit = { charge: 0, on: false, armT: 0 };
+const zone = { charge: 0, on: false, t: 0, x: 0, y: 0, len: 14, metT: 0 };
+const meteors = [], stars = [];
+let clashAt = null;
+
+function limitBreak(active) {
+  const x = active.reduce((s, h) => s + h.pc.x, 0) / active.length, y = active.reduce((s, h) => s + h.pc.y, 0) / active.length;
+  boostT = 12; impactT = 0.16;
+  const M = Math.max(W, H);
+  [GOLD, WHITE, GOLD, [255, 120, 40]].forEach((c, i) => ring(x, y, c, M * (1 + i * 0.3), 30 - i * 5, 0.7 + i * 0.12));
+  burst(x, y, 300, GOLD, M * 1.2, 20, 1.2);
+  flash = 0.6; shake = 38; speedT = 1.3; speedFocus = { x, y };
+  addPower(60000); boom(1.6); callout('LIMIT BREAK!!', GOLD, true);
+  areaDamage(x, y, M * 1.5, 9, M * 2);
+}
+
+function zoneStart(x, y) {
+  zone.on = true; zone.t = 0; zone.x = x; zone.y = y; zone.metT = 0.8;
+  stars.length = 0;
+  for (let i = 0; i < 160; i++) stars.push({ a: Math.random() * 6.283, r: rnd(0, Math.max(W, H)), v: rnd(0.3, 1) });
+  impactT = 0.18; flash = 0.5; shake = 30;
+  addPower(80000); boom(1.8); callout('ZONE: STARFALL', STAR, true);
+}
+
+function updateCombos(active, dt) {
+  boostT = Math.max(0, boostT - dt);
+  const [a, b] = active, two = !!(a && b);
+
+  // two fists: Limit Break charge; open both hands to release
+  if (two && a.g === 'fist' && b.g === 'fist') {
+    limit.on = true; limit.charge += dt; limit.armT = 0;
+    const k = Math.min(1, limit.charge / 1.5);
+    for (let i = 0; i < 3 + k * 6; i++) // golden aura rising off the bottom of the screen
+      spawn({ x: rnd(0, W), y: H + 20, vx: rnd(-40, 40), vy: -rnd(500, 1100) * (0.5 + k), life: rnd(0.6, 1.2), size: rnd(8, 20), c: Math.random() < 0.3 ? WHITE : GOLD, drag: 0.3 });
+    shake = Math.max(shake, 2 + k * 6);
+    if (limit.charge > 1.5) callout('LIMIT BREAK READY! OPEN!', GOLD);
+    else if (limit.charge > 0.2) callout('LIMIT...', GOLD);
+  } else if (limit.on) {
+    limit.on = false;
+    if (limit.charge > 1.5) limit.armT = 0.6; // give both hands a moment to open
+    limit.charge = 0;
+  }
+  if (limit.armT > 0) {
+    limit.armT -= dt;
+    if (two && a.g === 'palm' && b.g === 'palm') { limit.armT = 0; limitBreak(active); }
+  }
+
+  // two peace signs held: the Starfall zone
+  if (!zone.on && two && a.g === 'peace' && b.g === 'peace') {
+    zone.charge += dt;
+    const x = (a.pc.x + b.pc.x) / 2, y = (a.pc.y + b.pc.y) / 2;
+    if (zone.charge > 0.3) callout('ZONE...', STAR);
+    if (zone.charge > 1.3) { zone.charge = 0; zoneStart(x, y); }
+  } else zone.charge = 0;
+  if (zone.on) {
+    zone.t += dt;
+    zone.metT -= dt;
+    if (zone.metT <= 0) { // a falling star
+      zone.metT = rnd(0.35, 0.8);
+      const tx = rnd(W * 0.1, W * 0.9), ty = rnd(H * 0.3, H * 0.85), sx = tx + rnd(-0.6, 0.6) * H, sy = -60;
+      const L = Math.hypot(tx - sx, ty - sy), v = rnd(1300, 1900);
+      meteors.push({ x: sx, y: sy, vx: (tx - sx) / L * v, vy: (ty - sy) / L * v, tx, ty, r: rnd(14, 26) });
+    }
+    if (zone.t > zone.len) { zone.on = false; callout('ZONE CLOSED', STAR); }
+  }
+
+  // single-hand states that act on the whole screen
+  const rock = active.some(h => h.g === 'rock'), three = active.some(h => h.g === 'three');
+  frostK = clamp(frostK + (rock ? dt / 1.6 : -dt / 4), 0, 1);
+  mirageK = clamp(mirageK + (three ? dt / 0.4 : -dt / 0.6), 0, 1);
+}
+
+// ---------- afterimage clones ----------
+const ghosts = []; let ghostT = 0;
+function captureGhost(dt) {
+  ghostT += dt; if (ghostT < 0.06 || video.readyState < 2) return; ghostT = 0;
+  const c = ghosts.length >= 10 ? ghosts.shift() : document.createElement('canvas');
+  const w = 320, h = Math.max(1, Math.round(320 * fit.dh / fit.dw));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d'); g.setTransform(-1, 0, 0, 1, w, 0); g.drawImage(video, 0, 0, w, h);
+  ghosts.push(c);
+}
+function hueOf(c) {
+  const [r, g, b] = c.map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!d) return 0;
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+function drawMirage() {
+  if (mirageK < 0.01 || !ghosts.length) return;
+  main.save();
+  main.globalCompositeOperation = 'screen';
+  if (BLOOM) main.filter = `sepia(1) hue-rotate(${Math.round(hueOf(theme.a) - 35)}deg) saturate(3)`;
+  const n = ghosts.length;
+  for (const [o, d, al] of [[-0.38, 7, 0.3], [0.38, 7, 0.3], [-0.2, 3, 0.45], [0.2, 3, 0.45]]) {
+    const g = ghosts[Math.max(0, n - 1 - d)];
+    main.globalAlpha = mirageK * al;
+    main.drawImage(g, fit.ox + o * W * (0.9 + 0.1 * Math.sin(performance.now() / 300 + o * 9)), fit.oy, fit.dw, fit.dh);
+  }
+  for (let d = 2; d < Math.min(n, 9); d += 2) { main.globalAlpha = mirageK * 0.14; main.drawImage(ghosts[n - 1 - d], fit.ox, fit.oy, fit.dw, fit.dh); }
+  main.restore();
+}
+
+// ---------- frost overlay ----------
+let frostC = null;
+function buildFrost() {
+  frostC = document.createElement('canvas');
+  const w = frostC.width = Math.max(2, Math.round(W / 2)), h = frostC.height = Math.max(2, Math.round(H / 2)), g = frostC.getContext('2d');
+  const gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.hypot(w, h) * 0.55);
+  gr.addColorStop(0, 'rgba(200,240,255,0)'); gr.addColorStop(0.6, 'rgba(190,235,255,.25)'); gr.addColorStop(1, 'rgba(225,248,255,.8)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(235,250,255,.55)'; g.lineCap = 'round';
+  const branch = (x, y, a, len, wd, depth) => {
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+    if (depth > 0) { branch(x2, y2, a + rnd(-0.5, 0.5), len * 0.7, wd * 0.7, depth - 1); if (Math.random() < 0.7) branch(x2, y2, a + (Math.random() < 0.5 ? -1 : 1) * rnd(0.6, 1.1), len * 0.5, wd * 0.6, depth - 1); }
+  };
+  for (let i = 0; i < 70; i++) { // crystals creeping in from the edges
+    const side = i % 4, t = Math.random();
+    const [x, y, a] = side === 0 ? [t * w, 0, Math.PI / 2] : side === 1 ? [t * w, h, -Math.PI / 2] : side === 2 ? [0, t * h, 0] : [w, t * h, Math.PI];
+    branch(x, y, a + rnd(-0.6, 0.6), rnd(15, 40), rnd(1, 2.5), 4);
+  }
+}
+
+// ---------- training targets ----------
+const train = { on: false, targets: [], score: 0, best: +(localStorage.getItem('ap_best') || 0), combo: 0, comboT: 9, spawnT: 0 };
+const pops = [];
+function spawnTarget() {
+  const big = Math.random() < 0.22;
+  train.targets.push({ x: rnd(W * 0.12, W * 0.88), y: rnd(H * 0.15, H * 0.65), r: big ? 46 : 30, hp: big ? 3 : 1, max: big ? 3 : 1,
+    big, rot: rnd(0, 6), vx: rnd(-50, 50), vy: rnd(-30, 30), t: 0, hit: 0, queue: [], c: big ? GOLD : [120, 230, 255] });
+}
+function damage(t, amt) { t.hp -= amt; t.hit = 1; }
+function areaDamage(x, y, R, amt, speed = 1800) {
+  if (!train.on) return;
+  for (const t of train.targets) { const d = Math.hypot(t.x - x, t.y - y); if (d < R + t.r) t.queue.push({ in: d / speed, amt }); }
+}
+function killTarget(t) {
+  burst(t.x, t.y, 50, t.c, 700, 12, 0.7); ring(t.x, t.y, t.c, 900, 8, 0.4);
+  for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, s = rnd(300, 800); spawn({ x: t.x, y: t.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, size: rnd(10, 18), c: t.c, kind: 'shard', drag: 1.5, grav: 600 }); }
+  train.combo = train.comboT < 2.5 ? train.combo + 1 : 1; train.comboT = 0;
+  const pts = 100 * (t.big ? 3 : 1) * train.combo;
+  train.score += pts; pops.push({ x: t.x, y: t.y, text: '+' + pts, t: 0, c: t.c });
+  if (train.combo >= 3) callout(train.combo + 'x COMBO!', GOLD);
+  if (train.score > train.best) { train.best = train.score; localStorage.setItem('ap_best', train.best); }
+  addPower(pts * 10); shake = Math.max(shake, 6); boom(0.25);
+}
+function segDist(px, py, x, y, dx, dy, len) {
+  const t = clamp((px - x) * dx + (py - y) * dy, 0, len);
+  return Math.hypot(px - (x + dx * t), py - (y + dy * t));
+}
+function updateTraining(active, dt) {
+  if (!train.on) return;
+  train.comboT += dt;
+  train.spawnT -= dt;
+  if (train.targets.length < 4 && train.spawnT <= 0) { spawnTarget(); train.spawnT = 0.6; }
+  for (let i = train.targets.length - 1; i >= 0; i--) {
+    const t = train.targets[i];
+    t.t += dt; t.rot += dt * (t.big ? 0.8 : 1.6); t.hit = Math.max(0, t.hit - dt * 5);
+    t.x += t.vx * dt; t.y += t.vy * dt + Math.sin(t.t * 2) * 12 * dt;
+    if (t.x < W * 0.08 || t.x > W * 0.92) t.vx *= -1;
+    if (t.y < H * 0.1 || t.y > H * 0.75) t.vy *= -1;
+    for (const h of active) {
+      if (h.beam && segDist(t.x, t.y, h.beam.x, h.beam.y, h.beam.dx, h.beam.dy, h.beam.len || 0) < t.r + h.hs * 0.3) damage(t, dt * 3);
+      if (h.g === 'palm' && h.orb > 0 && !twin.on && dist(t, h.pc) < t.r + h.hs * (0.35 + h.orb * 0.55)) damage(t, dt * 3);
+      if (h.pinch && dist(t, h.pinch) < h.hs * 3 && Math.random() < 0.3) { // lightning seeks targets
+        addBolt(h.pinch.x, h.pinch.y, t.x, t.y, mixc(handColor(h), WHITE, 0.4), 1, 0.08); damage(t, 0.35); zap();
+      }
+    }
+    if (twin.on && dist(t, twin) < t.r + twin.hs * 1.5) damage(t, dt * 4);
+    for (const m of comets) if (dist(t, m) < t.r + m.r) damage(t, 9);
+    for (const v of voids) if (dist(t, v) < t.r + v.r) damage(t, 9);
+    for (const p of parts) {
+      if (p.kind !== 'fire' && p.kind !== 'shard') continue;
+      const dx = p.x - t.x, dy = p.y - t.y;
+      if (dx * dx + dy * dy < t.r * t.r) { damage(t, p.kind === 'fire' ? 0.03 : 0.25); if (p.kind === 'shard') p.life = 0; }
+    }
+    for (let q = t.queue.length - 1; q >= 0; q--) if ((t.queue[q].in -= dt) <= 0) { damage(t, t.queue[q].amt); t.queue.splice(q, 1); }
+    if (t.hp <= 0) { killTarget(t); train.targets.splice(i, 1); }
+  }
+}
+function drawTarget(t) {
+  const c = t.hit > 0 ? mixc(t.c, WHITE, t.hit) : t.c;
+  glow(t.x, t.y, t.r * 2.4, c, 0.35);
+  cx.save(); cx.translate(t.x, t.y); cx.rotate(t.rot);
+  const pts = 6, g = cx.createLinearGradient(-t.r, -t.r, t.r, t.r);
+  g.addColorStop(0, rgba(mixc(c, WHITE, 0.3), 0.75)); g.addColorStop(1, rgba(mixc(c, [0, 0, 0], 0.3), 0.45));
+  cx.fillStyle = g; cx.strokeStyle = rgba(WHITE, 0.9); cx.lineWidth = 2;
+  cx.beginPath();
+  for (let i = 0; i < pts * 2; i++) { const a = i / (pts * 2) * 6.283, rr = i % 2 ? t.r * 0.55 : t.r; cx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  cx.closePath(); cx.fill(); cx.stroke();
+  cx.restore();
+  if (t.big) for (let i = 0; i < t.max; i++) glow(t.x - 14 + i * 14, t.y + t.r + 14, 7, i < Math.ceil(t.hp) ? GOLD : [80, 80, 80], 0.9);
+}
+
+// ---------- beam helpers ----------
+function beamLen(b) {
+  let t = 1e5;
+  if (b.dx > 0) t = Math.min(t, (W - b.x) / b.dx); if (b.dx < 0) t = Math.min(t, -b.x / b.dx);
+  if (b.dy > 0) t = Math.min(t, (H - b.y) / b.dy); if (b.dy < 0) t = Math.min(t, -b.y / b.dy);
+  return Math.max(t, 50);
+}
+function beamCross(p, q) {
+  const c = p.dx * q.dy - p.dy * q.dx; if (Math.abs(c) < 1e-4) return null;
+  const ex = q.x - p.x, ey = q.y - p.y, t = (ex * q.dy - ey * q.dx) / c, u = (ex * p.dy - ey * p.dx) / c;
+  if (t < 0 || u < 0 || t > p.len || u > q.len) return null;
+  return { x: p.x + p.dx * t, y: p.y + p.dy * t, t, u };
+}
+function beamClash(x, y, dt) {
+  glow(x, y, rnd(90, 150) * boost, WHITE, 0.9); glow(x, y, rnd(150, 240) * boost, theme.b, 0.6);
+  burst(x, y, 6, mixc(mixc(theme.a, theme.b, 0.5), WHITE, 0.4), 1000, 9, 0.4);
+  if (Math.random() < 0.7) { const a = Math.random() * 6.283, R = rnd(80, 200); addBolt(x, y, x + Math.cos(a) * R, y + Math.sin(a) * R, WHITE, 1.2, 0.06); }
+  shake = Math.max(shake, 8); addPower(dt * 5000); callout('BEAM CLASH!', mixc(theme.a, theme.b, 0.5));
+  areaDamage(x, y, 120, dt * 4, 1e9);
+}
+
+// ---------- recording ----------
+const rec = { mr: null, chunks: [], t: 0 };
+function toggleRec() {
+  if (rec.mr) { rec.mr.stop(); return; }
+  if (!cv.captureStream || !window.MediaRecorder) { toast('Recording isn\'t supported in this browser'); return; }
+  const stream = cv.captureStream(30);
+  if (A.ctx) {
+    if (!A.dest) { A.dest = A.ctx.createMediaStreamDestination(); A.master.connect(A.dest); }
+    A.dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+  }
+  const type = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  try { rec.mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8e6 } : undefined); }
+  catch { toast('Recording failed to start'); return; }
+  rec.chunks = []; rec.t = 0;
+  rec.mr.ondataavailable = e => { if (e.data.size) rec.chunks.push(e.data); };
+  rec.mr.onstop = () => {
+    const mime = rec.mr.mimeType || 'video/webm', blob = new Blob(rec.chunks, { type: mime });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'anime-powers-' + Date.now() + (mime.includes('mp4') ? '.mp4' : '.webm'); a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    rec.mr = null; $('#bRec').classList.remove('rec'); $('#recDot').style.display = 'none'; toast('Clip saved!');
+  };
+  rec.mr.start(250); $('#bRec').classList.add('rec'); $('#recDot').style.display = 'block'; toast('Recording… (tap 🎥 to stop)');
+}
+
 // ---------- main loop ----------
-let landmarker = null, lastVT = -1, last = performance.now(), running = false;
+let landmarker = null, lastVT = -1, last = performance.now(), running = false, bloomOn = true;
 window.__fake = null; // test hook: array of hands, each 21 {x,y} normalized points
 
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   computeFit();
+  boost = 1 + (boostT > 0 ? 0.45 : 0) + (zone.on ? 0.35 : 0);
 
   if (TEST && window.__fake) ingest({ landmarks: window.__fake, handedness: window.__fake.map((_, i) => [{ categoryName: i ? 'Right' : 'Left' }]) }, now);
   else if (landmarker && video.readyState >= 2 && video.currentTime !== lastVT) {
     lastVT = video.currentTime;
     try { ingest(landmarker.detectForVideo(video, now), now); } catch (e) { console.warn(e); }
   }
-  for (const [k, h] of hands) if (now - h.seen > 400) {
-    hands.delete(k);
-  }
+  for (const [k, h] of hands) if (now - h.seen > 400) hands.delete(k);
   const active = [...hands.values()].filter(h => now - h.seen < 250 && h.pts);
+  captureGhost(dt);
 
-  // --- background: mirrored camera ---
-  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  cx.globalCompositeOperation = 'source-over';
-  cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H);
+  // ===== base layer: the camera =====
+  cx = main;
+  main.setTransform(DPR, 0, 0, DPR, 0, 0); main.globalCompositeOperation = 'source-over'; main.globalAlpha = 1;
+  main.fillStyle = '#000'; main.fillRect(0, 0, W, H);
   const sx = shake > 0.3 ? rnd(-shake, shake) : 0, sy = shake > 0.3 ? rnd(-shake, shake) : 0;
   shake *= Math.pow(0.02, dt);
-  cx.translate(sx, sy);
-  if (TEST) {
-    const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#334'); g.addColorStop(1, '#556'); cx.fillStyle = g; cx.fillRect(-40, -40, W + 80, H + 80);
+  main.translate(sx, sy);
+  if (TEST && !CAMTEST) {
+    const g = main.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#334'); g.addColorStop(1, '#556'); main.fillStyle = g; main.fillRect(-40, -40, W + 80, H + 80);
   } else if (video.readyState >= 2) {
-    cx.save(); cx.translate(fit.ox + fit.dw, fit.oy); cx.scale(-1, 1); cx.drawImage(video, 0, 0, fit.dw, fit.dh); cx.restore();
+    main.save(); main.translate(fit.ox + fit.dw, fit.oy); main.scale(-1, 1); main.drawImage(video, 0, 0, fit.dw, fit.dh); main.restore();
+  }
+  drawMirage();
+
+  // the Starfall zone swallows the room: a growing circle of deep space
+  if (zone.on) {
+    const R = Math.hypot(W, H) * Math.min(1, zone.t / 0.7), fade = zone.t > zone.len - 1 ? zone.len - zone.t : 1;
+    main.save(); main.beginPath(); main.arc(zone.x, zone.y, R, 0, 6.283); main.clip();
+    main.globalAlpha = fade;
+    main.fillStyle = 'rgba(3,0,16,.72)'; main.fillRect(-40, -40, W + 80, H + 80);
+    for (const [c, o, k] of [[PURPLE, 0, 0.32], [STAR, 2.1, 0.28], [[255, 90, 200], 4.2, 0.18]]) {
+      const a = zone.t * 0.25 + o, nx = W / 2 + Math.cos(a) * W * 0.25, ny = H / 2 + Math.sin(a) * H * 0.25;
+      const g = main.createRadialGradient(nx, ny, 0, nx, ny, Math.max(W, H) * 0.6);
+      g.addColorStop(0, rgba(c, k)); g.addColorStop(1, rgba(c, 0));
+      main.globalCompositeOperation = 'lighter'; main.fillStyle = g; main.fillRect(-40, -40, W + 80, H + 80);
+    }
+    main.restore();
   }
 
-  // --- update powers ---
-  let act = 0, hum = 0, pitch = 0, noise = 0, nfreq = 2000;
-  cx.globalCompositeOperation = 'lighter';
-  updateTwin(active, dt);
-  const acts = active.map(h => updateHand(h, dt, now)); // may draw charge glows
-  act = Math.max(0, ...acts, twin.on ? 0.7 + twin.charge * 0.1 : 0);
-  for (const h of active) {
-    if (h.g === 'palm' && !twin.on) { hum = Math.max(hum, 0.4 + h.orb * 0.4); pitch = Math.max(pitch, h.orb * 0.5); }
-    if (h.g === 'fist') { hum = Math.max(hum, 0.3 + h.fc * 0.6); pitch = Math.max(pitch, h.fc * 0.8); noise = Math.max(noise, h.fc * 0.15); }
-    if (h.beam) { hum = Math.max(hum, 0.7); pitch = Math.max(pitch, 0.9); noise = Math.max(noise, 0.3); nfreq = 3500; }
-    if (h.g === 'peace') { noise = Math.max(noise, 0.55); nfreq = 700; }
-    if (h.g === 'pinch') { noise = Math.max(noise, 0.35); nfreq = 4200; }
-  }
-  if (twin.on) { hum = 1; pitch = 0.3 + twin.charge * 0.35; noise = Math.max(noise, 0.2 + twin.charge * 0.1); nfreq = 1200; }
-  if (voids.length) { act = 1; hum = 1; pitch = 1; noise = 0.6; nfreq = 600; }
-  audioSet(A.on ? hum : 0, pitch, A.on ? noise : 0, nfreq);
-
-  // --- dramatic dimming (drawn under effects) ---
-  dim = lerp(dim, 0.12 + act * 0.42, 1 - Math.pow(0.02, dt));
-  cx.globalCompositeOperation = 'source-over';
-  cx.fillStyle = `rgba(4,0,14,${dim})`; cx.fillRect(-40, -40, W + 80, H + 80);
+  // dramatic dimming under the effects (uses last frame's activity)
+  dim = lerp(dim, 0.12 + lastAct * 0.42, 1 - Math.pow(0.02, dt));
+  main.fillStyle = `rgba(4,0,14,${dim})`; main.fillRect(-40, -40, W + 80, H + 80);
 
   // the path the erasure sphere tore through: a dark scar with a violet rim
   for (let i = scars.length - 1; i >= 0; i--) {
     const sc = scars[i]; if (!sc.alive) sc.fade += dt;
     const a = sc.alive ? 1 : 1 - sc.fade / 1.6; if (a <= 0) { scars.splice(i, 1); continue; }
-    // drawn opaque on its own layer first, so overlapping strokes don't show seams
     if (!scarLayer) scarLayer = document.createElement('canvas');
     if (scarLayer.width !== cv.width || scarLayer.height !== cv.height) { scarLayer.width = cv.width; scarLayer.height = cv.height; }
     const sx2 = scarLayer.getContext('2d');
@@ -710,40 +1041,91 @@ function frame(now) {
         sx2.lineWidth = p1.r * wk; sx2.beginPath(); sx2.moveTo(p0.x, p0.y); sx2.lineTo(p1.x, p1.y); sx2.stroke();
       }
     }
-    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 0.9 * a; cx.drawImage(scarLayer, 0, 0); cx.restore();
+    main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 0.9 * a; main.drawImage(scarLayer, 0, 0); main.restore();
   }
-  cx.globalCompositeOperation = 'source-over';
 
-  // speed lines
-  speedK = Math.max(speedT > 0 ? Math.min(1, speedT) : 0, twin.on ? clamp((twin.charge - 0.6) / 1.5, 0, 0.8) : 0);
+  // ===== effects layer (added on top, then bloomed) =====
+  cx = fx;
+  fx.setTransform(1, 0, 0, 1, 0, 0); fx.globalCompositeOperation = 'source-over'; fx.globalAlpha = 1;
+  fx.clearRect(0, 0, fxC.width, fxC.height);
+  fx.setTransform(DPR, 0, 0, DPR, sx * DPR, sy * DPR);
+
+  speedK = Math.max(speedT > 0 ? Math.min(1, speedT) : 0, twin.on ? clamp((twin.charge - 0.6) / 1.5, 0, 0.8) : 0, limit.on ? Math.min(0.8, limit.charge / 2) : 0);
   speedT = Math.max(0, speedT - dt);
   if (speedK > 0.02) drawSpeedLines(speedK, speedFocus.x, speedFocus.y);
 
-  cx.globalCompositeOperation = 'lighter';
+  // --- update powers ---
+  let act = 0, hum = 0, pitch = 0, noise = 0, nfreq = 2000;
+  fx.globalCompositeOperation = 'lighter';
+  updateCombos(active, dt);
+  updateTwin(active, dt);
+  const acts = active.map(h => updateHand(h, dt, now)); // may draw charge glows
+  act = Math.max(0, ...acts, twin.on ? 0.7 + twin.charge * 0.1 : 0, limit.on ? 0.8 : 0, zone.on ? 0.6 : 0);
+  for (const h of active) {
+    if (h.g === 'palm' && !twin.on) { hum = Math.max(hum, 0.4 + h.orb * 0.4); pitch = Math.max(pitch, h.orb * 0.5); }
+    if (h.g === 'fist') { hum = Math.max(hum, 0.3 + h.fc * 0.6); pitch = Math.max(pitch, h.fc * 0.8); noise = Math.max(noise, h.fc * 0.15); }
+    if (h.beam) { hum = Math.max(hum, 0.7); pitch = Math.max(pitch, 0.9); noise = Math.max(noise, 0.3); nfreq = 3500; }
+    if (h.g === 'peace') { noise = Math.max(noise, 0.55); nfreq = 700; }
+    if (h.g === 'pinch') { noise = Math.max(noise, 0.35); nfreq = 4200; }
+    if (h.g === 'rock') { noise = Math.max(noise, 0.45); nfreq = 7000; }
+    if (h.g === 'three') { hum = Math.max(hum, 0.5); pitch = Math.max(pitch, 0.2); }
+  }
+  if (limit.on) { hum = 1; pitch = Math.min(1, limit.charge / 1.5) * 0.7; noise = Math.max(noise, 0.4); nfreq = 300; }
+  if (zone.on) { hum = Math.max(hum, 0.6); pitch = Math.min(pitch, 0.1); }
+  if (twin.on) { hum = 1; pitch = 0.3 + twin.charge * 0.35; noise = Math.max(noise, 0.2 + twin.charge * 0.1); nfreq = 1200; }
+  if (clashAt) { noise = 0.8; nfreq = 5000; }
+  if (voids.length) { act = 1; hum = 1; pitch = 1; noise = 0.6; nfreq = 600; }
+  audioSet(A.on ? hum : 0, pitch, A.on ? noise : 0, nfreq);
+  lastAct = act;
+
+  // zone stars stream past you
+  if (zone.on) {
+    const fade = zone.t > zone.len - 1 ? zone.len - zone.t : 1, M = Math.max(W, H);
+    fx.lineCap = 'round';
+    for (const s of stars) {
+      s.r += (60 + s.r * 1.6) * s.v * dt; if (s.r > M) { s.r = rnd(0, 40); s.a = Math.random() * 6.283; }
+      const r0 = Math.max(0, s.r - 10 - s.r * 0.15), c = Math.cos(s.a), sn = Math.sin(s.a);
+      fx.strokeStyle = rgba(mixc(STAR, WHITE, 0.6), Math.min(1, s.r / 300) * fade); fx.lineWidth = 1 + s.v * 2;
+      fx.beginPath(); fx.moveTo(zone.x + c * r0, zone.y + sn * r0); fx.lineTo(zone.x + c * s.r, zone.y + sn * s.r); fx.stroke();
+    }
+    if (zone.t < 0.8) { // bright edge of the expanding zone
+      const R = Math.hypot(W, H) * Math.min(1, zone.t / 0.7);
+      fx.strokeStyle = rgba(mixc(STAR, WHITE, 0.5), 1 - zone.t / 0.8); fx.lineWidth = 14; fx.beginPath(); fx.arc(zone.x, zone.y, R, 0, 6.283); fx.stroke();
+    }
+  }
+
   if (showBones) for (const h of active) drawBones(h);
 
   // hand-anchored effects
+  const beamers = active.filter(h => h.beam);
+  for (const h of beamers) h.beam.len = beamLen(h.beam);
+  clashAt = null;
+  if (beamers.length === 2) {
+    const hit = beamCross(beamers[0].beam, beamers[1].beam);
+    if (hit) { beamers[0].beam.len = hit.t; beamers[1].beam.len = hit.u; clashAt = hit; }
+  }
   for (const h of active) {
     const c = handColor(h);
     if (h.g === 'palm' && !twin.on && h.orb > 0) drawOrb(h.pc.x, h.pc.y, h.hs * (0.35 + h.orb * 0.55) * rnd(0.97, 1.03), orbColor(h), h.spin);
     if (h.g === 'fist') {
       glow(h.pc.x, h.pc.y, h.hs * (1.6 + h.fc * 1.2) * rnd(0.95, 1.05), c, 0.35 + h.fc * 0.4);
-      cx.strokeStyle = rgba(mixc(c, WHITE, 0.5), 0.8); cx.lineWidth = 4; cx.lineCap = 'round';
-      cx.beginPath(); cx.arc(h.pc.x, h.pc.y, h.hs * 1.25, -Math.PI / 2, -Math.PI / 2 + h.fc * 6.283); cx.stroke();
+      fx.strokeStyle = rgba(mixc(c, WHITE, 0.5), 0.8); fx.lineWidth = 4; fx.lineCap = 'round';
+      fx.beginPath(); fx.arc(h.pc.x, h.pc.y, h.hs * 1.25, -Math.PI / 2, -Math.PI / 2 + h.fc * 6.283); fx.stroke();
     }
-    if (h.beam) drawBeam(h.beam, c, h.hs);
+    if (h.beam) drawBeam(h.beam, c, h.hs, !!clashAt);
   }
+  if (clashAt) beamClash(clashAt.x, clashAt.y, dt);
   // both hands pinching: arc between them
   const pinchers = active.filter(h => h.pinch);
   if (pinchers.length === 2) {
     const [a, b] = pinchers, c = mixc(mixc(theme.a, theme.b, 0.5), WHITE, 0.4);
     for (let i = 0; i < 2; i++) addBolt(a.pinch.x, a.pinch.y, b.pinch.x, b.pinch.y, c, 1.3, 0.06);
-    power += Math.round(dt * 1500); noise = 0.6;
+    addPower(dt * 1500);
     callout('CHAIN LIGHTNING!', c);
   }
   if (twin.on) {
     const hs = twin.hs;
-    if (!twin.fused) { // blue and red spiral into each other
+    if (!twin.fused) { // two orbs spiral into each other
       const k = clamp(twin.charge / FUSE_T, 0, 1), ang = twin.charge * 10, rad = (1 - k * k) * twin.sep / 2, r = hs * 0.6;
       const bx = twin.x - Math.cos(ang) * rad, by = twin.y - Math.sin(ang) * rad, rx = twin.x + Math.cos(ang) * rad, ry = twin.y + Math.sin(ang) * rad;
       drawOrb(bx, by, r, BLUE, now / 180); drawOrb(rx, ry, r, RED, now / 180);
@@ -752,10 +1134,10 @@ function frame(now) {
       const r = hs * (0.75 + Math.min(twin.charge - FUSE_T, 2) * 0.45) * rnd(0.95, 1.05), sp = now / 200;
       glow(twin.x, twin.y, r * 4.5, PURPLE, 0.55);
       drawOrb(twin.x, twin.y, r, PURPLE, sp);
-      cx.lineCap = 'round'; cx.lineWidth = Math.max(2, r * 0.1);
-      for (const [c, o] of [[BLUE, 0], [RED, Math.PI]]) { // blue + red still swirling inside
-        cx.strokeStyle = rgba(mixc(c, WHITE, 0.3), 0.85);
-        cx.beginPath(); cx.arc(twin.x, twin.y, r * 1.15, sp * 2 + o, sp * 2 + o + 1.8); cx.stroke();
+      fx.lineCap = 'round'; fx.lineWidth = Math.max(2, r * 0.1);
+      for (const [c, o] of [[BLUE, 0], [RED, Math.PI]]) {
+        fx.strokeStyle = rgba(mixc(c, WHITE, 0.3), 0.85);
+        fx.beginPath(); fx.arc(twin.x, twin.y, r * 1.15, sp * 2 + o, sp * 2 + o + 1.8); fx.stroke();
       }
       if (Math.random() < 0.35 + twin.charge * 0.15) {
         const a = Math.random() * 6.283, c = Math.random() < 0.5 ? BLUE : RED;
@@ -775,11 +1157,11 @@ function frame(now) {
     shake = Math.max(shake, 12);
     glow(v.x, v.y, v.r * 3.5, PURPLE, 0.7);
     drawOrb(v.x, v.y, v.r, PURPLE, now / 90);
-    for (let j = 0; j < 2; j++) { // red + blue lightning crawling over it
+    for (let j = 0; j < 2; j++) {
       const a = Math.random() * 6.283, c = Math.random() < 0.5 ? BLUE : RED;
       addBolt(v.x + Math.cos(a) * v.r * 0.5, v.y + Math.sin(a) * v.r * 0.5, v.x + Math.cos(a) * v.r * 1.6, v.y + Math.sin(a) * v.r * 1.6, mixc(c, WHITE, 0.3), 1.2, 0.07);
     }
-    for (let j = 0; j < 6; j++) { // debris getting sucked in
+    for (let j = 0; j < 6; j++) {
       const a = Math.random() * 6.283, R = v.r * rnd(1.6, 2.6);
       spawn({ x: v.x + Math.cos(a) * R, y: v.y + Math.sin(a) * R, vx: -Math.cos(a) * R * 3 + v.dx * v.v, vy: -Math.sin(a) * R * 3 + v.dy * v.v, life: 0.3, size: rnd(6, 12), c: Math.random() < 0.5 ? PURPLE : WHITE });
     }
@@ -800,27 +1182,50 @@ function frame(now) {
       ring(x, y, m.c, m.r * 14, m.r * 0.5, 0.6); ring(x, y, WHITE, m.r * 20, m.r * 0.15, 0.4);
       burst(x, y, 120, m.c, m.r * 16, 16, 0.9);
       shake = Math.max(shake, 16); flash = Math.max(flash, 0.25); boom(0.7);
+      areaDamage(x, y, m.r * 8, 3);
       comets.splice(i, 1);
     }
   }
+
+  // falling stars (Starfall zone)
+  for (let i = meteors.length - 1; i >= 0; i--) {
+    const m = meteors[i];
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    fx.lineCap = 'round';
+    for (const [w, a] of [[m.r * 1.6, 0.25], [m.r * 0.7, 0.7], [m.r * 0.25, 1]]) {
+      fx.strokeStyle = rgba(a === 1 ? WHITE : STAR, a); fx.lineWidth = w;
+      fx.beginPath(); fx.moveTo(m.x - m.vx * 0.12, m.y - m.vy * 0.12); fx.lineTo(m.x, m.y); fx.stroke();
+    }
+    glow(m.x, m.y, m.r * 2.5, STAR, 0.9);
+    if (m.y >= m.ty) {
+      ring(m.x, m.y, STAR, m.r * 22, m.r * 0.5, 0.5); ring(m.x, m.y, WHITE, m.r * 30, m.r * 0.15, 0.35);
+      burst(m.x, m.y, 70, STAR, m.r * 30, 14, 0.8);
+      shake = Math.max(shake, 10); boom(0.45); addPower(3000);
+      areaDamage(m.x, m.y, m.r * 7, 9, 3000);
+      meteors.splice(i, 1);
+    }
+  }
+
+  updateTraining(active, dt);
+  for (const t of train.targets) drawTarget(t);
 
   // novas
   for (let i = novas.length - 1; i >= 0; i--) {
     const n = novas[i]; n.t += dt;
     const f = n.t / n.max; if (f >= 1) { novas.splice(i, 1); continue; }
     const R = Math.max(W, H) * (0.15 + 1.2 * Math.pow(f, 0.5)) * (0.7 + n.k * 0.5), a = (1 - f) * (1 - f);
-    const g = cx.createRadialGradient(n.x, n.y, 0, n.x, n.y, R);
+    const g = fx.createRadialGradient(n.x, n.y, 0, n.x, n.y, R);
     g.addColorStop(0, rgba(WHITE, a)); g.addColorStop(0.3, rgba(mixc(n.c, WHITE, 0.5), 0.8 * a));
     g.addColorStop(0.7, rgba(n.c2, 0.35 * a)); g.addColorStop(1, rgba(n.c2, 0));
-    cx.fillStyle = g; cx.fillRect(-40, -40, W + 80, H + 80);
+    fx.fillStyle = g; fx.fillRect(-40, -40, W + 80, H + 80);
   }
 
   // rings
   for (let i = rings.length - 1; i >= 0; i--) {
     const r = rings[i]; r.life -= dt; if (r.life <= 0) { rings.splice(i, 1); continue; }
     const f = 1 - r.life / r.max; r.r = r.vr * (1 - Math.pow(1 - f, 3)) * r.max * 0.6;
-    cx.strokeStyle = rgba(r.c, (1 - f) * 0.9); cx.lineWidth = Math.max(1, r.w * (1 - f));
-    cx.beginPath(); cx.arc(r.x, r.y, r.r, 0, 6.283); cx.stroke();
+    fx.strokeStyle = rgba(r.c, (1 - f) * 0.9); fx.lineWidth = Math.max(1, r.w * (1 - f));
+    fx.beginPath(); fx.arc(r.x, r.y, r.r, 0, 6.283); fx.stroke();
   }
 
   // particles
@@ -834,8 +1239,15 @@ function frame(now) {
       const s = p.size * (0.6 + f * 1.3);
       glow(p.x, p.y, s, fireColor(f), f > 0.7 ? (1 - f) / 0.3 * 0.8 : 0.85);
     } else if (p.kind === 'spark') {
-      cx.strokeStyle = rgba(p.c, 1 - f); cx.lineWidth = Math.max(1, p.size * 0.35 * (1 - f));
-      cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); cx.stroke();
+      fx.strokeStyle = rgba(p.c, 1 - f); fx.lineWidth = Math.max(1, p.size * 0.35 * (1 - f));
+      fx.beginPath(); fx.moveTo(p.x, p.y); fx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); fx.stroke();
+    } else if (p.kind === 'shard') { // ice / crystal shard: a bright sliver pointing where it flies
+      const sp = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / sp, uy = p.vy / sp, L = p.size * 1.6;
+      glow(p.x, p.y, p.size * 0.9, p.c, 0.45 * (1 - f));
+      fx.strokeStyle = rgba(p.c, 1 - f); fx.lineWidth = p.size * 0.5;
+      fx.beginPath(); fx.moveTo(p.x - ux * L, p.y - uy * L); fx.lineTo(p.x + ux * L * 0.4, p.y + uy * L * 0.4); fx.stroke();
+      fx.strokeStyle = rgba(WHITE, 1 - f); fx.lineWidth = Math.max(1, p.size * 0.15);
+      fx.beginPath(); fx.moveTo(p.x - ux * L * 0.7, p.y - uy * L * 0.7); fx.lineTo(p.x + ux * L * 0.4, p.y + uy * L * 0.4); fx.stroke();
     } else glow(p.x, p.y, p.size * (1 - f * 0.6), p.c, 1 - f);
   }
 
@@ -845,16 +1257,59 @@ function frame(now) {
     drawBolt(b);
   }
 
-  // flash
-  cx.globalCompositeOperation = 'source-over';
-  if (flash > 0.01) { cx.fillStyle = `rgba(255,255,255,${flash})`; cx.fillRect(-40, -40, W + 80, H + 80); flash *= Math.pow(0.015, dt); }
-  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // ===== composite: effects added onto the camera, then bloom =====
+  main.setTransform(1, 0, 0, 1, 0, 0); main.globalCompositeOperation = 'lighter'; main.globalAlpha = 1;
+  main.drawImage(fxC, 0, 0);
+  if (BLOOM && bloomOn) {
+    b1.globalCompositeOperation = 'copy'; b1.filter = 'blur(3px)'; b1.drawImage(fxC, 0, 0, b1C.width, b1C.height); b1.filter = 'none';
+    b2.globalCompositeOperation = 'copy'; b2.filter = 'blur(4px)'; b2.drawImage(b1C, 0, 0, b2C.width, b2C.height); b2.filter = 'none';
+    main.globalAlpha = 0.75; main.drawImage(b1C, 0, 0, cv.width, cv.height);
+    main.globalAlpha = 0.6; main.drawImage(b2C, 0, 0, cv.width, cv.height);
+    main.globalAlpha = 1;
+  }
+  main.globalCompositeOperation = 'source-over';
+  if (frostK > 0.01) {
+    if (!frostC || Math.abs(frostC.width - Math.round(W / 2)) > 2 || Math.abs(frostC.height - Math.round(H / 2)) > 2) buildFrost();
+    main.globalAlpha = frostK; main.drawImage(frostC, 0, 0, cv.width, cv.height); main.globalAlpha = 1;
+  }
+  if (boostT > 0) { // golden edge glow while Limit Break power mode is on
+    const k = Math.min(1, boostT / 2) * (0.6 + 0.4 * Math.sin(now / 120));
+    const g = main.createRadialGradient(cv.width / 2, cv.height / 2, Math.min(cv.width, cv.height) * 0.35, cv.width / 2, cv.height / 2, Math.hypot(cv.width, cv.height) * 0.55);
+    g.addColorStop(0, rgba(GOLD, 0)); g.addColorStop(1, rgba(GOLD, 0.35 * k));
+    main.globalCompositeOperation = 'lighter'; main.fillStyle = g; main.fillRect(0, 0, cv.width, cv.height); main.globalCompositeOperation = 'source-over';
+  }
+  if (flash > 0.01) { main.fillStyle = `rgba(255,255,255,${flash})`; main.fillRect(0, 0, cv.width, cv.height); flash *= Math.pow(0.015, dt); }
+  // impact frames: the black-and-white negative flicker anime uses on big hits
+  if (impactT > 0) {
+    impactT -= dt;
+    main.globalCompositeOperation = 'saturation'; main.fillStyle = '#808080'; main.fillRect(0, 0, cv.width, cv.height);
+    if (Math.floor(impactT / 0.04) % 2 === 0) { main.globalCompositeOperation = 'difference'; main.fillStyle = '#fff'; main.fillRect(0, 0, cv.width, cv.height); }
+    main.globalCompositeOperation = 'source-over';
+  }
+
+  // ===== text on top =====
+  cx = main;
+  main.setTransform(DPR, 0, 0, DPR, 0, 0);
   for (const h of active) drawLabel(h);
   drawCallouts(dt);
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i]; p.t += dt; if (p.t > 1) { pops.splice(i, 1); continue; }
+    main.globalAlpha = 1 - p.t; main.font = 'italic 900 26px Impact, "Arial Black", sans-serif'; main.textAlign = 'center';
+    main.lineWidth = 5; main.strokeStyle = '#000'; main.strokeText(p.text, p.x, p.y - p.t * 60);
+    main.fillStyle = rgba(mixc(p.c, WHITE, 0.4), 1); main.fillText(p.text, p.x, p.y - p.t * 60); main.globalAlpha = 1;
+  }
 
-  // power level readout
+  // HUD readouts
   shownPower = lerp(shownPower, power, 1 - Math.pow(0.03, dt));
   $('#pl').textContent = Math.round(shownPower).toLocaleString();
+  checkRank();
+  const modes = [];
+  if (boostT > 0) modes.push(`⚡ POWER MODE ${Math.ceil(boostT)}s`);
+  if (zone.on) modes.push(`🌌 STARFALL ${Math.ceil(zone.len - zone.t)}s`);
+  if (train.on) modes.push(`🎯 ${train.score.toLocaleString()} • best ${train.best.toLocaleString()}${train.combo > 1 && train.comboT < 2.5 ? ` • ${train.combo}x` : ''}`);
+  const mt = modes.join('   ');
+  if ($('#modes').textContent !== mt) $('#modes').textContent = mt;
+  if (rec.mr) { rec.t += dt; $('#recDot').textContent = '● REC ' + Math.floor(rec.t) + 's'; if (rec.t > 30) rec.mr.stop(); }
 
   requestAnimationFrame(frame);
 }
@@ -865,6 +1320,7 @@ async function start() {
   $('#go').disabled = true;
   audioInit(); if (A.ctx?.state === 'suspended') A.ctx.resume();
   try {
+    if (CAMTEST) { video.srcObject = await navigator.mediaDevices.getUserMedia({ video: true }); await video.play(); }
     if (!TEST) {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser can\'t use the camera here. Try Chrome, Edge or Safari over https.');
       status.textContent = 'Waking up your camera…';
@@ -904,6 +1360,12 @@ const actions = {
   theme: () => setTheme(++themeI),
   bones: () => { showBones = !showBones; $('#bBones').classList.toggle('off', !showBones); toast(showBones ? 'Energy veins on' : 'Energy veins off'); },
   sound: () => { A.on = !A.on; $('#bSound').textContent = A.on ? '🔊' : '🔇'; toast(A.on ? 'Sound on' : 'Sound off'); },
+  train: () => {
+    train.on = !train.on; train.targets.length = 0; train.score = 0; train.combo = 0;
+    $('#bTrain').classList.toggle('off', !train.on); toast(train.on ? 'Training: blast the crystals!' : 'Training off');
+  },
+  glow: () => { bloomOn = !bloomOn; $('#bGlow').classList.toggle('off', !bloomOn); toast(bloomOn ? 'Glow on' : 'Glow off (faster)'); },
+  rec: () => toggleRec(),
   snap: () => {
     cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'anime-powers-' + Date.now() + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
     flash = 0.6; toast('Saved!');
@@ -911,11 +1373,13 @@ const actions = {
 };
 $('#bGuide').onclick = actions.guide; $('#bTheme').onclick = actions.theme; $('#bBones').onclick = actions.bones;
 $('#bSound').onclick = actions.sound; $('#bSnap').onclick = actions.snap;
+$('#bTrain').onclick = actions.train; $('#bGlow').onclick = actions.glow; $('#bRec').onclick = actions.rec;
+$('#bTrain').classList.add('off');
 addEventListener('keydown', e => {
-  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap' }[e.key.toLowerCase()];
+  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec' }[e.key.toLowerCase()];
   if (m && $('#hud').style.display === 'block') actions[m]();
 });
-if (TEST) window.__start = start;
+if (TEST) { window.__start = start; window.__dbg = { train, zone, limit, actions, get power() { return power; } }; }
 </script>
 </body>
 </html>
