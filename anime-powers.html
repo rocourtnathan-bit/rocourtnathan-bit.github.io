@@ -52,6 +52,8 @@
   #recDot { position: absolute; top: 48px; left: 16px; display: none; color: #ff4057; font: 700 14px system-ui, sans-serif; text-shadow: 0 1px 0 #000; }
   #buttons button.rec { background: #c0162e; animation: pulse 1s infinite; }
   #guide h4 { margin: 4px 0 0; font-size: 12px; letter-spacing: 1px; color: #aaa; }
+  #hint { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); background: rgba(20,10,40,.8); border: 1px solid rgba(255,255,255,.2);
+    padding: 8px 16px; border-radius: 999px; font-size: 15px; opacity: 0; transition: opacity .4s; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
   #toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 6px 14px;
     border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .3s; }
   @media (max-width: 640px) { #modes { top: 52px; font-size: 14px; } #guide { font-size: 11px; line-height: 1.45; right: 12px; bottom: 66px; } .moves { grid-template-columns: repeat(2, auto); } }
@@ -67,7 +69,7 @@
   <div class="moves">
     <div>✋ <b>Spirit Orb</b></div><div>☝️ <b>Piercing Ray</b></div><div>✌️ <b>Flame Fang</b></div>
     <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🤘 <b>Glacier Spikes</b></div>
-    <div>🖖 <b>Mirage Step</b></div><div>🔵🔴 <b>Violet Erasure</b></div><div>✊✊ <b>Limit Break</b></div>
+    <div>🖖 <b>Mirage Step</b></div><div>👍 <b>Aegis Barrier</b></div><div>✌️⏳ <b>Fire Dragon</b></div><div>🔵🔴 <b>Violet Erasure</b></div><div>✊✊ <b>Limit Break</b></div>
     <div>✌️✌️ <b>Zone: Starfall</b></div><div>☝️☝️ <b>Beam Clash</b></div><div>🌍 <b>Monster World</b></div>
   </div>
   <button id="go">AWAKEN ⚡</button>
@@ -84,11 +86,12 @@
     <h4>ONE HAND</h4>
     ✋ Open palm: <b>Spirit Orb</b>. Swipe fast to throw it<br>
     ✊ Fist to charge, then open ✋: <b>Shockwave</b><br>
-    ☝️ Point: <b>Piercing Ray</b><br>
-    ✌️ Peace sign: <b>Flame Fang</b><br>
+    ☝️ Point: <b>Piercing Ray</b>. Keep pointing: LV.2 → <b>MEGA RAY</b><br>
+    ✌️ Peace sign: <b>Flame Fang</b>. Hold it: <b>FIRE DRAGON</b> follows your finger<br>
     🤏 Pinch: <b>Storm Spark</b><br>
     🤘 Rock sign: <b>Glacier Spikes</b><br>
-    🖖 Three fingers up: <b>Mirage Step</b> clones
+    🖖 Three fingers up: <b>Mirage Step</b> clones<br>
+    👍 Thumbs up: <b>Aegis Barrier</b> (blocks monsters)
     <h4>TWO HANDS</h4>
     🔵🔴 Both palms: blue + red. Push together → 🟣, then <b>flick</b>: <b>VIOLET ERASURE</b><br>
     ✊✊ Hold both fists, then open both: <b>LIMIT BREAK</b><br>
@@ -109,6 +112,7 @@
     <button id="bRec" title="Record a clip, up to 30s (R)">🎥</button>
   </div>
   <div id="toast"></div>
+  <div id="hint"></div>
 </div>
 
 <script type="module">
@@ -306,18 +310,29 @@ function whoosh() {
 
 // ---------- gestures ----------
 const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18];
-// hysteresis: a finger has to clearly straighten to count as "out", and clearly curl to count as "in",
-// so a finger sitting right on the line doesn't flicker between gestures
-function classify(p, hs, st) {
-  const w = p[0];
-  const ext = TIPS.map((t, i) => {
-    const r = dist(p[t], w) / (dist(p[PIPS[i]], w) || 1);
-    return st.ext ? (st.ext[i] ? r > 1.0 : r > 1.15) : r > 1.1;
+// Gestures are read from MediaPipe's 3D hand model (in meters), using the bend at each finger joint.
+// Joint angles don't change when your hand turns, tilts or moves nearer/farther, unlike flat 2D distances.
+// Hysteresis: a finger has to clearly straighten to count as "out" and clearly curl to count as "in",
+// so a finger sitting on the line doesn't flicker between gestures.
+const FINGERS = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]]; // knuckle, middle joint, tip
+function classify(P, st) {
+  const v = (a, b) => [P[b].x - P[a].x, P[b].y - P[a].y, (P[b].z || 0) - (P[a].z || 0)];
+  const len = u => Math.hypot(u[0], u[1], u[2]) || 1e-6;
+  const d3 = (a, b) => len(v(a, b));
+  const bend = (a, b, c) => { const u = v(a, b), w = v(b, c); return Math.acos(clamp((u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (len(u) * len(w)), -1, 1)) * 57.3; };
+  const prev = st.ext;
+  const ext = FINGERS.map(([m, j, t], i) => {
+    const bn = bend(m, j, t), r = d3(0, t) / d3(0, j);
+    if (prev) return prev[i] ? bn < 65 && r > 0.98 : bn < 40 && r > 1.08;
+    return bn < 50 && r > 1.03;
   });
   st.ext = ext;
+  const scale = d3(0, 9);
+  const tb = bend(2, 3, 4), tr = d3(4, 5) / scale; // thumb: straight, and its tip well away from the index knuckle
+  st.thumb = st.thumb ? tb < 45 && tr > 0.7 : tb < 30 && tr > 0.85;
   const [I, M, R, Pk] = ext;
-  if (!I && !M && !R && !Pk) return 'fist';
-  if (dist(p[4], p[8]) < hs * (st.g === 'pinch' ? 0.36 : 0.26)) return 'pinch';
+  if (!I && !M && !R && !Pk) return st.thumb ? 'thumb' : 'fist';
+  if (d3(4, 8) / scale < (st.g === 'pinch' ? 0.38 : 0.27)) return 'pinch';
   if (I && M && R && Pk) return 'palm';
   if (I && !M && !R && !Pk) return 'point';
   if (I && M && !R && !Pk) return 'peace';
@@ -325,7 +340,7 @@ function classify(p, hs, st) {
   if (I && M && R && !Pk) return 'three';
   return 'none';
 }
-const LABEL = { palm: '✋ ORB', fist: '✊ CHARGE', point: '☝️ RAY', peace: '✌️ FLAME', pinch: '🤏 SPARK', rock: '🤘 FROST', three: '🖖 MIRAGE', none: '' };
+const LABEL = { palm: '✋ ORB', fist: '✊ CHARGE', point: '☝️ RAY', peace: '✌️ FLAME', pinch: '🤏 SPARK', rock: '🤘 FROST', three: '🖖 MIRAGE', thumb: '👍 BARRIER', none: '' };
 
 const hands = new Map();
 function palmCenter(p) {
@@ -359,7 +374,14 @@ let nextHandId = 1;
 function ingest(result, now) {
   // Match each detected hand to the hand we already know by where it is on screen.
   // (MediaPipe's "Left"/"Right" label flickers, which used to reset a hand's powers mid-move.)
-  const dets = (result.landmarks || []).map(lm => { const raw = lm.map(toScreen); return { raw, pc: palmCenter(raw), track: null }; });
+  const ar = fit.dw / fit.dh;
+  const dets = (result.landmarks || []).map((lm, i) => {
+    const raw = lm.map(toScreen);
+    // 3D model if MediaPipe gave one; otherwise fall back to the flat picture (z = 0)
+    const w3 = result.worldLandmarks?.[i]?.length === 21 ? result.worldLandmarks[i] : lm.map(l => ({ x: l.x * ar, y: l.y, z: 0 }));
+    const edge = lm.some(l => l.x < 0.01 || l.x > 0.99 || l.y < 0.01 || l.y > 0.99) || raw.some(q => q.x < -4 || q.x > W + 4 || q.y < -4 || q.y > H + 4);
+    return { raw, w3, edge, pc: palmCenter(raw), track: null };
+  });
   const tracks = [...hands.values()].filter(h => now - h.seen < 400);
   const pairs = [];
   for (const d of dets) for (const t of tracks) pairs.push({ d, t, c: dist(d.pc, t.pc) });
@@ -383,9 +405,17 @@ function ingest(result, now) {
 function updateTrack(st, d, now) {
   const fresh = !st.pts || now - st.seen > 300;
   const dt = fresh ? 1 / 30 : Math.max(0.005, (now - st.seen) / 1000);
-  if (fresh) { st.f = d.raw.map(() => [new OneEuro(), new OneEuro()]); st.pts = d.raw.map(q => ({ x: q.x, y: q.y })); st.hist = []; st.ext = null; }
-  d.raw.forEach((q, j) => { st.pts[j].x = st.f[j][0].f(q.x, dt); st.pts[j].y = st.f[j][1].f(q.y, dt); });
-  const hs0 = Math.max(30, dist(st.pts[0], st.pts[9]));
+  if (fresh) {
+    st.f = d.raw.map(() => [new OneEuro(), new OneEuro()]); st.fpts = d.raw.map(q => ({ x: q.x, y: q.y }));
+    st.pts = d.raw.map(q => ({ x: q.x, y: q.y })); st.pv = d.raw.map(() => ({ x: 0, y: 0 })); st.hist = []; st.ext = null; st.thumb = false;
+  }
+  d.raw.forEach((q, j) => { // smoothed position + per-joint velocity (used to predict between camera frames)
+    const nx = st.f[j][0].f(q.x, dt), ny = st.f[j][1].f(q.y, dt);
+    if (!fresh) { st.pv[j].x = lerp(st.pv[j].x, (nx - st.fpts[j].x) / dt, 0.5); st.pv[j].y = lerp(st.pv[j].y, (ny - st.fpts[j].y) / dt, 0.5); }
+    st.fpts[j].x = nx; st.fpts[j].y = ny; st.pts[j].x = nx; st.pts[j].y = ny;
+  });
+  st.edge = d.edge;
+  const hs0 = Math.max(30, dist(st.fpts[0], st.fpts[9]));
   st.hs0 = hs0; st.hs = hs0 * boost; // power modes make every effect bigger
   // velocity over the last ~90ms of raw positions, so a quick flick registers at full speed
   st.hist.push({ t: now, pc: d.pc, i: d.raw[8], m: d.raw[12] });
@@ -401,7 +431,7 @@ function updateTrack(st, d, now) {
     st.fvx = fx; st.fvy = fy;
   } else if (fresh) { st.vx = st.vy = st.fvx = st.fvy = 0; }
   st.pc = palmCenter(st.pts); st.seen = now;
-  const g = classify(st.pts, hs0, st);
+  const g = classify(d.w3, st);
   if (g === st.cand) st.candN++; else { st.cand = g; st.candN = 1; }
   if (st.candN >= (g === 'none' ? 4 : 2)) st.g = g;
 }
@@ -425,7 +455,7 @@ function gestureChanged(st, from, to) {
   const c = handColor(st);
   if (from === 'fist' && to === 'palm' && st.fc > 0.35) shockwave(st, st.fc);
   if (from === 'palm' && st.orb > 0.3) burst(st.pc.x, st.pc.y, 30, c, 300, 12, 0.6);
-  if (to === 'point') st.beamOn = false;
+  if (to === 'point') { st.beamOn = false; st.beamLv = 1; }
   if (to !== 'fist') st.fc = 0;
   if (to === 'pinch') zap();
 }
@@ -499,8 +529,15 @@ function updateHand(st, dt, now) {
       if (Math.random() < 0.7) spawn({ x: tip.x + rnd(-1, 1) * hs, y: tip.y + rnd(-1, 1) * hs, vx: 0, vy: 0, life: 0.2, size: 5, c });
     } else {
       if (!st.beamOn) { st.beamOn = true; whoosh(); callout('PIERCING RAY!', c); shake = Math.max(shake, 5); }
-      act = 0.8; addPower(dt * 900);
-      st.beam = { x: tip.x, y: tip.y, dx, dy };
+      // keep pointing and the ray powers up
+      const lv = st.gT < 1.8 ? 1 : st.gT < 3.6 ? 2 : 3;
+      if (lv > (st.beamLv || 1)) {
+        st.beamLv = lv; ring(tip.x, tip.y, mixc(c, WHITE, 0.5), hs * 10, hs * 0.3, 0.4);
+        shake = Math.max(shake, 6 * lv); boom(0.3 * lv); callout(lv === 2 ? 'RAY LV.2!' : 'MEGA RAY!!', c, lv === 3);
+        if (lv === 3) impactT = Math.max(impactT, 0.06);
+      }
+      act = 0.8 + lv * 0.06; addPower(dt * 900 * lv);
+      st.beam = { x: tip.x, y: tip.y, dx, dy, lv };
     }
   } else st.beam = null;
 
@@ -516,7 +553,15 @@ function updateHand(st, dt, now) {
       }
     }
     if (st.gT > 0.2) callout('FLAME FANG!', [255, 140, 40]);
+    // keep the peace sign up (one hand only; two hands is the Starfall zone) and the flames become a dragon
+    if (st.gT > 1.5 && !dragon.on && zone.charge === 0 && !zone.on) summonDragon(st);
   }
+
+  if (g === 'thumb') { // Aegis Barrier: a hex shield in front of you (blocks monsters in Monster World)
+    act = Math.max(act, 0.5);
+    st.shield = { x: st.pc.x, y: st.pc.y - hs * 0.4, r: hs * 2.8 };
+    if (st.gT > 0.15) callout('AEGIS BARRIER!', [120, 220, 255]);
+  } else st.shield = null;
 
   if (g === 'pinch') {
     act = Math.max(act, 0.6); addPower(dt * 700);
@@ -703,8 +748,16 @@ function drawOrb(x, y, r, c, spin, a = 1) {
 
 function drawBeam(b, c, hs, clashing) {
   const { x, y, dx, dy } = b, t = b.len || beamLen(b);
-  const ex = x + dx * t, ey = y + dy * t, f = rnd(0.85, 1.15);
+  const lv = b.lv || 1, ex = x + dx * t, ey = y + dy * t, f = rnd(0.85, 1.15) * [1, 1, 1.6, 2.4][lv];
   cx.lineCap = 'round';
+  if (lv >= 2) { // twin energy strands spiral around a powered-up ray
+    const nx = -dy, ny = dx, ph = performance.now() / 60, A = hs * 0.35 * f;
+    for (const o of [0, Math.PI]) {
+      cx.strokeStyle = rgba(mixc(c, WHITE, 0.4), 0.8); cx.lineWidth = Math.max(2, hs * 0.05); cx.beginPath();
+      for (let s = 0; s <= t; s += 14) { const w = Math.sin(s * 0.03 - ph + o) * A; cx.lineTo(x + dx * s + nx * w, y + dy * s + ny * w); }
+      cx.stroke();
+    }
+  }
   const layers = [[0.75, rgba(c, 0.18)], [0.42, rgba(c, 0.45)], [0.22, rgba(mixc(c, WHITE, 0.6), 0.9)], [0.09, rgba(WHITE, 1)]];
   for (const [w, s] of layers) { cx.strokeStyle = s; cx.lineWidth = hs * w * f; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(ex, ey); cx.stroke(); }
   glow(x, y, hs * 1.1 * f, c, 0.9);
@@ -999,13 +1052,14 @@ function drawTarget(t) {
 // ---------- shared hit detection (training crystals and monsters) ----------
 function hitCheck(t, active, dt) {
   for (const h of active) {
-    if (h.beam && segDist(t.x, t.y, h.beam.x, h.beam.y, h.beam.dx, h.beam.dy, h.beam.len || 0) < t.r + h.hs * 0.3) damage(t, dt * 3);
+    if (h.beam && segDist(t.x, t.y, h.beam.x, h.beam.y, h.beam.dx, h.beam.dy, h.beam.len || 0) < t.r + h.hs * 0.3 * (h.beam.lv || 1)) damage(t, dt * 3 * (h.beam.lv || 1));
     if (h.g === 'palm' && h.orb > 0 && !twin.on && dist(t, h.pc) < t.r + h.hs * (0.35 + h.orb * 0.55)) damage(t, dt * 3);
     if (h.pinch && dist(t, h.pinch) < h.hs * 3 + t.r && Math.random() < 0.3) { // lightning seeks targets
       addBolt(h.pinch.x, h.pinch.y, t.x, t.y, mixc(handColor(h), WHITE, 0.4), 1, 0.08); damage(t, 0.35); zap();
     }
   }
   if (twin.on && dist(t, twin) < t.r + twin.hs * 1.5) damage(t, dt * 4);
+  if (dragon.on) for (let i = 0; i < DRAGON_N; i += 3) if (dist(t, dragon.segs[i]) < t.r + dragonSize(i)) { damage(t, dt * (i < 3 ? 10 : 3)); break; }
   for (const m of comets) if (dist(t, m) < t.r + m.r) { damage(t, dt * 30); }
   for (const v of voids) if (dist(t, v) < t.r + v.r) damage(t, dt * 80);
   for (const p of parts) {
@@ -1124,7 +1178,7 @@ function updateWorld(active, dt) {
       if (f.type === 'bat') f.lane = clamp(f.lane + Math.sin(f.t * 2.2) * dt * 0.5, -0.95, 0.95);
     }
     if (f.z <= 0) { // it reached you
-      hurtPlayer(D.dmg);
+      if (!shieldBlock(D.dmg)) hurtPlayer(D.dmg);
       if (f.type === 'orb') { world.foes.splice(i, 1); continue; }
       f.z = 0.4;
     }
@@ -1315,6 +1369,104 @@ function drawWorldHUD(now) {
   }
 }
 
+// ---------- fire dragon ----------
+const dragon = { on: false, t: 0, len: 9, segs: [], vx: 0, vy: 0, owner: null };
+const DRAGON_N = 36;
+function summonDragon(st) {
+  const p = st.pts[8];
+  Object.assign(dragon, { on: true, t: 0, owner: st.key, vx: 0, vy: -700, segs: Array.from({ length: DRAGON_N }, (_, i) => ({ x: p.x, y: p.y + i * 2 })) });
+  ring(p.x, p.y, [255, 160, 60], st.hs * 18, st.hs * 0.4, 0.6); burst(p.x, p.y, 120, [255, 150, 40], st.hs * 10, 16, 0.8);
+  shake = Math.max(shake, 20); impactT = Math.max(impactT, 0.08); boom(1); addPower(30000);
+  callout('FIRE DRAGON!!', [255, 140, 40], true);
+}
+function updateDragon(active, dt) {
+  if (!dragon.on) return;
+  dragon.t += dt;
+  const u = Math.min(W, H) / 720 * boost, head = dragon.segs[0];
+  const owner = active.find(h => h.key === dragon.owner);
+  // it chases your index fingertip; if your hand is gone it circles on its own
+  const tx = owner ? owner.pts[8].x : W / 2 + Math.cos(dragon.t * 1.3) * W * 0.3;
+  const ty = owner ? owner.pts[8].y : H * 0.4 + Math.sin(dragon.t * 2.1) * H * 0.2;
+  const dx = tx - head.x, dy = ty - head.y, d = Math.hypot(dx, dy) || 1;
+  dragon.vx += dx / d * 5200 * dt; dragon.vy += dy / d * 5200 * dt;
+  const sp = Math.hypot(dragon.vx, dragon.vy) || 1, wig = Math.sin(dragon.t * 9) * 1500 * dt; // serpent wiggle
+  dragon.vx += -dragon.vy / sp * wig; dragon.vy += dragon.vx / sp * wig;
+  const sp2 = Math.hypot(dragon.vx, dragon.vy), mx = 1400 * u;
+  if (sp2 > mx) { dragon.vx *= mx / sp2; dragon.vy *= mx / sp2; }
+  const drag = Math.exp(-(d < 60 ? 3 : 0.8) * dt); dragon.vx *= drag; dragon.vy *= drag;
+  head.x += dragon.vx * dt; head.y += dragon.vy * dt;
+  const gap = 17 * u; // each body segment stays a fixed distance behind the one in front
+  for (let i = 1; i < DRAGON_N; i++) {
+    const a = dragon.segs[i - 1], b = dragon.segs[i], ex = b.x - a.x, ey = b.y - a.y, dd = Math.hypot(ex, ey) || 1;
+    if (dd > gap) { b.x = a.x + ex / dd * gap; b.y = a.y + ey / dd * gap; }
+  }
+  for (let i = 0; i < 3; i++) { const sg = dragon.segs[(Math.random() * DRAGON_N) | 0]; spawn({ x: sg.x, y: sg.y, vx: rnd(-60, 60), vy: rnd(-160, -40), life: rnd(0.3, 0.6), size: rnd(10, 18) * u, kind: 'fire', drag: 1, grav: -200 }); }
+  const hx = head.x - dragon.segs[2].x, hy = head.y - dragon.segs[2].y, hl = Math.hypot(hx, hy) || 1;
+  for (let i = 0; i < 3; i++) spawn({ x: head.x, y: head.y, vx: hx / hl * rnd(400, 800) + rnd(-80, 80), vy: hy / hl * rnd(400, 800) + rnd(-80, 80), life: rnd(0.25, 0.45), size: rnd(10, 18) * u, kind: 'fire', drag: 1.5, grav: -200 });
+  addPower(dt * 2000); shake = Math.max(shake, 2);
+  if (dragon.t > dragon.len) {
+    for (const sg of dragon.segs) burst(sg.x, sg.y, 6, [255, 140, 40], 500, 12, 0.6);
+    dragon.on = false; boom(0.6);
+  }
+}
+function dragonSize(i) { return (1 - i / DRAGON_N * 0.75) * 26 * Math.min(W, H) / 720 * boost; }
+function drawDragon() {
+  if (!dragon.on) return;
+  const S = dragon.segs, fade = Math.min(1, dragon.t * 3, (dragon.len - dragon.t) * 2);
+  for (let i = DRAGON_N - 1; i >= 0; i--) {
+    const sg = S[i], r = dragonSize(i), f = i / DRAGON_N;
+    glow(sg.x, sg.y, r * 2.4, fireColor(0.15 + f * 0.6), 0.9 * fade);
+    if (i % 3 === 0 && i > 2 && i < DRAGON_N - 2) { // spine spikes
+      const a = S[i - 1], ex = sg.x - a.x, ey = sg.y - a.y, l = Math.hypot(ex, ey) || 1, nx = -ey / l, ny = ex / l;
+      cx.strokeStyle = rgba([255, 200, 90], 0.8 * fade); cx.lineWidth = 3; cx.beginPath();
+      cx.moveTo(sg.x + nx * r * 0.6, sg.y + ny * r * 0.6); cx.lineTo(sg.x + nx * r * 1.4 - ex / l * r * 0.6, sg.y + ny * r * 1.4 - ey / l * r * 0.6); cx.stroke();
+    }
+  }
+  const h = S[0], n = S[2], ex = h.x - n.x, ey = h.y - n.y, l = Math.hypot(ex, ey) || 1, ux = ex / l, uy = ey / l, nx = -uy, ny = ux, R = dragonSize(0) * 1.3;
+  glow(h.x, h.y, R * 3, [255, 220, 120], fade);
+  cx.strokeStyle = rgba([255, 230, 150], fade); cx.lineWidth = 4; cx.lineCap = 'round';
+  const jaw = 0.35 + 0.25 * Math.sin(dragon.t * 12);
+  for (const sd of [-1, 1]) { // jaws, horns, eyes
+    cx.beginPath(); cx.moveTo(h.x, h.y); cx.lineTo(h.x + (ux + nx * sd * jaw) * R * 1.6, h.y + (uy + ny * sd * jaw) * R * 1.6); cx.stroke();
+    cx.beginPath(); cx.moveTo(h.x + nx * sd * R * 0.5, h.y + ny * sd * R * 0.5);
+    cx.quadraticCurveTo(h.x - ux * R * 1.2 + nx * sd * R * 1.3, h.y - uy * R * 1.2 + ny * sd * R * 1.3, h.x - ux * R * 2.2 + nx * sd * R * 1.0, h.y - uy * R * 2.2 + ny * sd * R * 1.0); cx.stroke();
+    glow(h.x + ux * R * 0.2 + nx * sd * R * 0.45, h.y + uy * R * 0.2 + ny * sd * R * 0.45, R * 0.35, WHITE, fade);
+  }
+}
+
+// ---------- aegis barrier ----------
+let shieldE = 1; const shieldHits = [];
+function drawShield(sh, c, now) {
+  const { x, y, r } = sh, k = 0.55 + 0.45 * shieldE;
+  cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, 6.283); cx.clip();
+  const g = cx.createRadialGradient(x, y, r * 0.2, x, y, r);
+  g.addColorStop(0, rgba(c, 0.05)); g.addColorStop(0.85, rgba(c, 0.22 * k)); g.addColorStop(1, rgba(mixc(c, WHITE, 0.5), 0.5 * k));
+  cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2);
+  const hx = Math.max(14, r / 7), hh = hx * Math.sqrt(3) / 2, sweep = (now / 600) % 3 - 1; // hex grid with a shimmer sweeping across
+  cx.lineWidth = 1.5;
+  for (let row = -8; row <= 8; row++) for (let col = -8; col <= 8; col++) {
+    const px = x + col * hx * 1.5, py = y + row * hh * 2 + (col & 1) * hh;
+    if (Math.hypot(px - x, py - y) > r + hx) continue;
+    const sh2 = Math.max(0, 1 - Math.abs((px - x) / r - sweep) * 3);
+    cx.strokeStyle = rgba(mixc(c, WHITE, 0.3 + sh2 * 0.6), (0.25 + sh2 * 0.6) * k);
+    cx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; cx.lineTo(px + Math.cos(a) * hx * 0.92, py + Math.sin(a) * hx * 0.92); }
+    cx.closePath(); cx.stroke();
+  }
+  cx.restore();
+  cx.strokeStyle = rgba(mixc(c, WHITE, 0.6), 0.9 * k); cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, r, 0, 6.283); cx.stroke();
+  cx.strokeStyle = rgba(GOLD, 0.9); cx.lineWidth = 5; cx.beginPath(); cx.arc(x, y, r + 9, -Math.PI / 2, -Math.PI / 2 + shieldE * 6.283); cx.stroke(); // energy left
+}
+function shieldBlock(dmg) { // a hit lands on the barrier instead of you
+  const h = [...hands.values()].find(q => q.shield && performance.now() - q.seen < 250);
+  if (!h || shieldE < 0.08) return false;
+  shieldE = Math.max(0, shieldE - dmg / 70);
+  ring(h.shield.x, h.shield.y, [150, 230, 255], h.shield.r * 4, 10, 0.4, h.shield.r * 0.3);
+  burst(h.shield.x + rnd(-1, 1) * h.shield.r * 0.5, h.shield.y + rnd(-1, 1) * h.shield.r * 0.5, 30, [150, 230, 255], 600, 10, 0.5);
+  shake = Math.max(shake, 8); boom(0.25); callout('BLOCKED!', [150, 230, 255]);
+  return true;
+}
+
 // ---------- beam helpers ----------
 function beamLen(b) {
   let t = 1e5;
@@ -1361,6 +1513,44 @@ function toggleRec() {
   rec.mr.start(250); $('#bRec').classList.add('rec'); $('#recDot').style.display = 'block'; toast('Recording… (tap 🎥 to stop)');
 }
 
+// ---------- low light + coaching ----------
+const lumC = document.createElement('canvas'); lumC.width = 32; lumC.height = 18;
+const lumX = lumC.getContext('2d', { willReadFrequently: true });
+const detC = document.createElement('canvas'), detX = detC.getContext('2d');
+let luma = 128, lumaT = 0, enhance = 1;
+function measureLight(dt) {
+  if ((lumaT -= dt) > 0 || video.readyState < 2) return;
+  lumaT = 1;
+  lumX.drawImage(video, 0, 0, 32, 18);
+  const d = lumX.getImageData(0, 0, 32, 18).data; let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  luma = sum / (d.length / 4);
+  enhance = BLOOM ? clamp(105 / Math.max(luma, 20), 1, 2.4) : 1; // brighten dark rooms before tracking
+}
+function detectInput() {
+  if (enhance < 1.08) return video;
+  const sc = Math.min(1, 960 / video.videoWidth), w = Math.round(video.videoWidth * sc), h = Math.round(video.videoHeight * sc);
+  if (detC.width !== w || detC.height !== h) { detC.width = w; detC.height = h; }
+  detX.filter = `brightness(${enhance.toFixed(2)}) contrast(1.15)`; detX.drawImage(video, 0, 0, w, h); detX.filter = 'none';
+  return detC;
+}
+let hintT = 0, noHandT = 0, curHint = '';
+function coach(active, dt) {
+  noHandT = active.length ? 0 : noHandT + dt;
+  if ((hintT -= dt) > 0) return;
+  hintT = 0.5;
+  let h = '';
+  const m = Math.min(W, H);
+  if (!TEST && luma < 50) h = '💡 It\'s dark. Turn on a light in front of you so I can see your hands';
+  else if (!TEST && noHandT > 4) h = '✋ Hold your hands up where the camera can see them';
+  else for (const st of active) {
+    if (st.hs0 > m * 0.42) { h = '↔️ Move back a little, your hand is too close'; break; }
+    if (st.hs0 < m * 0.06) { h = '🔍 Come a bit closer to the camera'; break; }
+    if (st.edge) { h = '🖼️ Keep your whole hand inside the screen'; break; }
+  }
+  if (h !== curHint) { curHint = h; const el = $('#hint'); if (h) el.textContent = h; el.style.opacity = h ? 1 : 0; }
+}
+
 // ---------- main loop ----------
 let landmarker = null, lastVT = -1, last = performance.now(), running = false, bloomOn = true;
 window.__fake = null; // test hook: array of hands, each 21 {x,y} normalized points
@@ -1370,13 +1560,20 @@ function frame(now) {
   computeFit();
   boost = 1 + (boostT > 0 ? 0.45 : 0) + (zone.on ? 0.35 : 0);
 
-  if (TEST && window.__fake) ingest({ landmarks: window.__fake, handedness: window.__fake.map((_, i) => [{ categoryName: i ? 'Right' : 'Left' }]) }, now);
+  if (TEST && window.__fake) ingest({ landmarks: window.__fake, worldLandmarks: window.__fakeW || undefined, handedness: window.__fake.map((_, i) => [{ categoryName: i ? 'Right' : 'Left' }]) }, now);
   else if (landmarker && video.readyState >= 2 && video.currentTime !== lastVT) {
     lastVT = video.currentTime;
-    try { ingest(landmarker.detectForVideo(video, now), now); } catch (e) { console.warn(e); }
+    try { ingest(landmarker.detectForVideo(detectInput(), now), now); } catch (e) { console.warn(e); }
   }
   for (const [k, h] of hands) if (now - h.seen > 400) hands.delete(k);
   const active = [...hands.values()].filter(h => now - h.seen < 250 && h.pts);
+  // the camera gives ~30 updates a second but the screen draws ~60: predict where each hand is right now
+  for (const h of active) {
+    const k = Math.min(now - h.seen, 70) / 1000 * 0.8;
+    h.pts.forEach((q, j) => { q.x = h.fpts[j].x + h.pv[j].x * k; q.y = h.fpts[j].y + h.pv[j].y * k; });
+    h.pc = palmCenter(h.pts);
+  }
+  measureLight(dt); coach(active, dt);
   captureGhost(dt);
 
   // ===== base layer: the camera =====
@@ -1389,7 +1586,9 @@ function frame(now) {
   if (TEST && !CAMTEST) {
     const g = main.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#334'); g.addColorStop(1, '#556'); main.fillStyle = g; main.fillRect(-40, -40, W + 80, H + 80);
   } else if (!world.on && video.readyState >= 2) {
-    main.save(); main.translate(fit.ox + fit.dw, fit.oy); main.scale(-1, 1); main.drawImage(video, 0, 0, fit.dw, fit.dh); main.restore();
+    main.save(); main.translate(fit.ox + fit.dw, fit.oy); main.scale(-1, 1);
+    if (BLOOM && enhance > 1.08) main.filter = `brightness(${(1 + (enhance - 1) * 0.6).toFixed(2)})`;
+    main.drawImage(video, 0, 0, fit.dw, fit.dh); main.restore();
   }
   if (world.on) { const k = cx; cx = main; drawWorld(now); cx = k; }
   else drawMirage();
@@ -1464,6 +1663,8 @@ function frame(now) {
   if (zone.on) { hum = Math.max(hum, 0.6); pitch = Math.min(pitch, 0.1); }
   if (twin.on) { hum = 1; pitch = 0.3 + twin.charge * 0.35; noise = Math.max(noise, 0.2 + twin.charge * 0.1); nfreq = 1200; }
   if (clashAt) { noise = 0.8; nfreq = 5000; }
+  if (dragon.on) { noise = Math.max(noise, 0.6); nfreq = 500; hum = Math.max(hum, 0.6); }
+  if (active.some(h => h.shield)) { hum = Math.max(hum, 0.4); pitch = Math.max(pitch, 0.6); }
   if (voids.length) { act = 1; hum = 1; pitch = 1; noise = 0.6; nfreq = 600; }
   audioSet(A.on ? hum : 0, pitch, A.on ? noise : 0, nfreq);
   lastAct = act;
@@ -1601,6 +1802,11 @@ function frame(now) {
     }
   }
 
+  updateDragon(active, dt);
+  drawDragon();
+  const shielding = active.some(h => h.shield);
+  shieldE = clamp(shieldE + dt * (shielding ? -0.02 : 0.12), 0, 1);
+  for (const h of active) if (h.shield) drawShield(h.shield, [120, 220, 255], now);
   updateTraining(active, dt);
   updateWorld(active, dt);
   for (const t of train.targets) drawTarget(t);
@@ -1789,7 +1995,7 @@ addEventListener('keydown', e => {
   const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world' }[e.key.toLowerCase()];
   if (m && $('#hud').style.display === 'block') actions[m]();
 });
-if (TEST) { window.__start = start; window.__dbg = { train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, get power() { return power; } }; }
+if (TEST) { window.__start = start; window.__dbg = { train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
 </script>
 </body>
 </html>
