@@ -60,7 +60,7 @@
   <p>Your camera, your hands, your powers. Make a gesture and the energy does the rest.</p>
   <div class="moves">
     <div>✋ <b>Spirit Orb</b></div><div>☝️ <b>Piercing Ray</b></div><div>✌️ <b>Flame Fang</b></div>
-    <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🙌 <b>Overdrive</b></div>
+    <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🔵🔴 <b>Violet Erasure</b></div>
   </div>
   <button id="go">AWAKEN ⚡</button>
   <div id="status"></div>
@@ -76,7 +76,8 @@
     ☝️ Point: <b>Piercing Ray</b><br>
     ✌️ Peace sign: <b>Flame Fang</b><br>
     🤏 Pinch: <b>Storm Spark</b> (pinch with both hands to arc)<br>
-    🙌 Both palms close together, hold, then pull apart: <b>OVERDRIVE</b>
+    🔵🔴 Both palms open: one goes blue, one red. Push them together to fuse 🟣, then <b>flick</b> a hand: <b>VIOLET ERASURE</b><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;(pull apart slowly instead: <b>Overdrive</b>)
   </div>
   <div id="buttons">
     <button id="bGuide" title="Show or hide moves (H)">❔</button>
@@ -327,7 +328,13 @@ function newHand(key) {
 }
 
 // ---------- per-hand powers ----------
-const twin = { on: false, charge: 0, x: 0, y: 0, hs: 100, maxed: false };
+const twin = { on: false, charge: 0, x: 0, y: 0, hs: 100, maxed: false, fused: false, cool: 0, sep: 0 };
+const BLUE = [70, 140, 255], RED = [255, 45, 70], PURPLE = [185, 80, 255];
+const FUSE_T = 0.7;     // seconds of holding blue + red together before they fuse
+let dual = false;       // two open palms on screen: left hand blue, right hand red
+const voids = [], scars = [];
+let scarLayer = null;
+const orbColor = st => dual ? (st.side === 0 ? BLUE : RED) : handColor(st);
 
 function gestureChanged(st, from, to) {
   const c = handColor(st);
@@ -357,18 +364,21 @@ function updateHand(st, dt, now) {
   let act = 0;
 
   if (g === 'palm' && !twin.on) {
+    const c = orbColor(st);
     st.orb = Math.min(1, st.orb + dt / 1.2);
     act = Math.max(act, 0.35 + st.orb * 0.4);
     const r = hs * (0.35 + st.orb * 0.55);
-    // energy drawn inward
-    if (Math.random() < 0.9) {
+    if (dual && st.side === 1) { // red: repels energy outward
+      const a = Math.random() * 6.283, sp = r * rnd(4, 7);
+      spawn({ x: st.pc.x + Math.cos(a) * r * 0.6, y: st.pc.y + Math.sin(a) * r * 0.6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45, size: rnd(4, 9), c, drag: 2 });
+    } else if (Math.random() < 0.9) { // blue / normal: pulls energy inward
       const a = Math.random() * 6.283, R = r * rnd(2.2, 3.2), sp = R * 2.2;
       spawn({ x: st.pc.x + Math.cos(a) * R, y: st.pc.y + Math.sin(a) * R, vx: -Math.cos(a) * sp + -Math.sin(a) * sp * 0.4,
         vy: -Math.sin(a) * sp + Math.cos(a) * sp * 0.4, life: 0.42, size: rnd(4, 9), c });
     }
     // throw it
     const speed = Math.hypot(st.vx, st.vy);
-    if (st.orb > 0.45 && st.cool <= 0 && st.gT > 0.25 && speed > Math.max(1100, hs * 9)) {
+    if (!dual && st.orb > 0.45 && st.cool <= 0 && st.gT > 0.25 && speed > Math.max(1100, hs * 9)) {
       const v = Math.max(speed * 1.3, 1700);
       comets.push({ x: st.pc.x, y: st.pc.y, vx: st.vx / speed * v, vy: st.vy / speed * v, r, c, life: 3 });
       st.orb = 0; st.cool = 0.7; whoosh(); callout('COMET ORB!', c);
@@ -438,8 +448,7 @@ function updateHand(st, dt, now) {
 }
 
 // ---------- big moves ----------
-function overdrive(x, y, k, hs) {
-  const c = theme.a, c2 = theme.b;
+function overdrive(x, y, k, hs, c = theme.a, c2 = theme.b) {
   novas.push({ x, y, t: 0, max: 1.1 + k * 0.6, k, c, c2 });
   for (let i = 0; i < 5; i++) ring(x, y, i % 2 ? c2 : mixc(c, WHITE, 0.4), hs * (16 + i * 6) * (0.7 + k), hs * (0.8 - i * 0.12), 0.7 + i * 0.12);
   burst(x, y, 380, c, hs * 22 * (0.6 + k), 22, 1.3);
@@ -449,23 +458,63 @@ function overdrive(x, y, k, hs) {
   boom(0.8 + k); callout(k > 0.6 ? 'OVERDRIVE NOVA!!' : 'OVERDRIVE!', c, true);
 }
 
+function fireErasure(dx, dy) {
+  const L = Math.hypot(dx, dy) || 1, { x, y, hs } = twin;
+  voids.push({ x, y, dx: dx / L, dy: dy / L, v: 220, r: hs * 1.1, R: Math.max(hs * 3, Math.min(W, H) * 0.3), t: 0, trail: [] });
+  ring(x, y, PURPLE, hs * 22, hs * 0.5, 0.6); ring(x, y, WHITE, hs * 30, hs * 0.15, 0.4);
+  burst(x, y, 120, PURPLE, hs * 12, 14, 0.8);
+  flash = Math.max(flash, 0.75); shake = Math.max(shake, 26); speedT = 1; speedFocus = { x, y };
+  whoosh(); boom(0.9); callout('VIOLET ERASURE!!', PURPLE, true);
+  power += 25000;
+  twin.on = false; twin.charge = 0; twin.fused = false; twin.cool = 1.2;
+}
+
+function violetBlast(x, y) {
+  novas.push({ x, y, t: 0, max: 2.1, k: 1, c: PURPLE, c2: RED });
+  const M = Math.max(W, H);
+  [PURPLE, BLUE, RED, WHITE, PURPLE, RED].forEach((c, i) => ring(x, y, c, M * (1.4 + i * 0.35), 40 - i * 5, 0.8 + i * 0.15));
+  burst(x, y, 450, PURPLE, M * 1.6, 26, 1.5);
+  burst(x, y, 150, BLUE, M * 1.2, 20, 1.2);
+  burst(x, y, 150, RED, M * 1.2, 20, 1.2);
+  flash = 1; shake = 50; speedT = 1.8; speedFocus = { x, y };
+  power += 150000; boom(2.2); callout('ERASED.', PURPLE, true);
+}
+
 function updateTwin(active, dt) {
   const [a, b] = active;
-  const both = a && b && a.g === 'palm' && b.g === 'palm';
+  twin.cool = Math.max(0, twin.cool - dt);
+  dual = !!(a && b && a.g === 'palm' && b.g === 'palm');
+
+  // fused and charged: a fast flick (or pointing a finger) fires it
+  if (twin.on && twin.fused && twin.charge > FUSE_T + 0.25) {
+    let best = null, bs = 0;
+    for (const h of active) { const sp = Math.hypot(h.vx, h.vy); if (sp > bs) { bs = sp; best = h; } }
+    if (best && bs > Math.max(1200, best.hs * 10)) return fireErasure(best.vx, best.vy);
+    const pointer = active.find(h => h.g === 'point');
+    if (pointer) { const p = pointer.pts; return fireErasure(p[8].x - p[5].x, p[8].y - p[5].y); }
+  }
+
   let on = false;
-  if (both) {
+  if (dual && twin.cool <= 0) {
     const hs = (a.hs + b.hs) / 2, d = dist(a.pc, b.pc);
     if (d < hs * 3.8 || (twin.on && d < hs * 4.6)) {
-      on = true; twin.hs = hs;
+      on = true; twin.hs = hs; twin.sep = d;
       twin.x = (a.pc.x + b.pc.x) / 2; twin.y = (a.pc.y + b.pc.y) / 2;
     }
   }
   if (on) {
-    if (!twin.on) { twin.charge = 0; twin.maxed = false; callout('CHARGING...', theme.a); }
+    if (!twin.on) { twin.charge = 0; twin.maxed = false; twin.fused = false; }
     twin.charge = Math.min(3, twin.charge + dt);
-    if (twin.charge >= 2.2 && !twin.maxed) { twin.maxed = true; callout('MAX POWER!', theme.b); shake = Math.max(shake, 8); }
+    if (!twin.fused && twin.charge >= FUSE_T) { // blue + red collide
+      twin.fused = true;
+      ring(twin.x, twin.y, PURPLE, twin.hs * 14, twin.hs * 0.4, 0.5); ring(twin.x, twin.y, WHITE, twin.hs * 18, twin.hs * 0.12, 0.35);
+      burst(twin.x, twin.y, 80, PURPLE, twin.hs * 8, 12, 0.6);
+      flash = Math.max(flash, 0.35); shake = Math.max(shake, 14); boom(0.4);
+      callout('FUSION!', PURPLE);
+    }
+    if (twin.charge >= 2.2 && !twin.maxed) { twin.maxed = true; callout('FLICK IT!', PURPLE); shake = Math.max(shake, 8); }
     for (const h of [a, b]) { // energy streams from palms into the core
-      const c = handColor(h);
+      const c = orbColor(h);
       for (let i = 0; i < 3; i++) {
         const t = 0.3 + Math.random() * 0.4;
         spawn({ x: h.pc.x + rnd(-15, 15), y: h.pc.y + rnd(-15, 15), vx: (twin.x - h.pc.x) / t, vy: (twin.y - h.pc.y) / t,
@@ -476,9 +525,9 @@ function updateTwin(active, dt) {
     power += Math.round(dt * 2500 * (1 + twin.charge));
     speedFocus = { x: twin.x, y: twin.y };
   } else if (twin.on) {
-    if (twin.charge > 0.7) overdrive(twin.x, twin.y, clamp((twin.charge - 0.7) / 2, 0, 1), twin.hs);
-    else burst(twin.x, twin.y, 40, theme.a, 400, 12, 0.6);
-    twin.charge = 0;
+    if (twin.fused) overdrive(twin.x, twin.y, clamp((twin.charge - 0.7) / 2, 0, 1), twin.hs, PURPLE, BLUE);
+    else burst(twin.x, twin.y, 40, PURPLE, 400, 12, 0.6);
+    twin.charge = 0; twin.fused = false;
   }
   twin.on = on;
 }
@@ -547,10 +596,14 @@ function drawBones(st) {
 }
 
 function drawLabel(st) {
-  const txt = twin.on && st.g === 'palm' ? '🙌 TWIN CHARGE' : LABEL[st.g];
+  let txt = LABEL[st.g];
+  if (st.g === 'palm') {
+    if (twin.on) txt = !twin.fused ? '🔵🔴 FUSING...' : twin.charge > FUSE_T + 0.25 ? '🟣 FLICK TO FIRE!' : '🟣 FUSED';
+    else if (dual) txt = st.side === 0 ? '🔵 BLUE • push together' : '🔴 RED • push together';
+  }
   if (!txt) return;
   let extra = '';
-  if (st.g === 'palm' && !twin.on) extra = st.orb >= 1 ? ' • MAX (swipe to throw)' : ` ${Math.round(st.orb * 100)}%`;
+  if (st.g === 'palm' && !twin.on && !dual) extra = st.orb >= 1 ? ' • MAX (swipe to throw)' : ` ${Math.round(st.orb * 100)}%`;
   if (st.g === 'fist') extra = st.fc >= 1 ? ' • MAX (open hand!)' : ` ${Math.round(st.fc * 100)}%`;
   const s = txt + extra, x = st.pts[0].x, y = st.pts[0].y + st.hs * 0.45;
   cx.font = '700 14px system-ui, sans-serif'; const w = cx.measureText(s).width + 18;
@@ -632,12 +685,33 @@ function frame(now) {
     if (h.g === 'pinch') { noise = Math.max(noise, 0.35); nfreq = 4200; }
   }
   if (twin.on) { hum = 1; pitch = 0.3 + twin.charge * 0.35; noise = Math.max(noise, 0.2 + twin.charge * 0.1); nfreq = 1200; }
+  if (voids.length) { act = 1; hum = 1; pitch = 1; noise = 0.6; nfreq = 600; }
   audioSet(A.on ? hum : 0, pitch, A.on ? noise : 0, nfreq);
 
   // --- dramatic dimming (drawn under effects) ---
   dim = lerp(dim, 0.12 + act * 0.42, 1 - Math.pow(0.02, dt));
   cx.globalCompositeOperation = 'source-over';
   cx.fillStyle = `rgba(4,0,14,${dim})`; cx.fillRect(-40, -40, W + 80, H + 80);
+
+  // the path the erasure sphere tore through: a dark scar with a violet rim
+  for (let i = scars.length - 1; i >= 0; i--) {
+    const sc = scars[i]; if (!sc.alive) sc.fade += dt;
+    const a = sc.alive ? 1 : 1 - sc.fade / 1.6; if (a <= 0) { scars.splice(i, 1); continue; }
+    // drawn opaque on its own layer first, so overlapping strokes don't show seams
+    if (!scarLayer) scarLayer = document.createElement('canvas');
+    if (scarLayer.width !== cv.width || scarLayer.height !== cv.height) { scarLayer.width = cv.width; scarLayer.height = cv.height; }
+    const sx2 = scarLayer.getContext('2d');
+    sx2.setTransform(DPR, 0, 0, DPR, 0, 0); sx2.clearRect(0, 0, W, H); sx2.lineCap = 'round'; sx2.lineJoin = 'round';
+    for (const [wk, col] of [[2.15, rgba(mixc(PURPLE, WHITE, 0.2), 1)], [1.85, rgba(PURPLE, 1)], [1.6, 'rgb(6,0,16)']]) {
+      sx2.strokeStyle = col;
+      for (let j = 1; j < sc.pts.length; j++) {
+        const p0 = sc.pts[j - 1], p1 = sc.pts[j];
+        sx2.lineWidth = p1.r * wk; sx2.beginPath(); sx2.moveTo(p0.x, p0.y); sx2.lineTo(p1.x, p1.y); sx2.stroke();
+      }
+    }
+    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 0.9 * a; cx.drawImage(scarLayer, 0, 0); cx.restore();
+  }
+  cx.globalCompositeOperation = 'source-over';
 
   // speed lines
   speedK = Math.max(speedT > 0 ? Math.min(1, speedT) : 0, twin.on ? clamp((twin.charge - 0.6) / 1.5, 0, 0.8) : 0);
@@ -650,7 +724,7 @@ function frame(now) {
   // hand-anchored effects
   for (const h of active) {
     const c = handColor(h);
-    if (h.g === 'palm' && !twin.on && h.orb > 0) drawOrb(h.pc.x, h.pc.y, h.hs * (0.35 + h.orb * 0.55) * rnd(0.97, 1.03), c, h.spin);
+    if (h.g === 'palm' && !twin.on && h.orb > 0) drawOrb(h.pc.x, h.pc.y, h.hs * (0.35 + h.orb * 0.55) * rnd(0.97, 1.03), orbColor(h), h.spin);
     if (h.g === 'fist') {
       glow(h.pc.x, h.pc.y, h.hs * (1.6 + h.fc * 1.2) * rnd(0.95, 1.05), c, 0.35 + h.fc * 0.4);
       cx.strokeStyle = rgba(mixc(c, WHITE, 0.5), 0.8); cx.lineWidth = 4; cx.lineCap = 'round';
@@ -667,12 +741,50 @@ function frame(now) {
     callout('CHAIN LIGHTNING!', c);
   }
   if (twin.on) {
-    const r = twin.hs * (0.6 + Math.min(twin.charge, 2.4) * 0.6) * rnd(0.95, 1.05);
-    glow(twin.x, twin.y, r * 4, theme.b, 0.5);
-    drawOrb(twin.x, twin.y, r, theme.a, now / 250);
-    if (Math.random() < 0.3 + twin.charge * 0.2) {
-      const a = Math.random() * 6.283; addBolt(twin.x, twin.y, twin.x + Math.cos(a) * r * 2.2, twin.y + Math.sin(a) * r * 2.2, mixc(theme.b, WHITE, 0.4), 1, 0.08);
+    const hs = twin.hs;
+    if (!twin.fused) { // blue and red spiral into each other
+      const k = clamp(twin.charge / FUSE_T, 0, 1), ang = twin.charge * 10, rad = (1 - k * k) * twin.sep / 2, r = hs * 0.6;
+      const bx = twin.x - Math.cos(ang) * rad, by = twin.y - Math.sin(ang) * rad, rx = twin.x + Math.cos(ang) * rad, ry = twin.y + Math.sin(ang) * rad;
+      drawOrb(bx, by, r, BLUE, now / 180); drawOrb(rx, ry, r, RED, now / 180);
+      if (Math.random() < 0.5) addBolt(bx, by, rx, ry, mixc(PURPLE, WHITE, 0.4), 0.9, 0.06);
+    } else {
+      const r = hs * (0.75 + Math.min(twin.charge - FUSE_T, 2) * 0.45) * rnd(0.95, 1.05), sp = now / 200;
+      glow(twin.x, twin.y, r * 4.5, PURPLE, 0.55);
+      drawOrb(twin.x, twin.y, r, PURPLE, sp);
+      cx.lineCap = 'round'; cx.lineWidth = Math.max(2, r * 0.1);
+      for (const [c, o] of [[BLUE, 0], [RED, Math.PI]]) { // blue + red still swirling inside
+        cx.strokeStyle = rgba(mixc(c, WHITE, 0.3), 0.85);
+        cx.beginPath(); cx.arc(twin.x, twin.y, r * 1.15, sp * 2 + o, sp * 2 + o + 1.8); cx.stroke();
+      }
+      if (Math.random() < 0.35 + twin.charge * 0.15) {
+        const a = Math.random() * 6.283, c = Math.random() < 0.5 ? BLUE : RED;
+        addBolt(twin.x, twin.y, twin.x + Math.cos(a) * r * 2.3, twin.y + Math.sin(a) * r * 2.3, mixc(c, WHITE, 0.35), 1, 0.08);
+      }
     }
+  }
+
+  // violet erasure: slow ominous start, then it rips across the screen
+  for (let i = voids.length - 1; i >= 0; i--) {
+    const v = voids[i]; v.t += dt;
+    if (!v.scar) { v.scar = { pts: [], alive: true, fade: 0 }; scars.push(v.scar); }
+    v.v = Math.min(1700, v.v + dt * (v.t < 0.45 ? 250 : 2200));
+    v.r = lerp(v.r, v.R, 1 - Math.pow(0.04, dt));
+    v.x += v.dx * v.v * dt; v.y += v.dy * v.v * dt;
+    v.scar.pts.push({ x: v.x, y: v.y, r: v.r });
+    shake = Math.max(shake, 12);
+    glow(v.x, v.y, v.r * 3.5, PURPLE, 0.7);
+    drawOrb(v.x, v.y, v.r, PURPLE, now / 90);
+    for (let j = 0; j < 2; j++) { // red + blue lightning crawling over it
+      const a = Math.random() * 6.283, c = Math.random() < 0.5 ? BLUE : RED;
+      addBolt(v.x + Math.cos(a) * v.r * 0.5, v.y + Math.sin(a) * v.r * 0.5, v.x + Math.cos(a) * v.r * 1.6, v.y + Math.sin(a) * v.r * 1.6, mixc(c, WHITE, 0.3), 1.2, 0.07);
+    }
+    for (let j = 0; j < 6; j++) { // debris getting sucked in
+      const a = Math.random() * 6.283, R = v.r * rnd(1.6, 2.6);
+      spawn({ x: v.x + Math.cos(a) * R, y: v.y + Math.sin(a) * R, vx: -Math.cos(a) * R * 3 + v.dx * v.v, vy: -Math.sin(a) * R * 3 + v.dy * v.v, life: 0.3, size: rnd(6, 12), c: Math.random() < 0.5 ? PURPLE : WHITE });
+    }
+    if (Math.random() < 0.3) ring(v.x, v.y, PURPLE, v.r * 4, 6, 0.35, v.r);
+    const out = v.x < -v.r || v.x > W + v.r || v.y < -v.r || v.y > H + v.r;
+    if (out || v.t > 3) { violetBlast(clamp(v.x, 0, W), clamp(v.y, 0, H)); v.scar.alive = false; voids.splice(i, 1); }
   }
 
   // comets (thrown orbs)
