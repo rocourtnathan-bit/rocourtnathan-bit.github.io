@@ -95,6 +95,23 @@
   #shop .starts button { background: rgba(255,255,255,.12); color: #fff; padding: 5px 12px; }
   #shop .starts button.sel { background: linear-gradient(180deg, #ffe27a, #ffb52e); color: #241500; }
   #shop .starts small { color: #8a83ab; }
+  #net { position: absolute; top: 44px; left: 290px; font: 700 12px system-ui, sans-serif; color: #ffb8ea; text-shadow: 0 1px 0 #000; white-space: nowrap; }
+  #mpBox { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4,0,14,.72); pointer-events: auto; z-index: 9; backdrop-filter: blur(4px); }
+  #mpIn { width: min(460px, 92vw); background: linear-gradient(180deg, #2a0d3a, #0c0620); border: 1px solid rgba(255,120,220,.4); border-radius: 20px; padding: 18px 22px; text-align: center; box-shadow: 0 0 60px rgba(255,90,200,.3); }
+  #mpIn h2 { margin: 0 0 12px; font: italic 900 28px Impact, "Arial Black", sans-serif; letter-spacing: 1px; }
+  #mpIn label { display: block; font-size: 14px; color: #d8c8f0; margin-bottom: 12px; }
+  #mpIn input { font: 700 16px system-ui, sans-serif; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.4); color: #fff; }
+  #mpIn #mpCode { text-transform: uppercase; letter-spacing: 3px; width: 120px; text-align: center; }
+  #mpIn .row { display: flex; gap: 8px; justify-content: center; }
+  #mpIn #mpLink { flex: 1; font-size: 12px; }
+  #mpIn button { cursor: pointer; border: 0; border-radius: 999px; padding: 8px 16px; font: 700 14px system-ui, sans-serif; color: #241500; background: linear-gradient(180deg, #ffe27a, #ffb52e); }
+  #mpIn button.big { font-size: 18px; padding: 12px 26px; }
+  #mpIn button.ghost { background: rgba(255,255,255,.12); color: #fff; }
+  #mpIn .code { font: italic 900 22px Impact, "Arial Black", sans-serif; letter-spacing: 2px; }
+  #mpIn .code b { color: #ff8ee0; font-size: 34px; letter-spacing: 6px; }
+  #mpIn p { color: #c9b8e6; font-size: 14px; margin: 10px 0 6px; }
+  #mpIn p.small { font-size: 12px; color: #9a8fbf; }
+  #mpIn .go { display: block; margin: 12px auto 0; font: italic 900 20px Impact, "Arial Black", sans-serif; padding: 10px 30px; background: linear-gradient(90deg, #3cf, #a5f, #f5c); color: #fff; }
   #shop .go { display: block; margin: 16px auto 0; font: italic 900 22px Impact, "Arial Black", sans-serif; letter-spacing: 1px; padding: 12px 34px;
     background: linear-gradient(90deg, #3cf, #a5f, #f5c); color: #fff; box-shadow: 0 0 24px rgba(170,90,255,.6); }
   @media (max-width: 640px) { #book { font-size: 11px; right: 12px; bottom: 100px; max-width: none; } #buttons { left: 12px; flex-wrap: wrap; justify-content: flex-end; } #buttons button { width: 38px; height: 38px; font-size: 17px; } #modes { top: 52px; font-size: 14px; } #guide { font-size: 11px; line-height: 1.45; right: 12px; bottom: 66px; } .moves { grid-template-columns: repeat(2, auto); } }
@@ -111,7 +128,7 @@
     <div>✋ <b>Spirit Orb</b></div><div>☝️ <b>Piercing Ray</b></div><div>✌️ <b>Flame Fang</b></div>
     <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🤘 <b>Glacier Spikes</b></div>
     <div>🖖 <b>Mirage Step</b></div><div>👍 <b>Aegis Barrier</b></div><div>✌️⏳ <b>Fire Dragon</b></div><div>🔵🔴 <b>Violet Erasure</b></div><div>✊✊ <b>Limit Break</b></div>
-    <div>✌️✌️ <b>Zone: Starfall</b></div><div>☝️☝️ <b>Beam Clash</b></div><div>🌍 <b>Monster World</b></div><div>🔮 <b>Sorcery</b></div>
+    <div>✌️✌️ <b>Zone: Starfall</b></div><div>☝️☝️ <b>Beam Clash</b></div><div>🌍 <b>Monster World</b></div><div>🔮 <b>Sorcery</b></div><div>👥 <b>Co-op</b></div>
   </div>
   <button id="go">AWAKEN ⚡</button>
   <div id="status"></div>
@@ -154,6 +171,7 @@
     🌍 <b>Monster World</b>: stop the monsters before they reach you • 🎯 <b>Training</b><br>
     🔮 <b>Sorcery</b>: draw glyphs in the air with your finger to cast spells<br>
     🔋 <b>Mana</b>: every power uses some. Run out and you're exhausted until it refills. Rest to refill faster<br>
+    👥 <b>Multiplayer</b>: make a room, send your friend the link, fight together. Hit the same monster at once: <b>DUO STRIKE</b><br>
     🛒 <b>Shop</b>: earn 🪙 in Monster World. Buy upgrades and new powers. Finish 📜 quests for bonus coins
   </div>
   <div id="buttons">
@@ -164,6 +182,7 @@
     <button id="bWorld" title="Monster World (W)">🌍</button>
     <button id="bSorc" title="Sorcery: draw glyphs to cast spells (Q)">🔮</button>
     <button id="bShop" title="Shop: upgrades and powers (B)">🛒</button>
+    <button id="bNet" title="Play with a friend (P)">👥</button>
     <button id="bTrain" title="Training targets (T)">🎯</button>
     <button id="bGlow" title="Glow quality: turn off if it's laggy (G)">✨</button>
     <button id="bSnap" title="Save a screenshot (S)">📸</button>
@@ -172,6 +191,8 @@
   </div>
   <div id="toast"></div>
   <div id="shop"></div>
+  <div id="net"></div>
+  <div id="mpBox"><div id="mpIn" class="box"></div></div>
   <div id="hint"></div>
 </div>
 
@@ -248,7 +269,7 @@ let showBones = true, showGuide = true;
 
 function spawn(p) {
   if (parts.length >= MAXP) return;
-  p.max = p.life; p.drag ??= 0; p.grav ??= 0; p.kind ??= 'glow';
+  p.max = p.life; p.drag ??= 0; p.grav ??= 0; p.kind ??= 'glow'; if (COSMETIC) p.remote = true;
   parts.push(p);
 }
 function burst(x, y, n, c, speed, size = 10, life = 0.8) {
@@ -554,6 +575,7 @@ function gestureChanged(st, from, to) {
 
 function shockwave(st, k) {
   const c = handColor(st), { x, y } = st.pc, hs = st.hs;
+  netFx('shock', [q3(x / W), q3(y / H), q3(k), q3(hs / Math.min(W, H))]);
   ring(x, y, mixc(c, WHITE, 0.5), hs * 18, hs * 0.35, 0.6);
   ring(x, y, c, hs * 12, hs * 0.6, 0.8);
   ring(x, y, WHITE, hs * 24, hs * 0.12, 0.45);
@@ -590,6 +612,7 @@ function updateHand(st, dt, now) {
     if (!dual && st.orb > 0.45 && st.cool <= 0 && st.gT > 0.25 && speed > Math.max(1100, hs * 9) && spend(10)) {
       const v = Math.max(speed * 1.3, 1700);
       comets.push({ x: st.pc.x, y: st.pc.y, vx: st.vx / speed * v, vy: st.vy / speed * v, r, c, life: 3 });
+      netFx('comet', [q3(st.pc.x / W), q3(st.pc.y / H), q3(st.vx / speed * v / W), q3(st.vy / speed * v / H), q3(r / Math.min(W, H))]);
       st.orb = 0; st.cool = 0.7; whoosh(); callout('COMET ORB!', c);
       addPower(1200);
     }
@@ -719,6 +742,7 @@ function overdrive(x, y, k, hs, c = theme.a, c2 = theme.b) {
 
 function fireErasure(dx, dy) {
   const L = Math.hypot(dx, dy) || 1, { x, y, hs } = twin;
+  netFx('erasure', [q3(x / W), q3(y / H), q3(dx / L), q3(dy / L), q3(hs / Math.min(W, H))]);
   voids.push({ x, y, dx: dx / L, dy: dy / L, v: 220, r: hs * 1.1, R: Math.max(hs * 3, Math.min(W, H) * 0.3), t: 0, trail: [] });
   ring(x, y, PURPLE, hs * 22, hs * 0.5, 0.6); ring(x, y, WHITE, hs * 30, hs * 0.15, 0.4);
   burst(x, y, 120, PURPLE, hs * 12, 14, 0.8);
@@ -943,7 +967,7 @@ function drawCallouts(dt) {
 
 // ---------- power & ranks ----------
 // gains scale with how strong you already are, so the number snowballs
-function addPower(n) { power += n * (1 + power / 250000); }
+function addPower(n) { if (!COSMETIC) power += n * (1 + power / 250000); }
 const RANKS = [[0, 'ROOKIE'], [25e3, 'FIGHTER'], [1e5, 'ELITE'], [5e5, 'HERO'], [3e6, 'LEGEND'], [3e7, 'MYTHIC'],
   [1e9, 'GODLIKE'], [1e12, '1,000,000,000,000× BETTER']];
 let rankI = 0;
@@ -972,7 +996,7 @@ let clashAt = null;
 
 function limitBreak(active) {
   const x = active.reduce((s, h) => s + h.pc.x, 0) / active.length, y = active.reduce((s, h) => s + h.pc.y, 0) / active.length;
-  boostT = 12; impactT = 0.16;
+  boostT = 12; impactT = 0.16; netFx('limit', [q3(x / W), q3(y / H)]);
   resetTwin(); twin.block = true; // opening both hands here must NOT start the purple
   const M = Math.max(W, H);
   [GOLD, WHITE, GOLD, [255, 120, 40]].forEach((c, i) => ring(x, y, c, M * (1 + i * 0.3), 30 - i * 5, 0.7 + i * 0.12));
@@ -983,6 +1007,7 @@ function limitBreak(active) {
 }
 
 function zoneStart(x, y) {
+  netFx('zone', [q3(x / W), q3(y / H)]); zone.remote = COSMETIC;
   zone.on = true; zone.t = 0; zone.x = x; zone.y = y; zone.metT = 0.8;
   stars.length = 0;
   for (let i = 0; i < 160; i++) stars.push({ a: Math.random() * 6.283, r: rnd(0, Math.max(W, H)), v: rnd(0.3, 1) });
@@ -1029,7 +1054,7 @@ function updateCombos(active, dt) {
       zone.metT = rnd(0.35, 0.8);
       const tx = rnd(W * 0.1, W * 0.9), ty = rnd(H * 0.3, H * 0.85), sx = tx + rnd(-0.6, 0.6) * H, sy = -60;
       const L = Math.hypot(tx - sx, ty - sy), v = rnd(1300, 1900);
-      meteors.push({ x: sx, y: sy, vx: (tx - sx) / L * v, vy: (ty - sy) / L * v, tx, ty, r: rnd(14, 26) });
+      meteors.push({ x: sx, y: sy, vx: (tx - sx) / L * v, vy: (ty - sy) / L * v, tx, ty, r: rnd(14, 26), remote: zone.remote });
     }
     if (zone.t > zone.len) { zone.on = false; callout('ZONE CLOSED', STAR); }
   }
@@ -1101,13 +1126,17 @@ function spawnTarget() {
     big, rot: rnd(0, 6), vx: rnd(-50, 50), vy: rnd(-30, 30), t: 0, hit: 0, queue: [], c: big ? GOLD : [120, 230, 255] });
 }
 function damage(t, amt) {
+  if (COSMETIC) return;
   if (t.type && world.on) { // monsters: your upgrades apply
     amt *= dmgMul();
     if (Math.random() < 0.05 * lvl('crit')) { amt *= 3; if (amt > 1.5 && !(t.critT > 0)) { t.critT = 0.4; pops.push({ x: t.x + rnd(-20, 20), y: t.y - t.r, text: 'CRIT!', t: 0, c: [255, 90, 60] }); } }
   }
+  if (t.type && world.on && netGuest()) { net.dmg[t.id] = Math.round(((net.dmg[t.id] || 0) + amt) * 100) / 100; } // the host applies it
+  else if (t.type && world.on && coop()) duoCheck(t, 'hostHitT');
   t.hp -= amt; t.hit = 1;
 }
 function areaDamage(x, y, R, amt, speed = 1800) {
+  if (COSMETIC) return;
   const pool = [...(train.on ? train.targets : []), ...(world.on ? world.foes : [])];
   for (const t of pool) { const d = Math.hypot(t.x - x, t.y - y); if (d < R + t.r) t.queue.push({ in: d / speed, amt }); }
 }
@@ -1166,10 +1195,10 @@ function hitCheck(t, active, dt) {
   }
   if (twin.on && dist(t, twin) < t.r + twin.hs * 1.5) damage(t, dt * 4);
   if (dragon.on) for (let i = 0; i < DRAGON_N; i += 3) if (dist(t, dragon.segs[i]) < t.r + dragonSize(i)) { damage(t, dt * (i < 3 ? 10 : 3)); break; }
-  for (const m of comets) if (dist(t, m) < t.r + m.r) { damage(t, dt * 30); }
-  for (const v of voids) if (dist(t, v) < t.r + v.r) damage(t, dt * 80);
+  for (const m of comets) if (!m.remote && dist(t, m) < t.r + m.r) { damage(t, dt * 30); }
+  for (const v of voids) if (!v.remote && dist(t, v) < t.r + v.r) damage(t, dt * 80);
   for (const p of parts) {
-    if (p.kind !== 'fire' && p.kind !== 'shard') continue;
+    if ((p.kind !== 'fire' && p.kind !== 'shard') || p.remote) continue;
     const dx = p.x - t.x, dy = p.y - t.y;
     if (dx * dx + dy * dy < t.r * t.r) { damage(t, p.kind === 'fire' ? 0.03 : 0.25); if (p.kind === 'shard') p.life = 0; }
   }
@@ -1355,6 +1384,7 @@ function finishInk(st) {
 }
 
 function castSpell(id, pts, st) {
+  netFx('spell', { id, pts: resample(pts, 24).map(q => [q3(q.x / W), q3(q.y / H)]), hs: q3(st.hs / Math.min(W, H)) });
   const sp = SPELLS[id], c = sp.c, b = bbox(pts), x = b.x0 + b.w / 2, y = b.y0 + b.h / 2, R = Math.max(b.w, b.h) / 2;
   const M = Math.max(W, H), foes = spellTargets();
   magicCircle(x, y, Math.max(R, 70), c, sp.sides);
@@ -1371,7 +1401,7 @@ function castSpell(id, pts, st) {
       const t = foes.length ? foes.slice().sort((p, q) => dist(p, { x, y }) - dist(q, { x, y }))[i % foes.length] : null;
       const tx = t ? t.x : x + rnd(-W * 0.3, W * 0.3), ty = t ? t.y : clamp(y + rnd(-60, 160), H * 0.3, H * 0.9);
       const v = rnd(1300, 1700), vx = rnd(-0.45, 0.45) * v, vy = v, T = 0.35 + i * 0.16;
-      meteors.push({ x: tx - vx * T, y: ty - vy * T, vx, vy, tx, ty, r: rnd(16, 24), c, dmg: 5 });
+      meteors.push({ x: tx - vx * T, y: ty - vy * T, vx, vy, tx, ty, r: rnd(16, 24), c, dmg: 5, remote: COSMETIC });
     }
     whoosh(); shake = Math.max(shake, 8);
   } else if (id === 'frost') {
@@ -1389,7 +1419,7 @@ function castSpell(id, pts, st) {
     flash = Math.max(flash, 0.6); shake = Math.max(shake, 24); boom(1); zap(); impactT = Math.max(impactT, 0.08);
   } else if (id === 'slash') {
     const a = pts[0], z = pts[pts.length - 1], L = dist(a, z) || 1;
-    sorc.slashes.push({ x: a.x, y: a.y, dx: (z.x - a.x) / L, dy: (z.y - a.y) / L, v: 2300, len: Math.max(L * 0.35, st.hs * 1.8), hit: new Set(), c, t: 0 });
+    sorc.slashes.push({ x: a.x, y: a.y, dx: (z.x - a.x) / L, dy: (z.y - a.y) / L, v: 2300, len: Math.max(L * 0.35, st.hs * 1.8), hit: new Set(), c, t: 0, remote: COSMETIC });
     whoosh(); shake = Math.max(shake, 8);
   } else if (id === 'heal') {
     if (world.on && !world.over) { const add = Math.min(35, world.maxHp - world.hp); world.hp += add; pops.push({ x: W / 2, y: 100, text: '+' + Math.round(add) + ' HP', t: 0, c }); }
@@ -1403,7 +1433,7 @@ function castSpell(id, pts, st) {
     for (let i = 0; i < 10; i++) {
       const t = foes.length ? foes[i % foes.length] : null, tx = t ? t.x : rnd(W * 0.1, W * 0.9), ty = t ? t.y : rnd(H * 0.4, H * 0.9);
       const v = 1800, vx = rnd(-0.3, 0.3) * v, T = 0.5 + i * 0.1;
-      meteors.push({ x: tx - vx * T, y: ty - v * T, vx, vy: v, tx, ty, r: rnd(18, 28), c: GOLD, dmg: 4 });
+      meteors.push({ x: tx - vx * T, y: ty - v * T, vx, vy: v, tx, ty, r: rnd(18, 28), c: GOLD, dmg: 4, remote: COSMETIC });
     }
     flash = 0.85; shake = 34; impactT = Math.max(impactT, 0.16); speedT = 1.3; speedFocus = { x, y };
     boom(1.8); areaDamage(x, y, M * 2, 14, 2200);
@@ -1416,7 +1446,7 @@ function updateSorcery(active, dt) {
   // crescent slashes fly along the line you drew
   for (let i = sorc.slashes.length - 1; i >= 0; i--) {
     const s = sorc.slashes[i]; s.t += dt; s.x += s.dx * s.v * dt; s.y += s.dy * s.v * dt;
-    for (const t of spellTargets()) if (!s.hit.has(t) && dist(t, s) < t.r + s.len) { s.hit.add(t); damage(t, 6); burst(t.x, t.y, 40, s.c, 700, 10, 0.5); boom(0.3); }
+    if (!s.remote) for (const t of spellTargets()) if (!s.hit.has(t) && dist(t, s) < t.r + s.len) { s.hit.add(t); damage(t, 6); burst(t.x, t.y, 40, s.c, 700, 10, 0.5); boom(0.3); }
     if (s.x < -s.len || s.x > W + s.len || s.y < -s.len || s.y > H + s.len || s.t > 2) sorc.slashes.splice(i, 1);
   }
 }
@@ -1626,7 +1656,7 @@ function openShop(on = !shop.open) {
   updateBook();
   shop.open = on; $('#shop').style.display = on ? 'flex' : 'none';
   if (on) renderShop();
-  else if (world.over) startWorld();
+  else if (world.over) { if (netGuest()) toast('👥 Waiting for ' + (hostPeer()?.n || 'the host') + ' to start the next run'); else startWorld(); }
 }
 function shopClick(e) {
   const b = e.target.closest('button'); if (!b) return;
@@ -1658,13 +1688,14 @@ function startWorld() {
   world.wave = (world.startAt || 1) - 1; world.toSpawn = 0; world.nextT = 2; world.introT = 0;
   world.runCoins = 0; world.combo = 0; world.comboT = 9; world.overT = 0; world.shopShown = false;
   fillQuests(); $('#quests').style.display = 'block'; updateBook();
+  showGuide = false; $('#guide').classList.add('hidden'); $('#book').classList.toggle('hidden', !sorc.on);
   toast('Kill monsters for 🪙 coins. Spend them in the 🛒 shop (B)');
   callout('MONSTER WORLD', [255, 120, 90], true);
 }
 function startWave(n) {
   world.wave = n; world.hitThisWave = false; questEvent('wave', n);
   const boss = n % 5 === 0;
-  world.toSpawn = boss ? 1 + n : 3 + n * 2;
+  world.toSpawn = Math.round((boss ? 1 + n : 3 + n * 2) * (coop() ? 1.5 : 1)); // and more of them
   world.spawnT = boss ? 0.5 : 1;
   world.bossQueued = boss;
   callout(boss ? 'BOSS: ABYSS EYE' : 'WAVE ' + n, boss ? [255, 70, 90] : [255, 200, 90], true);
@@ -1678,9 +1709,10 @@ function pickFoe(n) {
 }
 function spawnFoe(type, from) {
   const D = FOES[type], scale = 1 + (world.wave - 1) * 0.08;
-  const f = { type, z: 1, lane: rnd(-0.85, 0.85), hp: D.hp * (type === 'orb' ? 1 : scale), max: 0, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10 };
+  const f = { id: rid(), type, z: 1, lane: rnd(-0.85, 0.85), hp: D.hp * (type === 'orb' ? 1 : scale), max: 0, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10 };
   if (from) { f.z = from.z - 0.02; f.lane = from.lane; }
   if (type !== 'orb' && type !== 'boss' && world.wave >= 3 && Math.random() < 0.08) { f.elite = true; f.hp *= 3; } // golden: tough, 5x coins
+  if (type !== 'orb' && coop()) f.hp *= 1.3; // a team fights tougher monsters
   f.max = f.hp;
   world.foes.push(f);
   return f;
@@ -1697,6 +1729,7 @@ function project(f) {
 }
 function hurtPlayer(dmg) {
   if (world.over) return;
+  if (coop()) netSend('hurt', { id: net.id });
   world.hp -= dmg; world.hurtT = 0.6; world.hitThisWave = true; shake = Math.max(shake, 18); boom(0.35);
   if (world.hp <= 0) {
     world.hp = 0; world.over = true; world.reviveT = 0;
@@ -1705,6 +1738,7 @@ function hurtPlayer(dmg) {
   }
 }
 function killFoe(f) {
+  if (coop() && amHost()) netSend('k', { id: net.id, i: f.id }); // everyone sees it die and gets the coins
   const D = FOES[f.type];
   burst(f.x, f.y, f.type === 'boss' ? 300 : 50, D.c, f.type === 'boss' ? 1600 : 700, f.type === 'boss' ? 22 : 12, 0.8);
   for (let i = 0; i < (f.type === 'orb' ? 4 : 12); i++) { const a = Math.random() * 6.283, s = rnd(300, 800); spawn({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, size: rnd(10, 18) * f.s, c: D.c, kind: 'shard', drag: 1.5, grav: 700 }); }
@@ -1727,7 +1761,9 @@ function killFoe(f) {
   }
 }
 function updateWorld(active, dt) {
-  if (!world.on || shop.open) return; // the shop pauses the fight
+  if (!world.on) return;
+  if (netGuest()) return updateWorldGuest(active, dt);
+  if (shop.open && !coop()) return; // the shop pauses the fight (solo only)
   world.comboT += dt;
   world.hurtT = Math.max(0, world.hurtT - dt);
   if (world.over) { // hold a fist to fight again
@@ -1967,6 +2003,7 @@ function drawWorldHUD(now) {
 const dragon = { on: false, t: 0, len: 9, segs: [], vx: 0, vy: 0, owner: null };
 const DRAGON_N = 36;
 function summonDragon(st) {
+  netFx('dragon', []);
   const p = st.pts[8];
   Object.assign(dragon, { on: true, t: 0, owner: st.key, vx: 0, vy: -700, segs: Array.from({ length: DRAGON_N }, (_, i) => ({ x: p.x, y: p.y + i * 2 })) });
   ring(p.x, p.y, [255, 160, 60], st.hs * 18, st.hs * 0.4, 0.6); burst(p.x, p.y, 120, [255, 150, 40], st.hs * 10, 16, 0.8);
@@ -2053,7 +2090,11 @@ function drawShield(sh, c, now) {
   cx.strokeStyle = rgba(GOLD, 0.9); cx.lineWidth = 5; cx.beginPath(); cx.arc(x, y, r + 9, -Math.PI / 2, -Math.PI / 2 + shieldE * 6.283); cx.stroke(); // energy left
 }
 function shieldBlock(dmg) { // a hit lands on the barrier instead of you
-  const h = [...hands.values()].find(q => q.shield && performance.now() - q.seen < 250);
+  let h = [...hands.values()].find(q => q.shield && performance.now() - q.seen < 250);
+  if (!h) { // a friend's barrier protects the team too
+    const fh = livePeers().flatMap(p => p.hands).find(q => q.g === 'thumb');
+    if (fh) { const pc = palmCenter(fh.pts), hs = Math.max(30, dist(fh.pts[0], fh.pts[9])); h = { shield: { x: pc.x, y: pc.y - hs * 0.4, r: hs * 2.8 } }; }
+  }
   if (!h || shieldE < 0.08) return false;
   shieldE = Math.max(0, shieldE - dmg / 70 / (1 + 0.25 * lvl('aegis'))); questEvent('block');
   ring(h.shield.x, h.shield.y, [150, 230, 255], h.shield.r * 4, 10, 0.4, h.shield.r * 0.3);
@@ -2145,6 +2186,257 @@ function coach(active, dt) {
   }
   if (h !== curHint) { curHint = h; const el = $('#hint'); if (h) el.textContent = h; el.style.opacity = h ? 1 : 0; }
 }
+
+// ---------- MULTIPLAYER: Supabase Realtime broadcast (no database tables, no extra library) ----------
+// Everyone in a room sees each other's hands and powers. One player (the first to join) runs the
+// monsters; the others send their hits to that "host". If the host leaves, the next player takes over.
+const SB_WS = 'wss://qhmxbjpmjjwrqfjiofmt.supabase.co/realtime/v1/websocket', SB_KEY = 'sb_publishable_LwJkkP88tM2Kxq_JMeA_uQ_HtMdUR4K';
+const PEER_C = [[255, 90, 200], [90, 255, 160], [255, 190, 60]];
+const rid = () => Math.random().toString(36).slice(2, 8);
+const net = { ws: null, room: '', open: false, ref: 1, hbT: 0, sendT: 0, retry: 0, id: rid(), joined: 0,
+  name: localStorage.getItem('ap_name') || 'Player ' + Math.floor(Math.random() * 90 + 10), peers: new Map(), dmg: {}, wantRoom: '' };
+let COSMETIC = false; // true while replaying a friend's move: visuals only, their own game does the damage
+const cosmetic = f => { const o = COSMETIC; COSMETIC = true; try { f(); } finally { COSMETIC = o; } };
+const livePeers = () => [...net.peers.values()].filter(p => performance.now() - p.seen < 4000);
+const coop = () => net.open && livePeers().length > 0;
+function amHost() { // the earliest to join runs the monsters
+  if (!coop()) return true;
+  return livePeers().every(p => p.j > net.joined || (p.j === net.joined && p.id > net.id));
+}
+const netGuest = () => coop() && !amHost();
+const hostPeer = () => livePeers().sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1))[0];
+
+function netJoin(room) {
+  room = room.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  if (!room) return;
+  netLeave(true);
+  net.room = room; net.wantRoom = room; net.joined = Date.now(); net.peers.clear();
+  const ws = new WebSocket(`${SB_WS}?apikey=${SB_KEY}&vsn=1.0.0`); net.ws = ws;
+  ws.onopen = () => ws.send(JSON.stringify({ topic: 'realtime:ap-' + room, event: 'phx_join', ref: String(net.ref++),
+    payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: false } } }));
+  ws.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.event === 'phx_reply' && m.payload?.status === 'ok' && !net.open && m.topic !== 'phoenix') {
+      net.open = true; net.retry = 0; toast('👥 Joined room ' + room); renderNet();
+    } else if (m.event === 'broadcast') onNet(m.payload.event, m.payload.payload);
+  };
+  ws.onclose = () => {
+    const was = net.open; net.open = false; renderNet();
+    if (net.wantRoom === room && net.ws === ws) { // dropped: reconnect (keep our place in line)
+      const j = net.joined; setTimeout(() => { if (net.wantRoom === room && net.ws === ws) { netJoin(room); net.joined = j; } }, Math.min(8000, 1000 * 2 ** net.retry++));
+      if (was) toast('👥 Connection lost, reconnecting…');
+    }
+  };
+  ws.onerror = () => {};
+  const u = new URL(location); u.searchParams.set('room', room); history.replaceState(null, '', u);
+  renderNet();
+}
+function netLeave(quiet) {
+  net.wantRoom = '';
+  if (net.ws) { try { net.ws.close(); } catch {} }
+  net.ws = null; net.open = false; net.room = ''; net.peers.clear();
+  if (!quiet) { const u = new URL(location); u.searchParams.delete('room'); history.replaceState(null, '', u); toast('👥 Left the room'); }
+  renderNet();
+}
+function netSend(event, payload) {
+  if (!net.open || net.ws?.readyState !== 1) return;
+  net.ws.send(JSON.stringify({ topic: 'realtime:ap-' + net.room, event: 'broadcast', ref: String(net.ref++), payload: { type: 'broadcast', event, payload } }));
+}
+// a big move happened on my screen: tell the others so they see it too
+function netFx(k, a) { if (!COSMETIC && coop()) netSend('fx', { k, a, from: net.id }); }
+
+const q3 = v => Math.round(v * 1000) / 1000;
+function netTick(dt, active) {
+  if (!net.ws) return;
+  if ((net.hbT -= dt) <= 0 && net.ws.readyState === 1) { net.hbT = 25; net.ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(net.ref++) })); }
+  // drop players we haven't heard from
+  for (const [id, p] of net.peers) if (performance.now() - p.seen > 4500) { net.peers.delete(id); toast('👥 ' + p.n + ' left'); renderNet(); }
+  if ((net.sendT -= dt) > 0 || !net.open) return;
+  net.sendT = 0.1; // 10 updates a second (friendly to Supabase's free message quota); the others smooth it out
+  const msg = { id: net.id, n: net.name, j: net.joined, H: amHost() ? 1 : 0,
+    h: active.map(h => ({ p: h.pts.flatMap(q => [q3(q.x / W), q3(q.y / H)]), g: h.g, lv: h.beam ? h.beam.lv : 0, o: q3(h.orb || 0), f: q3(h.fc || 0) })) };
+  if (twin.on) msg.tw = [q3(twin.x / W), q3(twin.y / H), q3(twin.charge), twin.fused ? 1 : 0, q3(twin.hs / Math.min(W, H))];
+  if (dragon.on) msg.dr = [q3(dragon.segs[0].x / W), q3(dragon.segs[0].y / H)];
+  if (Object.keys(net.dmg).length) { msg.d = net.dmg; net.dmg = {}; }
+  if (world.on && amHost()) msg.w = { wave: world.wave, hp: Math.round(world.hp * 10) / 10, mx: world.maxHp, over: world.over ? 1 : 0, ts: world.toSpawn, nt: q3(world.nextT), sp: q3(world.spawnT), bq: world.bossQueued ? 1 : 0,
+    f: world.foes.map(f => [f.id, f.type, q3(f.z), q3(f.lane), Math.round(f.hp * 10) / 10, Math.round(f.max * 10) / 10, Math.round((f.frozen || 0) * 10) / 10, f.elite ? 1 : 0]) };
+  else if (amHost()) msg.w = { off: 1 };
+  netSend('p', msg);
+}
+
+function onNet(ev, m) {
+  if (!m || m.id === net.id || m.from === net.id) return;
+  if (ev === 'p') {
+    let p = net.peers.get(m.id);
+    if (!p) {
+      p = { id: m.id, hands: [], c: PEER_C[net.peers.size % PEER_C.length], trail: [] }; net.peers.set(m.id, p);
+      toast('👥 ' + m.n + ' joined!'); callout(m.n.toUpperCase() + ' JOINED!', p.c); chime();
+      netSend('p', { id: net.id, n: net.name, j: net.joined, H: amHost() ? 1 : 0, h: [] }); // say hi right away
+      renderNet();
+    }
+    p.seen = performance.now(); p.n = m.n; p.j = m.j; p.tw = m.tw; p.dr = m.dr;
+    // their hands: smooth toward the newest positions
+    p.hands = m.h.map((h, i) => {
+      const old = p.hands[i], tgt = []; for (let k = 0; k < 42; k += 2) tgt.push({ x: h.p[k] * W, y: h.p[k + 1] * H });
+      return { ...h, tgt, pts: old && old.pts.length === 21 ? old.pts : tgt.map(q => ({ ...q })) };
+    });
+    if (m.d && amHost() && world.on) for (const [id, amt] of Object.entries(m.d)) { // their hits land on the monsters I run
+      const f = world.foes.find(q => q.id === id);
+      if (f) { f.hp -= amt; f.hit = 1; duoCheck(f, 'guestHitT'); }
+    }
+    if (m.w && m.H && !amHost()) applyWorld(m.w);
+  } else if (ev === 'k') { // the host says a monster died
+    const i = world.foes.findIndex(f => f.id === m.i);
+    if (i >= 0 && !amHost()) { const f = world.foes[i]; killFoe(f); world.foes.splice(i, 1); }
+  } else if (ev === 'hurt') { if (!amHost()) { world.hurtT = 0.6; shake = Math.max(shake, 18); boom(0.35); } }
+  else if (ev === 'req') { if (amHost() && m.k === 'world') actions.world(); }
+  else if (ev === 'fx') net.fxIn = (net.fxIn || 0) + 1, cosmetic(() => replayFx(m.k, m.a, net.peers.get(m.from)));
+}
+
+// a guest mirrors the host's Monster World
+function applyWorld(w) {
+  if (w.off) { if (world.on) { world.on = false; world.foes.length = 0; $('#quests').style.display = 'none'; $('#bWorld').classList.add('off'); toast('👥 The host left Monster World'); } return; }
+  if (!world.on) { startWorld(); $('#bWorld').classList.remove('off'); }
+  if (w.wave !== world.wave && w.wave > 0) { const boss = w.wave % 5 === 0; callout(boss ? 'BOSS: ABYSS EYE' : 'WAVE ' + w.wave, boss ? [255, 70, 90] : [255, 200, 90], true); world.hitThisWave = false; questEvent('wave', w.wave); }
+  if (world.over && !w.over) { world.over = false; world.runCoins = 0; world.overT = 0; world.shopShown = false; if (shop.open) { shop.open = false; $('#shop').style.display = 'none'; } callout('FIGHT!', [255, 200, 90], true); }
+  if (!world.over && w.over) { world.over = true; world.overT = 0; callout('DEFEATED', [255, 60, 60], true); }
+  world.over = !!w.over;
+  world.wave = w.wave; world.hp = w.hp; world.maxHp = w.mx; world.toSpawn = w.ts; world.nextT = w.nt; world.spawnT = w.sp; world.bossQueued = !!w.bq;
+  const seen = new Set();
+  for (const [id, type, z, lane, hp, max, fr, el] of w.f) {
+    seen.add(id);
+    let f = world.foes.find(q => q.id === id);
+    if (!f) { f = { id, type, z, lane, hp, max, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10, elite: !!el }; world.foes.push(f); }
+    f.tz = z; f.tl = lane; f.max = max; f.hp = Math.min(f.hp, hp); f.frozen = fr; f.elite = !!el;
+  }
+  for (let i = world.foes.length - 1; i >= 0; i--) if (!seen.has(world.foes[i].id)) world.foes.splice(i, 1);
+}
+// guest side of the fight: monsters glide to where the host says; my hits get sent to the host
+function updateWorldGuest(active, dt) {
+  world.comboT += dt; world.hurtT = Math.max(0, world.hurtT - dt);
+  if (world.over && (world.overT += dt) > 1.8 && !world.shopShown) { world.shopShown = true; openShop(true); }
+  const k = 1 - Math.pow(0.002, dt);
+  for (const f of world.foes) {
+    f.t += dt; f.hit = Math.max(0, f.hit - dt * 5);
+    if (f.tz !== undefined) { f.z = lerp(f.z, f.tz, k); f.lane = lerp(f.lane, f.tl, k); }
+    project(f); hitCheck(f, active, dt);
+  }
+}
+// both of you hit the same monster at once: DUO STRIKE (host decides)
+function duoCheck(f, key) {
+  const now = performance.now(); f[key] = now;
+  const other = key === 'guestHitT' ? 'hostHitT' : 'guestHitT';
+  if (f[other] && now - f[other] < 500 && !(f.duoT > now)) {
+    f.duoT = now + 1200; f.hp -= 2;
+    netFx('duo', [q3(f.x / W), q3(f.y / H)]); duoFx(f.x, f.y);
+  }
+}
+function duoFx(x, y) {
+  ring(x, y, [255, 120, 220], 1400, 12, 0.5); ring(x, y, WHITE, 1800, 5, 0.4); burst(x, y, 60, [255, 120, 220], 900, 12, 0.6);
+  callout('DUO STRIKE!', [255, 120, 220]); shake = Math.max(shake, 10); boom(0.5);
+  pops.push({ x, y: y - 40, text: 'DUO x2', t: 0, c: [255, 120, 220] });
+}
+
+// replay a friend's big move on my screen (visuals only)
+function replayFx(k, a, p) {
+  const X = v => v * W, Y = v => v * H, S = v => v * Math.min(W, H), c = p ? p.c : PEER_C[0];
+  if (k === 'erasure') { voids.push({ x: X(a[0]), y: Y(a[1]), dx: a[2], dy: a[3], v: 220, r: S(a[4]) * 1.1, R: Math.max(S(a[4]) * 3, Math.min(W, H) * 0.3), t: 0, trail: [], remote: true }); callout('VIOLET ERASURE!!', PURPLE, true); whoosh(); boom(0.9); flash = Math.max(flash, 0.5); }
+  else if (k === 'limit') { const x = X(a[0]), y = Y(a[1]), M = Math.max(W, H); [GOLD, WHITE, GOLD].forEach((cc, i) => ring(x, y, cc, M * (1 + i * 0.3), 24, 0.7 + i * 0.12)); burst(x, y, 200, GOLD, M, 18, 1.1); flash = 0.4; shake = 24; boom(1.2); callout('LIMIT BREAK!!', GOLD, true); }
+  else if (k === 'zone') { zoneStart(X(a[0]), Y(a[1])); zone.remote = true; }
+  else if (k === 'shock') shockwave({ pc: { x: X(a[0]), y: Y(a[1]) }, hs: S(a[3]), side: 1 }, a[2]);
+  else if (k === 'comet') comets.push({ x: X(a[0]), y: Y(a[1]), vx: a[2] * W, vy: a[3] * H, r: S(a[4]), c, life: 3, remote: true });
+  else if (k === 'spell') castSpell(a.id, a.pts.map(([x, y]) => ({ x: X(x), y: Y(y) })), { hs: S(a.hs), hs0: S(a.hs) });
+  else if (k === 'duo') duoFx(X(a[0]), Y(a[1]));
+  else if (k === 'dragon') callout('FIRE DRAGON!', [255, 140, 40]);
+}
+
+// draw the other players: their hands, their powers, their name
+function drawPeers(dt, now) {
+  const k = 1 - Math.pow(0.0005, dt);
+  for (const p of livePeers()) {
+    const c = p.c;
+    for (const h of p.hands) {
+      h.pts.forEach((q, j) => { q.x = lerp(q.x, h.tgt[j].x, k); q.y = lerp(q.y, h.tgt[j].y, k); });
+      const P = h.pts, hs = Math.max(30, dist(P[0], P[9])), pc = palmCenter(P);
+      cx.lineCap = 'round'; cx.lineJoin = 'round';
+      for (const [w, a] of [[hs * 0.09, 0.15], [hs * 0.03, 0.7]]) {
+        cx.strokeStyle = rgba(c, a); cx.lineWidth = w;
+        for (const chain of BONES) { cx.beginPath(); cx.moveTo(P[chain[0]].x, P[chain[0]].y); for (let i = 1; i < chain.length; i++) cx.lineTo(P[chain[i]].x, P[chain[i]].y); cx.stroke(); }
+      }
+      for (const t of [4, 8, 12, 16, 20]) glow(P[t].x, P[t].y, hs * 0.14, c, 0.8);
+      if (h.g === 'palm' && !p.tw) drawOrb(pc.x, pc.y, hs * (0.35 + h.o * 0.55), c, now / 200);
+      if (h.g === 'fist') glow(pc.x, pc.y, hs * (1.6 + h.f * 1.2), c, 0.35 + h.f * 0.4);
+      if (h.g === 'point' && h.lv) {
+        let dx = P[8].x - P[5].x, dy = P[8].y - P[5].y; const L = Math.hypot(dx, dy) || 1;
+        drawBeam({ x: P[8].x, y: P[8].y, dx: dx / L, dy: dy / L, lv: h.lv }, c, hs, false);
+      }
+      if (h.g === 'peace') for (const t of [8, 12]) for (let i = 0; i < 3; i++) {
+        let dx = P[t].x - P[t - 2].x, dy = P[t].y - P[t - 2].y; const L = Math.hypot(dx, dy) || 1, sp = rnd(380, 720) * hs / 110;
+        spawn({ x: P[t].x, y: P[t].y, vx: dx / L * sp + rnd(-80, 80), vy: dy / L * sp + rnd(-80, 80), life: rnd(0.45, 0.8), size: rnd(10, 20) * hs / 110, kind: 'fire', drag: 1.4, grav: -380, remote: true });
+      }
+      if (h.g === 'pinch' && Math.random() < 0.5) { const a = Math.random() * 6.283, R = hs * rnd(0.9, 2.4); addBolt(P[8].x, P[8].y, P[8].x + Math.cos(a) * R, P[8].y + Math.sin(a) * R, mixc(c, WHITE, 0.35), 0.8, 0.08); }
+      if (h.g === 'rock') for (const t of [8, 20]) { let dx = P[t].x - P[t - 2].x, dy = P[t].y - P[t - 2].y; const L = Math.hypot(dx, dy) || 1; spawn({ x: P[t].x, y: P[t].y, vx: dx / L * 1200, vy: dy / L * 1200, life: 0.5, size: rnd(8, 14), c: ICE, kind: 'shard', drag: 0.8, grav: 250, remote: true }); }
+      if (h.g === 'thumb') drawShield({ x: pc.x, y: pc.y - hs * 0.4, r: hs * 2.8 }, c, now);
+    }
+    if (p.tw) { // their purple
+      const x = p.tw[0] * W, y = p.tw[1] * H, hs = p.tw[4] * Math.min(W, H);
+      if (p.tw[3]) { const r = hs * (0.75 + Math.min(p.tw[2] - FUSE_T, 2) * 0.45); glow(x, y, r * 4, PURPLE, 0.5); drawOrb(x, y, r, PURPLE, now / 200); }
+      else { drawOrb(x - hs, y, hs * 0.6, BLUE, now / 180); drawOrb(x + hs, y, hs * 0.6, RED, now / 180); }
+    }
+    if (p.dr) { // their fire dragon's head
+      const x = p.dr[0] * W, y = p.dr[1] * H;
+      p.trail.unshift({ x, y }); p.trail.length = Math.min(p.trail.length, 24);
+      p.trail.forEach((q, i) => glow(q.x, q.y, 34 * (1 - i / 26), fireColor(i / 26), 0.8));
+    } else p.trail.length = 0;
+  }
+}
+function drawPeerTags() {
+  for (const p of livePeers()) for (const h of p.hands) {
+    const P = h.pts, hs = Math.max(30, dist(P[0], P[9])), x = P[0].x, y = P[0].y + hs * 0.45 + 26;
+    main.font = '700 13px system-ui, sans-serif'; const w = main.measureText(p.n).width + 16;
+    main.fillStyle = rgba(p.c, 0.85); main.beginPath(); main.roundRect(x - w / 2, y - 11, w, 22, 11); main.fill();
+    main.fillStyle = '#000'; main.textAlign = 'center'; main.textBaseline = 'middle'; main.fillText(p.n, x, y + 1);
+  }
+}
+
+// --- the 👥 panel ---
+function renderNet() {
+  const el = $('#net'), peers = livePeers();
+  el.textContent = !net.ws ? '' : !net.open ? `👥 ${net.room} • connecting…` :
+    `👥 ROOM ${net.room} • ${peers.length ? peers.map(p => p.n).join(', ') + (amHost() ? ' • you run the monsters' : '') : 'waiting for your friend…'}`;
+  const st = $('#mpIn .st');
+  if (st) st.textContent = net.open ? (peers.length ? '✅ Connected: ' + peers.map(p => p.n).join(', ') : '⏳ Waiting for your friend to join…') : '⏳ Connecting…';
+}
+function renderPanel() {
+  const peers = livePeers(), code = net.room;
+  $('#mpIn').innerHTML = `<h2>👥 PLAY WITH A FRIEND</h2>
+    <label>Your name <input id="mpName" maxlength="14" value="${net.name.replace(/"/g, '')}"></label>
+    ${code ? `<div class="code">ROOM <b>${code}</b></div>
+      ${location.protocol === 'file:' ? `<p>Send your friend this file too. They open it, press 👥 and type the code <b>${code}</b></p>`
+        : `<p>Send your friend this link (or the code):</p>
+      <div class="row"><input id="mpLink" readonly value="${location.href}"><button data-mp="copy">Copy</button></div>`}
+      <p class="st">${net.open ? (peers.length ? '✅ Connected: ' + peers.map(p => p.n).join(', ') : '⏳ Waiting for your friend to join…') : '⏳ Connecting…'}</p>
+      <button data-mp="leave" class="ghost">Leave room</button>`
+    : `<button data-mp="create" class="big">✨ Create a room</button>
+      <p>or join your friend's room:</p>
+      <div class="row"><input id="mpCode" maxlength="8" placeholder="CODE"><button data-mp="join">Join</button></div>`}
+    <p class="small">Both of you fight the same monsters and see each other's powers. Hit the same monster together for a <b>DUO STRIKE</b>. Coins and upgrades stay your own.</p>
+    <button data-mp="close" class="go">▶ PLAY</button>`;
+}
+function mpPanel(on) { $('#mpBox').style.display = on ? 'flex' : 'none'; if (on) renderPanel(); }
+function mpClick(e) {
+  const b = e.target.closest('button'), nm = $('#mpName');
+  if (nm && nm.value.trim()) { net.name = nm.value.trim().slice(0, 14); localStorage.setItem('ap_name', net.name); }
+  if (!b) return;
+  const k = b.dataset.mp;
+  if (k === 'create') { let c = ''; for (let i = 0; i < 5; i++) c += 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]; netJoin(c); }
+  else if (k === 'join') netJoin($('#mpCode').value);
+  else if (k === 'leave') netLeave();
+  else if (k === 'copy') { navigator.clipboard?.writeText(location.href); b.textContent = 'Copied!'; return; }
+  else if (k === 'close') return mpPanel(false);
+  renderPanel();
+}
+setInterval(renderNet, 1000);
 
 // ---------- main loop ----------
 let landmarker = null, lastVT = -1, last = performance.now(), running = false, bloomOn = true;
@@ -2332,6 +2624,7 @@ function frame(now) {
   }
   if (clashAt) beamClash(clashAt.x, clashAt.y, dt);
   drawSorcery(active, dt, now);
+  drawPeers(dt, now);
   // both hands pinching: arc between them
   const pinchers = active.filter(h => h.pinch);
   if (pinchers.length === 2) {
@@ -2389,7 +2682,7 @@ function frame(now) {
     }
     if (Math.random() < 0.3) ring(v.x, v.y, PURPLE, v.r * 4, 6, 0.35, v.r);
     const out = v.x < -v.r || v.x > W + v.r || v.y < -v.r || v.y > H + v.r;
-    if (out || v.t > 3) { violetBlast(clamp(v.x, 0, W), clamp(v.y, 0, H)); v.scar.alive = false; voids.splice(i, 1); }
+    if (out || v.t > 3) { const bx = clamp(v.x, 0, W), by = clamp(v.y, 0, H); if (v.remote) cosmetic(() => violetBlast(bx, by)); else violetBlast(bx, by); v.scar.alive = false; voids.splice(i, 1); }
   }
 
   // comets (thrown orbs)
@@ -2404,7 +2697,7 @@ function frame(now) {
       ring(x, y, m.c, m.r * 14, m.r * 0.5, 0.6); ring(x, y, WHITE, m.r * 20, m.r * 0.15, 0.4);
       burst(x, y, 120, m.c, m.r * 16, 16, 0.9);
       shake = Math.max(shake, 16); flash = Math.max(flash, 0.25); boom(0.7);
-      areaDamage(x, y, m.r * 8, 3);
+      if (!m.remote) areaDamage(x, y, m.r * 8, 3);
       comets.splice(i, 1);
     }
   }
@@ -2423,7 +2716,7 @@ function frame(now) {
       ring(m.x, m.y, m.c || STAR, m.r * 22, m.r * 0.5, 0.5); ring(m.x, m.y, WHITE, m.r * 30, m.r * 0.15, 0.35);
       burst(m.x, m.y, 70, m.c || STAR, m.r * 30, 14, 0.8);
       shake = Math.max(shake, 10); boom(0.45); addPower(3000);
-      areaDamage(m.x, m.y, m.r * 7, m.dmg || 4, 3000);
+      if (!m.remote) areaDamage(m.x, m.y, m.r * 7, m.dmg || 4, 3000);
       meteors.splice(i, 1);
     }
   }
@@ -2435,6 +2728,7 @@ function frame(now) {
   for (const h of active) if (h.shield) drawShield(h.shield, [120, 220, 255], now);
   updateTraining(active, dt);
   updateWorld(active, dt);
+  netTick(dt, active);
   for (const t of train.targets) { drawTarget(t); drawIce(t); }
 
   // novas
@@ -2528,6 +2822,7 @@ function frame(now) {
   drawManaBar();
   updateCoins(dt);
   for (const h of active) drawLabel(h);
+  drawPeerTags();
   drawCallouts(dt);
   for (let i = pops.length - 1; i >= 0; i--) {
     const p = pops[i]; p.t += dt; if (p.t > 1) { pops.splice(i, 1); continue; }
@@ -2599,6 +2894,8 @@ async function start() {
     $('#start').style.display = 'none'; $('#hud').style.display = 'block';
     if (!running) { running = true; requestAnimationFrame(frame); }
     callout('POWERS AWAKENED!', theme.a, true);
+    const room = new URLSearchParams(location.search).get('room'); // opened a friend's link: join their room
+    if (room) { netJoin(room); mpPanel(true); }
     setTimeout(() => { if (showGuide) actions.guide(); }, 20000); // tuck the cheat sheet away so it doesn't cover your hands
   } catch (e) {
     console.error(e);
@@ -2624,6 +2921,7 @@ const actions = {
   bones: () => { showBones = !showBones; $('#bBones').classList.toggle('off', !showBones); toast(showBones ? 'Energy veins on' : 'Energy veins off'); },
   sound: () => { A.on = !A.on; $('#bSound').textContent = A.on ? '🔊' : '🔇'; toast(A.on ? 'Sound on' : 'Sound off'); },
   world: () => {
+    if (netGuest()) { netSend('req', { id: net.id, k: 'world' }); toast('👥 Asked ' + (hostPeer()?.n || 'the host') + ' to ' + (world.on ? 'leave' : 'start') + ' Monster World'); return; }
     if (world.on) { world.on = false; world.foes.length = 0; $('#quests').style.display = 'none'; updateBook(); if (shop.open) { shop.open = false; $('#shop').style.display = 'none'; } toast('Back to the real world'); }
     else { train.on = false; $('#bTrain').classList.add('off'); startWorld(); $('#guide').classList.add('hidden'); showGuide = false; }
     $('#bWorld').classList.toggle('off', !world.on);
@@ -2637,6 +2935,7 @@ const actions = {
   rec: () => toggleRec(),
   camera: () => nextCamera(),
   shop: () => openShop(),
+  net: () => mpPanel($('#mpBox').style.display !== 'flex'),
   sorcery: () => {
     sorc.on = !sorc.on;
     $('#bSorc').classList.toggle('off', !sorc.on); $('#book').classList.toggle('hidden', !sorc.on);
@@ -2655,13 +2954,15 @@ $('#bGuide').onclick = actions.guide; $('#bTheme').onclick = actions.theme; $('#
 $('#bSound').onclick = actions.sound; $('#bSnap').onclick = actions.snap;
 $('#bTrain').onclick = actions.train; $('#bWorld').onclick = actions.world; $('#bWorld').classList.add('off'); $('#bGlow').onclick = actions.glow; $('#bRec').onclick = actions.rec;
 $('#bTrain').classList.add('off');
+$('#bNet').onclick = actions.net; $('#mpBox').addEventListener('click', mpClick);
+$('#mpBox').addEventListener('change', mpClick); $('#mpBox').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'mpCode') { netJoin(e.target.value); renderPanel(); } });
 $('#bShop').onclick = actions.shop; $('#shop').addEventListener('click', shopClick);
 $('#bSorc').onclick = actions.sorcery; $('#bSorc').classList.add('off'); $('#bCam').onclick = actions.camera;
 addEventListener('keydown', e => {
-  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world', q: 'sorcery', k: 'camera', b: 'shop' }[e.key.toLowerCase()];
+  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world', q: 'sorcery', k: 'camera', b: 'shop', p: 'net' }[e.key.toLowerCase()];
   if (m && $('#hud').style.display === 'block') actions[m]();
 });
-if (TEST) { window.__start = start; window.__dbg = { MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
+if (TEST) { window.__start = start; window.__dbg = { damage, net, netJoin, amHost, coop, MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
 </script>
 </body>
 </html>
