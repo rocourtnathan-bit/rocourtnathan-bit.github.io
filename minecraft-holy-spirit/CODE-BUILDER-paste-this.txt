@@ -9,10 +9,10 @@
 //  Tour helpers after building: start, stop1, stop2, stop3, stop4, stop5
 // ============================================================
 
-const B = ["air", "beacon", "black_concrete", "brown_concrete", "cake", "campfire", "cherry_leaves [\"persistent_bit\"=true]", "cherry_log", "chiseled_quartz_block", "cobblestone", "dark_oak_fence", "dark_oak_log", "dark_oak_planks", "dark_prismarine", "deepslate_tiles", "diamond_block", "end_rod", "gold_block", "iron_bars", "jungle_leaves [\"persistent_bit\"=true]", "jungle_log", "lantern", "lapis_block", "light_blue_concrete", "light_blue_stained_glass", "lightning_rod", "moss_block", "mossy_cobblestone", "oak_fence", "oak_planks", "polished_andesite", "polished_diorite", "prismarine_bricks", "quartz_block", "quartz_pillar", "red_carpet", "red_concrete", "sand", "sandstone", "sea_lantern", "shroomlight", "smooth_quartz", "spruce_planks", "stone", "stone_bricks", "torch", "water", "white_concrete", "white_stained_glass", "white_wool", "yellow_concrete", "yellow_stained_glass"]
+const hsBlocks: string[] = ["air", "beacon", "black_concrete", "brown_concrete", "cake", "campfire", "cherry_leaves [\"persistent_bit\"=true]", "cherry_log", "chiseled_quartz_block", "cobblestone", "dark_oak_fence", "dark_oak_log", "dark_oak_planks", "dark_prismarine", "deepslate_tiles", "diamond_block", "end_rod", "gold_block", "iron_bars", "jungle_leaves [\"persistent_bit\"=true]", "jungle_log", "lantern", "lapis_block", "light_blue_concrete", "light_blue_stained_glass", "lightning_rod", "moss_block", "mossy_cobblestone", "oak_fence", "oak_planks", "polished_andesite", "polished_diorite", "prismarine_bricks", "quartz_block", "quartz_pillar", "red_carpet", "red_concrete", "sand", "sandstone", "sea_lantern", "shroomlight", "smooth_quartz", "spruce_planks", "stone", "stone_bricks", "torch", "water", "white_concrete", "white_stained_glass", "white_wool", "yellow_concrete", "yellow_stained_glass"]
 
 // each row: x1, y1, z1, x2, y2, z2, block  (relative to where you stood)
-const D = [
+const hsData: number[][] = [
     [-92,0,-46,104,0,46,0],
     [-92,1,-46,104,1,46,0],
     [-92,2,-46,104,2,46,0],
@@ -2156,17 +2156,17 @@ const D = [
     [63,-1,38,64,-1,38,46]
 ]
 
-let ox = 0
-let oy = 0
-let oz = 0
-let built = false
+let ox: number = 0
+let oy: number = 0
+let oz: number = 0
+let built: boolean = false
 
-function at(dx: number, dy: number, dz: number): string {
+function hsPos(dx: number, dy: number, dz: number): string {
     return (ox + dx) + " " + (oy + dy) + " " + (oz + dz)
 }
 
 function setOrigin() {
-    const p = player.position()
+    let p = player.position()
     ox = Math.floor(p.getValue(Axis.X))
     oy = Math.floor(p.getValue(Axis.Y))
     oz = Math.floor(p.getValue(Axis.Z))
@@ -2175,19 +2175,17 @@ function setOrigin() {
 player.onChat("build", function () {
     setOrigin()
     player.say("Loading the area... stay here!")
-    player.execute("tickingarea remove hs_west")
-    player.execute("tickingarea remove hs_east")
-    player.execute("tickingarea add " + at(-92, 0, -46) + " " + at(5, 0, 46) + " hs_west")
-    player.execute("tickingarea add " + at(6, 0, -46) + " " + at(104, 0, 46) + " hs_east")
-    loops.pause(6000)
+    player.execute("tickingarea add " + hsPos(-92, 0, -46) + " " + hsPos(5, 0, 46) + " hs_west")
+    player.execute("tickingarea add " + hsPos(6, 0, -46) + " " + hsPos(104, 0, 46) + " hs_east")
+    loops.pause(10000)
     player.execute("time set day")
     player.execute("weather clear")
-    player.say("Building " + D.length + " pieces. This takes a few minutes...")
-    for (let i = 0; i < D.length; i++) {
-        const d = D[i]
-        player.execute("fill " + at(d[0], d[1], d[2]) + " " + at(d[3], d[4], d[5]) + " " + B[d[6]])
+    player.say("Building " + hsData.length + " pieces. This takes a few minutes...")
+    for (let i = 0; i < hsData.length; i++) {
+        let row: number[] = hsData[i]
+        player.execute("fill " + hsPos(row[0], row[1], row[2]) + " " + hsPos(row[3], row[4], row[5]) + " " + hsBlocks[row[6]])
         if (i % 250 == 0 && i > 0) {
-            player.say("Building... " + Math.floor(i * 100 / D.length) + "%")
+            player.say("Building... " + Math.floor(i * 100 / hsData.length) + "%")
         }
     }
     player.execute("tickingarea remove hs_west")

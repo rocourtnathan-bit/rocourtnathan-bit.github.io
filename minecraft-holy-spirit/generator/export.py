@@ -46,24 +46,24 @@ def main():
 //  Tour helpers after building: start, stop1, stop2, stop3, stop4, stop5
 // ============================================================
 
-const B = {json.dumps(blocks)}
+const hsBlocks: string[] = {json.dumps(blocks)}
 
 // each row: x1, y1, z1, x2, y2, z2, block  (relative to where you stood)
-const D = [
+const hsData: number[][] = [
 {rows}
 ]
 
-let ox = 0
-let oy = 0
-let oz = 0
-let built = false
+let ox: number = 0
+let oy: number = 0
+let oz: number = 0
+let built: boolean = false
 
-function at(dx: number, dy: number, dz: number): string {{
+function hsPos(dx: number, dy: number, dz: number): string {{
     return (ox + dx) + " " + (oy + dy) + " " + (oz + dz)
 }}
 
 function setOrigin() {{
-    const p = player.position()
+    let p = player.position()
     ox = Math.floor(p.getValue(Axis.X))
     oy = Math.floor(p.getValue(Axis.Y))
     oz = Math.floor(p.getValue(Axis.Z))
@@ -72,18 +72,16 @@ function setOrigin() {{
 player.onChat("build", function () {{
     setOrigin()
     player.say("Loading the area... stay here!")
-    player.execute("tickingarea remove hs_west")
-    player.execute("tickingarea remove hs_east")
-{chr(10).join(f'    player.execute("tickingarea add " + at({a[0]}, {a[1]}, {a[2]}) + " " + at({b[0]}, {b[1]}, {b[2]}) + " {n}")' for n, a, b in AREAS)}
-    loops.pause(6000)
+{chr(10).join(f'    player.execute("tickingarea add " + hsPos({a[0]}, {a[1]}, {a[2]}) + " " + hsPos({b[0]}, {b[1]}, {b[2]}) + " {n}")' for n, a, b in AREAS)}
+    loops.pause(10000)
     player.execute("time set day")
     player.execute("weather clear")
-    player.say("Building " + D.length + " pieces. This takes a few minutes...")
-    for (let i = 0; i < D.length; i++) {{
-        const d = D[i]
-        player.execute("fill " + at(d[0], d[1], d[2]) + " " + at(d[3], d[4], d[5]) + " " + B[d[6]])
+    player.say("Building " + hsData.length + " pieces. This takes a few minutes...")
+    for (let i = 0; i < hsData.length; i++) {{
+        let row: number[] = hsData[i]
+        player.execute("fill " + hsPos(row[0], row[1], row[2]) + " " + hsPos(row[3], row[4], row[5]) + " " + hsBlocks[row[6]])
         if (i % 250 == 0 && i > 0) {{
-            player.say("Building... " + Math.floor(i * 100 / D.length) + "%")
+            player.say("Building... " + Math.floor(i * 100 / hsData.length) + "%")
         }}
     }}
     player.execute("tickingarea remove hs_west")
@@ -108,10 +106,10 @@ player.onChat("here", function () {{
     def rel(x, y, z):
         return f"~{x} ~{y} ~{z}"
 
-    prep = ["# Step 1 of 2: load the area. Wait 5 seconds, then run: /function hs/build",
-            "tickingarea remove hs_west", "tickingarea remove hs_east"]
+    prep = ["# Step 1 of 2: load the area. Wait 10 seconds, then run: /function hs/build",
+]
     prep += [f"tickingarea add {rel(*a)} {rel(*b)} {n}" for n, a, b in AREAS]
-    prep += ["time set day", "weather clear", 'say Area loading... wait 5 seconds, then type /function hs/build']
+    prep += ["time set day", "weather clear", 'say Area loading... wait 10 seconds, then type /function hs/build']
     buildf = ["# Step 2 of 2: builds everything around you"]
     buildf += [f"fill {rel(*c[:3])} {rel(*c[3:6])} {c[6]}" for c in cmds]
     buildf += ["tickingarea remove hs_west", "tickingarea remove hs_east",

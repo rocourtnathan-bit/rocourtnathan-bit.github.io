@@ -12,7 +12,7 @@
 
 1. Make a **new world → turn on "Flat World"** and make sure **cheats / "Allow commands" is ON**.
 2. Walk to any spot. You'll be standing in the **middle** of the build (on the bridge). It stretches about 100 blocks east and 100 blocks west.
-3. Press **C** → **MakeCode** → **New Project** → click **JavaScript** at the top.
+3. Press **C** → **MakeCode** → **New Project**. At the top, switch from **Blocks** to **JavaScript** (the `{ }` one, **not** Python). If you paste into Blocks or Python, you get a wall of errors.
 4. Delete what's there. Open `CODE-BUILDER-paste-this.txt`, copy **everything**, paste, and click the green **Play** button.
 5. Close Code Builder, open chat, and type **`build`**. Stay put while it builds. It reports progress in chat.
 
@@ -30,7 +30,7 @@ When it's done, type these in chat to teleport for filming:
 If you reopen the world later, the stops forget where the build is. Stand on the glowing line in the exact middle of the bridge and type **`here`** to fix them.
 
 **Backup option: `names-of-the-spirit.mcpack`** (only if Code Builder is being difficult)
-Double-click it to import, then edit the world → Behavior Packs → activate it. In chat, type `/function hs/prepare`, wait 5 seconds, then type `/function hs/build`. It builds instantly.
+Double-click it to import, then edit the world → Behavior Packs → activate it. In chat, type `/function hs/prepare`, wait 10 seconds, then type `/function hs/build`. It builds instantly.
 
 ---
 
