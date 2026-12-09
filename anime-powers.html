@@ -56,7 +56,17 @@
     padding: 8px 16px; border-radius: 999px; font-size: 15px; opacity: 0; transition: opacity .4s; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
   #toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 6px 14px;
     border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .3s; }
-  @media (max-width: 640px) { #modes { top: 52px; font-size: 14px; } #guide { font-size: 11px; line-height: 1.45; right: 12px; bottom: 66px; } .moves { grid-template-columns: repeat(2, auto); } }
+  #track { position: absolute; top: 44px; left: 18px; font: 600 11px system-ui, sans-serif; color: rgba(255,255,255,.55); text-shadow: 0 1px 0 #000; }
+  #book { position: absolute; left: 12px; bottom: 12px; background: rgba(8, 4, 20, .66); border: 1px solid rgba(130,230,255,.3);
+    border-radius: 14px; padding: 8px 12px; max-width: 300px; backdrop-filter: blur(6px); font-size: 13px; }
+  #book h4 { margin: 2px 0 6px; font-size: 11.5px; line-height: 1.35; color: #9fe6ff; letter-spacing: .3px; }
+  #book .sp { display: flex; align-items: center; gap: 8px; line-height: 1.9; }
+  #book svg { width: 22px; height: 22px; fill: none; stroke: #82e6ff; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 4px #3cf); }
+  #book b { flex: 1; font-weight: 700; }
+  #book i { font-style: normal; color: #8fa8ff; font-size: 11px; }
+  #book i::after { content: ' mana'; }
+  #book.hidden { display: none; }
+  @media (max-width: 640px) { #book { font-size: 11px; right: 12px; bottom: 100px; max-width: none; } #buttons { left: 12px; flex-wrap: wrap; justify-content: flex-end; } #buttons button { width: 38px; height: 38px; font-size: 17px; } #modes { top: 52px; font-size: 14px; } #guide { font-size: 11px; line-height: 1.45; right: 12px; bottom: 66px; } .moves { grid-template-columns: repeat(2, auto); } }
 </style>
 </head>
 <body>
@@ -70,7 +80,7 @@
     <div>✋ <b>Spirit Orb</b></div><div>☝️ <b>Piercing Ray</b></div><div>✌️ <b>Flame Fang</b></div>
     <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🤘 <b>Glacier Spikes</b></div>
     <div>🖖 <b>Mirage Step</b></div><div>👍 <b>Aegis Barrier</b></div><div>✌️⏳ <b>Fire Dragon</b></div><div>🔵🔴 <b>Violet Erasure</b></div><div>✊✊ <b>Limit Break</b></div>
-    <div>✌️✌️ <b>Zone: Starfall</b></div><div>☝️☝️ <b>Beam Clash</b></div><div>🌍 <b>Monster World</b></div>
+    <div>✌️✌️ <b>Zone: Starfall</b></div><div>☝️☝️ <b>Beam Clash</b></div><div>🌍 <b>Monster World</b></div><div>🔮 <b>Sorcery</b></div>
   </div>
   <button id="go">AWAKEN ⚡</button>
   <div id="status"></div>
@@ -82,6 +92,17 @@
   <div id="power">POWER LEVEL<span id="pl">1,000</span><em id="rank">ROOKIE</em></div>
   <div id="modes"></div>
   <div id="recDot">● REC</div>
+  <div id="track"></div>
+  <div id="book" class="hidden">
+    <h4>🔮 SORCERY: point ☝️ and draw in the air. Stop, or lower your finger, to cast</h4>
+    <div class="sp"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg><b>Arcane Nova</b><i>25</i></div>
+    <div class="sp"><svg viewBox="0 0 24 24"><path d="M12 3 21 19H3Z"/></svg><b>Meteor Fall</b><i>35</i></div>
+    <div class="sp"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/></svg><b>Frost Prison</b><i>30</i></div>
+    <div class="sp"><svg viewBox="0 0 24 24"><path d="M5 4 19 9 5 15 19 20"/></svg><b>Thunder Judgment</b><i>30</i></div>
+    <div class="sp"><svg viewBox="0 0 24 24"><path d="M4 20 20 4"/></svg><b>Crescent Slash</b><i>15</i></div>
+    <div class="sp"><svg viewBox="0 0 24 24"><path d="M4 5 12 19 20 5"/></svg><b>Sacred Heal</b><i>40</i></div>
+    <div class="sp"><svg viewBox="0 0 24 24"><path d="M12 2 17.9 20.1 2.5 8.9H21.5L6.1 20.1Z"/></svg><b>Celestial Judgment</b><i>70</i></div>
+  </div>
   <div id="guide">
     <h4>ONE HAND</h4>
     ✋ Open palm: <b>Spirit Orb</b>. Swipe fast to throw it<br>
@@ -93,12 +114,13 @@
     🖖 Three fingers up: <b>Mirage Step</b> clones<br>
     👍 Thumbs up: <b>Aegis Barrier</b> (blocks monsters)
     <h4>TWO HANDS</h4>
-    🔵🔴 Both palms: blue + red. Push together → 🟣, then <b>flick</b>: <b>VIOLET ERASURE</b><br>
+    🔵🔴 Both palms: blue + red. Push together → 🟣. It waits for you. <b>Flick</b> to fire: <b>VIOLET ERASURE</b><br>
     ✊✊ Hold both fists, then open both: <b>LIMIT BREAK</b><br>
     ✌️✌️ Hold two peace signs: <b>ZONE: STARFALL</b><br>
     ☝️☝️ Cross your rays: <b>Beam Clash</b> • 🤏🤏 <b>Chain Lightning</b>
     <h4>MODES</h4>
-    🌍 <b>Monster World</b>: stop the monsters before they reach you • 🎯 <b>Training</b>
+    🌍 <b>Monster World</b>: stop the monsters before they reach you • 🎯 <b>Training</b><br>
+    🔮 <b>Sorcery</b>: draw glyphs in the air with your finger to cast spells
   </div>
   <div id="buttons">
     <button id="bGuide" title="Show or hide moves (H)">❔</button>
@@ -106,10 +128,12 @@
     <button id="bBones" title="Energy veins on hands (V)">🦴</button>
     <button id="bSound" title="Sound on or off (M)">🔊</button>
     <button id="bWorld" title="Monster World (W)">🌍</button>
+    <button id="bSorc" title="Sorcery: draw glyphs to cast spells (Q)">🔮</button>
     <button id="bTrain" title="Training targets (T)">🎯</button>
     <button id="bGlow" title="Glow quality: turn off if it's laggy (G)">✨</button>
     <button id="bSnap" title="Save a screenshot (S)">📸</button>
     <button id="bRec" title="Record a clip, up to 30s (R)">🎥</button>
+    <button id="bCam" title="Switch camera (K)">📷</button>
   </div>
   <div id="toast"></div>
   <div id="hint"></div>
@@ -371,17 +395,22 @@ class OneEuro {
 }
 
 let nextHandId = 1;
-function ingest(result, now) {
+let detN = 0, detFps = 0, detT0 = 0;
+function ingest(result, now, tc = now) {
+  detN++; if (now - detT0 > 1000) { detFps = detN * 1000 / (now - detT0); detN = 0; detT0 = now; }
   // Match each detected hand to the hand we already know by where it is on screen.
   // (MediaPipe's "Left"/"Right" label flickers, which used to reset a hand's powers mid-move.)
   const ar = fit.dw / fit.dh;
-  const dets = (result.landmarks || []).map((lm, i) => {
+  let dets = (result.landmarks || []).map((lm, i) => {
     const raw = lm.map(toScreen);
     // 3D model if MediaPipe gave one; otherwise fall back to the flat picture (z = 0)
     const w3 = result.worldLandmarks?.[i]?.length === 21 ? result.worldLandmarks[i] : lm.map(l => ({ x: l.x * ar, y: l.y, z: 0 }));
     const edge = lm.some(l => l.x < 0.01 || l.x > 0.99 || l.y < 0.01 || l.y > 0.99) || raw.some(q => q.x < -4 || q.x > W + 4 || q.y < -4 || q.y > H + 4);
-    return { raw, w3, edge, pc: palmCenter(raw), track: null };
+    const score = result.handedness?.[i]?.[0]?.score ?? 1;
+    return { raw, w3, edge, pc: palmCenter(raw), hs: Math.max(30, dist(raw[0], raw[9])), score, track: null };
   });
+  // ghost hands: sometimes the tracker reports one real hand twice. Keep the more confident copy.
+  if (dets.length === 2 && dist(dets[0].pc, dets[1].pc) < Math.min(dets[0].hs, dets[1].hs) * 0.6) dets = [dets[0].score >= dets[1].score ? dets[0] : dets[1]];
   const tracks = [...hands.values()].filter(h => now - h.seen < 400);
   const pairs = [];
   for (const d of dets) for (const t of tracks) pairs.push({ d, t, c: dist(d.pc, t.pc) });
@@ -394,7 +423,7 @@ function ingest(result, now) {
   for (const d of dets) {
     let st = d.track;
     if (!st) { st = newHand('h' + nextHandId++); hands.set(st.key, st); }
-    updateTrack(st, d, now);
+    updateTrack(st, d, now, tc);
   }
   // side (color) by screen position: leftmost hand gets color A
   const list = [...hands.values()].filter(h => now - h.seen < 250);
@@ -402,13 +431,23 @@ function ingest(result, now) {
   else if (list.length === 1) list[0].side = list[0].pc.x < W / 2 ? 0 : 1;
 }
 
-function updateTrack(st, d, now) {
+// fingertips get a snappier filter than the wrist/palm, which stay rock steady
+const TIPSET = new Set([4, 8, 12, 16, 20]);
+const jointFilter = j => TIPSET.has(j) ? new OneEuro(1.8, 0.02) : j === 0 || j === 5 || j === 9 || j === 13 || j === 17 ? new OneEuro(1.1, 0.01) : new OneEuro(1.4, 0.014);
+function updateTrack(st, d, now, tc = now) {
   const fresh = !st.pts || now - st.seen > 300;
-  const dt = fresh ? 1 / 30 : Math.max(0.005, (now - st.seen) / 1000);
+  // time between camera frames: use the camera's own capture clock when we have it (steadier speeds)
+  const dt = fresh ? 1 / 30 : Math.max(0.005, Math.min(0.2, (tc - (st.tc || tc - 33)) / 1000));
+  st.tc = tc;
   if (fresh) {
-    st.f = d.raw.map(() => [new OneEuro(), new OneEuro()]); st.fpts = d.raw.map(q => ({ x: q.x, y: q.y }));
+    st.f = d.raw.map((_, j) => [jointFilter(j), jointFilter(j)]); st.fpts = d.raw.map(q => ({ x: q.x, y: q.y }));
     st.pts = d.raw.map(q => ({ x: q.x, y: q.y })); st.pv = d.raw.map(() => ({ x: 0, y: 0 })); st.hist = []; st.ext = null; st.thumb = false;
+    st.age = 0; st.flickN = 0; st.flick = null;
   }
+  st.age = (st.age || 0) + 1;
+  // glitch guard: a whole hand can't teleport 2.5 hand-lengths in one camera frame. That's the tracker
+  // swapping hands or misfiring, so restart its speed history instead of calling it a flick.
+  if (!fresh && st.hs0 && dist(d.pc, st.hist.length ? st.hist[st.hist.length - 1].pc : d.pc) > st.hs0 * 2.5) { st.hist = []; st.flickN = 0; st.age = 1; }
   d.raw.forEach((q, j) => { // smoothed position + per-joint velocity (used to predict between camera frames)
     const nx = st.f[j][0].f(q.x, dt), ny = st.f[j][1].f(q.y, dt);
     if (!fresh) { st.pv[j].x = lerp(st.pv[j].x, (nx - st.fpts[j].x) / dt, 0.5); st.pv[j].y = lerp(st.pv[j].y, (ny - st.fpts[j].y) / dt, 0.5); }
@@ -418,9 +457,10 @@ function updateTrack(st, d, now) {
   const hs0 = Math.max(30, dist(st.fpts[0], st.fpts[9]));
   st.hs0 = hs0; st.hs = hs0 * boost; // power modes make every effect bigger
   // velocity over the last ~90ms of raw positions, so a quick flick registers at full speed
-  st.hist.push({ t: now, pc: d.pc, i: d.raw[8], m: d.raw[12] });
-  while (st.hist.length > 2 && now - st.hist[0].t > 90) st.hist.shift();
-  const h0 = st.hist[0], span = (now - h0.t) / 1000;
+  const hsNow = Math.max(30, dist(d.raw[0], d.raw[9])); // hand shape: how far each fingertip is from the wrist
+  st.hist.push({ t: tc, pc: d.pc, i: d.raw[8], m: d.raw[12], sh: [8, 12, 16, 20].map(j => dist(d.raw[j], d.raw[0]) / hsNow) });
+  while (st.hist.length > 2 && tc - st.hist[0].t > 90) st.hist.shift();
+  const h0 = st.hist[0], span = (tc - h0.t) / 1000;
   if (span > 0.01) {
     st.vx = (d.pc.x - h0.pc.x) / span; st.vy = (d.pc.y - h0.pc.y) / span;
     let fx = st.vx, fy = st.vy; // fastest of palm and fingertips: flicks are mostly fingers + wrist
@@ -429,7 +469,23 @@ function updateTrack(st, d, now) {
       if (vx * vx + vy * vy > fx * fx + fy * fy) { fx = vx; fy = vy; }
     }
     st.fvx = fx; st.fvy = fy;
-  } else if (fresh) { st.vx = st.vy = st.fvx = st.fvy = 0; }
+    // how fast the hand is changing SHAPE (fingers curling or opening), in hand-lengths per second
+    const sh = st.hist[st.hist.length - 1].sh; st.shapeRate = 0;
+    for (let j = 0; j < 4; j++) st.shapeRate = Math.max(st.shapeRate, Math.abs(sh[j] - h0.sh[j]) / span);
+  } else { st.vx = st.vy = st.fvx = st.fvy = 0; st.shapeRate = 0; }
+  // A real flick = fast for several camera frames in a row, all heading the same way.
+  // One-frame spikes (tracking wobble, a hand popping in) never count.
+  {
+    const sp = Math.hypot(st.fvx, st.fvy), rel = sp / Math.max(30, st.hs0 || dist(st.fpts[0], st.fpts[9]));
+    // ...and the hand keeps its shape while it moves. Curling or opening your fingers moves the
+    // fingertips fast too, but that's a gesture change, not a flick.
+    const fast = st.age > 4 && rel > FLICK_REL && sp > FLICK_MIN && st.shapeRate < rel * 0.45;
+    const same = !st.flick || (st.fvx * st.flick.dx + st.fvy * st.flick.dy) / (sp * Math.hypot(st.flick.dx, st.flick.dy) || 1) > 0.6;
+    if (fast && same) { st.flickN++; st.flick = { dx: st.fvx, dy: st.fvy, rel, t: now }; }
+    else if (fast) { st.flickN = 1; st.flick = { dx: st.fvx, dy: st.fvy, rel, t: now }; }
+    else st.flickN = 0;
+    st.flickRel = st.age > 4 ? rel : 0;
+  }
   st.pc = palmCenter(st.pts); st.seen = now;
   const g = classify(d.w3, st);
   if (g === st.cand) st.candN++; else { st.cand = g; st.candN = 1; }
@@ -441,10 +497,10 @@ function newHand(key) {
 }
 
 // ---------- per-hand powers ----------
-const twin = { on: false, charge: 0, x: 0, y: 0, hs: 100, maxed: false, fused: false, cool: 0, sep: 0, held: 0, lost: 0, meter: 0 };
+const twin = { block: false, blockOff: 0, on: false, charge: 0, x: 0, y: 0, hs: 100, maxed: false, fused: false, cool: 0, sep: 0, held: 0, lost: 0, meter: 0 };
 // blue (pull) in one hand, red (push) in the other: together they make purple
 const BLUE = [60, 140, 255], RED = [255, 50, 70], PURPLE = [185, 80, 255];
-const FLICK_REL = 7.5, FLICK_MIN = 750; // a flick: faster than 7.5 hand-lengths a second (and 750px/s)
+const FLICK_REL = 7.5, FLICK_MIN = 600, FLICK_FRAMES = 2; // a flick: faster than 7.5 hand-lengths a second (and 600px/s), for 2+ frames
 const FUSE_T = 0.7;     // seconds of holding blue + red together before they fuse
 let dual = false;       // two open palms on screen: left hand blue, right hand red
 const voids = [], scars = [];
@@ -519,7 +575,8 @@ function updateHand(st, dt, now) {
     if (st.fc >= 1 && st.gT > 1.4) callout('POWER UP!', c);
   }
 
-  if (g === 'point') {
+  if (g === 'point' && sorc.on) act = Math.max(act, 0.5); // sorcery: your finger is a pen, not a ray
+  if (g === 'point' && !sorc.on) {
     act = Math.max(act, 0.5);
     const tip = p[8], base = p[5];
     let dx = tip.x - base.x, dy = tip.y - base.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
@@ -643,18 +700,12 @@ function violetBlast(x, y) {
   impactT = Math.max(impactT, 0.2); areaDamage(x, y, M * 2, 40, M * 2.5);
 }
 
-// how hard a hand is flicking right now, relative to its size (so it works near or far from the camera)
-function flickOf(h) {
-  const sp = Math.hypot(h.fvx, h.fvy);
-  return { sp, rel: sp / (h.hs0 || 100), dx: h.fvx, dy: h.fvy };
-}
 function resetTwin() { twin.on = false; twin.charge = 0; twin.fused = false; twin.held = 0; twin.lost = 0; twin.meter = 0; }
 
 function updateTwin(active, dt) {
   const [a, b] = active;
   twin.cool = Math.max(0, twin.cool - dt);
   dual = !!(a && b && a.g === 'palm' && b.g === 'palm');
-  for (const h of active) h.cockT = h.g === 'pinch' ? 0.7 : Math.max(0, (h.cockT || 0) - dt);
 
   // ---- FUSED: the purple stays alive whatever your hands do, until you release it ----
   if (twin.on && twin.fused) {
@@ -664,25 +715,17 @@ function updateTwin(active, dt) {
       twin.x = lerp(twin.x, tx, 1 - Math.pow(0.001, dt)); twin.y = lerp(twin.y, ty, 1 - Math.pow(0.001, dt));
       twin.lost = 0;
     } else twin.lost += dt;
+    // The ONLY way to fire is a flick: fast for 2+ camera frames in a row, same direction.
+    // No auto-fire, no pointing, no pulling apart. Hold it as long as you want.
     let meter = 0;
-    if (twin.held > 0.25) {
+    if (twin.held > 0.35) {
       for (const h of active) {
-        const f = flickOf(h); meter = Math.max(meter, f.rel / FLICK_REL);
-        // 1) a fast flick of the hand or fingers
-        if (f.rel > FLICK_REL && f.sp > FLICK_MIN) return fireErasure(f.dx, f.dy);
-        // 2) a finger flick: thumb holds the index finger (pinch), then lets it snap out
-        if (h.cockT > 0 && h.g !== 'pinch' && h.g !== 'fist' && h.g !== 'none') { const p = h.pts; return fireErasure(p[8].x - p[5].x, p[8].y - p[5].y); }
-        // 3) point at where you want it to go
-        if (h.g === 'point') { const p = h.pts; return fireErasure(p[8].x - p[5].x, p[8].y - p[5].y); }
+        meter = Math.max(meter, (h.flickRel || 0) / FLICK_REL);
+        if (h.flickN >= FLICK_FRAMES && h.flick) return fireErasure(h.flick.dx, h.flick.dy);
       }
     }
     twin.meter = Math.max(meter, twin.meter - dt * 2.5);
-    // pull both open palms far apart (slowly) instead: Overdrive
-    if (dual && dist(a.pc, b.pc) > twin.hs * 5.5) {
-      overdrive(twin.x, twin.y, clamp((twin.charge - 0.7) / 2, 0, 1), twin.hs, PURPLE, BLUE); resetTwin(); twin.cool = 1; return;
-    }
-    if (twin.lost > 0.8) { burst(twin.x, twin.y, 60, PURPLE, 500, 12, 0.6); resetTwin(); return; }
-    if (twin.held > 10) { overdrive(twin.x, twin.y, 1, twin.hs, PURPLE, BLUE); resetTwin(); twin.cool = 1; return; }
+    if (twin.lost > 1.5) { burst(twin.x, twin.y, 60, PURPLE, 500, 12, 0.6); resetTwin(); return; } // hands gone for a while: it fades
     if (twin.charge >= 2.2 && !twin.maxed) { twin.maxed = true; callout('FLICK IT!', PURPLE); shake = Math.max(shake, 8); }
     for (const h of active) { // energy keeps streaming in from your palms
       if (h.g !== 'palm') continue;
@@ -696,8 +739,11 @@ function updateTwin(active, dt) {
   }
 
   // ---- FUSING: blue + red palms held close together ----
+  // After a Limit Break your hands are open and close together, which looks exactly like the purple's
+  // start. So the purple stays locked until you drop or change your hands for a moment.
+  if (twin.block) { twin.blockOff = dual ? 0 : (twin.blockOff || 0) + dt; if (twin.blockOff > 0.3) twin.block = false; }
   let on = false;
-  if (dual && twin.cool <= 0) {
+  if (dual && twin.cool <= 0 && !twin.block && !limit.on && limit.armT <= 0) {
     const hs = (a.hs + b.hs) / 2, d = dist(a.pc, b.pc);
     if (d < hs * 3.8 || (twin.on && d < hs * 4.6)) {
       on = true; twin.hs = hs; twin.sep = d;
@@ -804,6 +850,10 @@ function drawLabel(st) {
     if (twin.on) txt = !twin.fused ? '🔵🔴 FUSING...' : '🟣 FLICK TO FIRE!';
     else if (dual) txt = st.side === 0 ? '🔵 BLUE • push together' : '🔴 RED • push together';
   }
+  if (st.g === 'point' && sorc.on) {
+    const gu = st.ink?.guess;
+    txt = st.inkLock ? '🔮 relax your hand to draw again' : gu ? '🔮 ' + SPELLS[gu.id].name + '?' : '🔮 DRAWING… stop or lower finger to cast';
+  }
   if (!txt) return;
   let extra = '';
   if (st.g === 'palm' && !twin.on && !dual) extra = st.orb >= 1 ? ' • MAX (swipe to throw)' : ` ${Math.round(st.orb * 100)}%`;
@@ -877,6 +927,7 @@ let clashAt = null;
 function limitBreak(active) {
   const x = active.reduce((s, h) => s + h.pc.x, 0) / active.length, y = active.reduce((s, h) => s + h.pc.y, 0) / active.length;
   boostT = 12; impactT = 0.16;
+  resetTwin(); twin.block = true; // opening both hands here must NOT start the purple
   const M = Math.max(W, H);
   [GOLD, WHITE, GOLD, [255, 120, 40]].forEach((c, i) => ring(x, y, c, M * (1 + i * 0.3), 30 - i * 5, 0.7 + i * 0.12));
   burst(x, y, 300, GOLD, M * 1.2, 20, 1.2);
@@ -909,6 +960,7 @@ function updateCombos(active, dt) {
   } else if (limit.on) {
     limit.on = false;
     if (limit.charge > 1.5) limit.armT = 0.6; // give both hands a moment to open
+    if (limit.charge > 0.3) twin.block = true; // you were doing Limit Break, not the purple
     limit.charge = 0;
   }
   if (limit.armT > 0) {
@@ -1028,7 +1080,8 @@ function updateTraining(active, dt) {
   for (let i = train.targets.length - 1; i >= 0; i--) {
     const t = train.targets[i];
     t.t += dt; t.rot += dt * (t.big ? 0.8 : 1.6); t.hit = Math.max(0, t.hit - dt * 5);
-    t.x += t.vx * dt; t.y += t.vy * dt + Math.sin(t.t * 2) * 12 * dt;
+    if (t.frozen > 0) t.frozen -= dt;
+    else { t.x += t.vx * dt; t.y += t.vy * dt + Math.sin(t.t * 2) * 12 * dt; }
     if (t.x < W * 0.08 || t.x > W * 0.92) t.vx *= -1;
     if (t.y < H * 0.1 || t.y > H * 0.75) t.vy *= -1;
     hitCheck(t, active, dt);
@@ -1068,6 +1121,295 @@ function hitCheck(t, active, dt) {
     if (dx * dx + dy * dy < t.r * t.r) { damage(t, p.kind === 'fire' ? 0.03 : 0.25); if (p.kind === 'shard') p.life = 0; }
   }
   for (let q = t.queue.length - 1; q >= 0; q--) if ((t.queue[q].in -= dt) <= 0) { damage(t, t.queue[q].amt); t.queue.splice(q, 1); }
+}
+
+// ---------- SORCERY: draw glyphs in the air with your finger to cast spells ----------
+const INK = [130, 230, 255];
+const SPELLS = {
+  nova:    { name: 'ARCANE NOVA', cost: 25, c: [160, 110, 255], sides: 0 },
+  meteor:  { name: 'METEOR FALL', cost: 35, c: [255, 130, 40], sides: 3 },
+  frost:   { name: 'FROST PRISON', cost: 30, c: ICE, sides: 4 },
+  thunder: { name: 'THUNDER JUDGMENT', cost: 30, c: [255, 235, 100], sides: 6 },
+  slash:   { name: 'CRESCENT SLASH', cost: 15, c: [120, 255, 210], sides: 2 },
+  heal:    { name: 'SACRED HEAL', cost: 40, c: [140, 255, 150], sides: 8 },
+  star:    { name: 'CELESTIAL JUDGMENT', cost: 70, c: GOLD, sides: 5 },
+};
+const sorc = { on: false, mana: 100, glyphs: [], circles: [], slashes: [], noManaT: 0 };
+
+// $1 Unistroke Recognizer (Wobbrock et al.): resample, rotate, scale, compare to templates
+const DN = 64, DSZ = 250, PHI = 0.5 * (Math.sqrt(5) - 1);
+function pathLen(p) { let d = 0; for (let i = 1; i < p.length; i++) d += dist(p[i - 1], p[i]); return d; }
+function resample(pts, n) {
+  const p = pts.map(q => ({ x: q.x, y: q.y })), I = pathLen(p) / (n - 1), out = [{ ...p[0] }];
+  let D = 0;
+  for (let i = 1; i < p.length; i++) {
+    const d = dist(p[i - 1], p[i]);
+    if (d > 0 && D + d >= I) {
+      const q = { x: p[i - 1].x + (I - D) / d * (p[i].x - p[i - 1].x), y: p[i - 1].y + (I - D) / d * (p[i].y - p[i - 1].y) };
+      out.push(q); p.splice(i, 0, q); D = 0;
+    } else D += d;
+  }
+  while (out.length < n) out.push({ ...p[p.length - 1] });
+  return out.slice(0, n);
+}
+const centroid = p => ({ x: p.reduce((s, q) => s + q.x, 0) / p.length, y: p.reduce((s, q) => s + q.y, 0) / p.length });
+function bbox(p) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const q of p) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+  return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+}
+function rotateBy(p, a) {
+  const c = centroid(p), cs = Math.cos(a), sn = Math.sin(a);
+  return p.map(q => ({ x: (q.x - c.x) * cs - (q.y - c.y) * sn + c.x, y: (q.x - c.x) * sn + (q.y - c.y) * cs + c.y }));
+}
+function normGlyph(pts) {
+  let p = resample(pts, DN);
+  const c = centroid(p); p = rotateBy(p, -Math.atan2(c.y - p[0].y, c.x - p[0].x));
+  const b = bbox(p), w = Math.max(b.w, 1e-3), h = Math.max(b.h, 1e-3);
+  p = p.map(q => ({ x: q.x * DSZ / w, y: q.y * DSZ / h }));
+  const c2 = centroid(p); return p.map(q => ({ x: q.x - c2.x, y: q.y - c2.y }));
+}
+function pathDist(a, b) { let d = 0; for (let i = 0; i < a.length; i++) d += dist(a[i], b[i]); return d / a.length; }
+function bestDist(p, T) {
+  let a = -Math.PI / 4, b = Math.PI / 4, x1 = PHI * a + (1 - PHI) * b, x2 = (1 - PHI) * a + PHI * b;
+  let f1 = pathDist(rotateBy(p, x1), T), f2 = pathDist(rotateBy(p, x2), T);
+  while (Math.abs(b - a) > 0.035) {
+    if (f1 < f2) { b = x2; x2 = x1; f2 = f1; x1 = PHI * a + (1 - PHI) * b; f1 = pathDist(rotateBy(p, x1), T); }
+    else { a = x1; x1 = x2; f1 = f2; x2 = (1 - PHI) * a + PHI * b; f2 = pathDist(rotateBy(p, x2), T); }
+  }
+  return Math.min(f1, f2);
+}
+const polyPts = (vs, closed) => {
+  const V = closed ? [...vs, vs[0]] : vs, out = [];
+  for (let i = 1; i < V.length; i++) for (let k = 0; k < 12; k++) out.push({ x: lerp(V[i - 1][0], V[i][0], k / 12), y: lerp(V[i - 1][1], V[i][1], k / 12) });
+  out.push({ x: V[V.length - 1][0], y: V[V.length - 1][1] }); return out;
+};
+const ngon = (n, step = 1, a0 = -Math.PI / 2) => Array.from({ length: n }, (_, i) => [Math.cos(a0 + i * step * 6.283 / n), Math.sin(a0 + i * step * 6.283 / n)]);
+const GLYPHS = [
+  ['nova', true, Array.from({ length: 41 }, (_, i) => ({ x: Math.cos(i / 40 * 6.283), y: Math.sin(i / 40 * 6.283) }))],
+  ['meteor', true, polyPts(ngon(3), true)],
+  ['frost', true, polyPts(ngon(4, 1, -Math.PI / 4), true)],
+  ['star', true, polyPts(ngon(5, 2), true)],
+  ['heal', false, polyPts([[0, 0], [0.5, 1], [1, 0]])],
+  ['heal', false, polyPts([[0, 0.55], [0.35, 1], [1, 0]])],
+  ['thunder', false, polyPts([[0, 0], [1, 0], [0, 1], [1, 1]])],
+  ['thunder', false, polyPts([[0.25, 0], [0.75, 0.42], [0.25, 0.58], [0.75, 1]])],
+  ['thunder', false, polyPts([[0, 0], [0.25, 1], [0.5, 0], [0.75, 1], [1, 0]])],
+].flatMap(([id, closed, pts]) => [{ id, closed, P: normGlyph(pts) }, { id, closed, P: normGlyph([...pts].reverse()) }]);
+
+// sharp turns along the stroke (a V has 1, a zigzag 2+, a square drawn from a corner 3...)
+function corners(pts) {
+  const p = resample(pts, 48), K = 3, out = [];
+  let prev = -9;
+  for (let i = K; i < p.length - K; i++) {
+    const ax = p[i].x - p[i - K].x, ay = p[i].y - p[i - K].y, bx = p[i + K].x - p[i].x, by = p[i + K].y - p[i].y;
+    const t = Math.acos(clamp((ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1), -1, 1));
+    if (t > 1.0) { if (i - prev > K + 1) out.push(i); prev = i; } // > ~57 degrees
+  }
+  return out.length;
+}
+// what did you draw? { id, score } or null
+function recognize(pts, raw = false) {
+  if (pts.length < 6) return null;
+  const L = pathLen(pts), a = pts[0], z = pts[pts.length - 1], b = bbox(pts), diag = Math.hypot(b.w, b.h);
+  if (L < 1) return null;
+  const straight = dist(a, z) / L, closed = dist(a, z) < diag * 0.3, nc = corners(pts);
+  if (straight > 0.86) return { id: 'slash', score: straight }; // a straight swipe
+  const P = normGlyph(pts), half = 0.5 * Math.hypot(DSZ, DSZ);
+  let best = null;
+  for (const T of GLYPHS) {
+    if (T.closed !== closed) continue;
+    const sc = 1 - bestDist(P, T.P) / half;
+    if (!best || sc > best.score) best = { id: T.id, score: sc };
+  }
+  if (raw) return { best, closed, straight, nc };
+  if (!closed) { // open strokes: corners decide. 1 sharp turn = V, 2 or more = zigzag
+    if (nc === 1 && straight > 0.25) return { id: 'heal', score: best?.score || 0.8 };
+    if (nc >= 2 && nc <= 6) return { id: 'thunder', score: best?.score || 0.8 };
+    if (nc === 0 && straight > 0.75) return { id: 'slash', score: straight };
+    return best && best.score > 0.8 ? best : null;
+  }
+  if (best && best.score > 0.74) return best;
+  // closed but sloppy: count the corners instead (the start corner isn't counted)
+  const byCorners = nc <= 0 ? 'nova' : nc === 2 ? 'meteor' : nc === 3 ? 'frost' : nc >= 4 && nc <= 5 ? 'star' : null;
+  return byCorners && best && best.score > 0.6 ? { id: byCorners, score: best.score } : null;
+}
+
+const spellTargets = () => [...(world.on ? world.foes : []), ...(train.on ? train.targets : [])];
+function magicCircle(x, y, r, c, sides) { sorc.circles.push({ x, y, r, c, sides, t: 0, life: 1.3, spin: Math.random() * 6 }); }
+
+function inkUpdate(st, dt) {
+  if (st.g !== 'point') {
+    st.inkLock = false;
+    if (st.ink && (st.inkOff = (st.inkOff || 0) + dt) > 0.12) finishInk(st); // finger down = cast
+    return;
+  }
+  st.inkOff = 0;
+  if (st.inkLock) return; // cast by holding still: relax your hand to draw the next glyph
+  const tip = st.fpts[8];
+  if (!st.ink) st.ink = { pts: [{ x: tip.x, y: tip.y }], t: 0, still: 0, len: 0, guess: null, gT: 0 };
+  const k = st.ink; k.t += dt;
+  const lp = k.pts[k.pts.length - 1], d = dist(lp, tip);
+  if (d > 3) { k.pts.push({ x: tip.x, y: tip.y }); k.len += d; k.still = 0; } else k.still += dt;
+  if (Math.random() < 0.7) spawn({ x: st.pts[8].x, y: st.pts[8].y, vx: rnd(-50, 50), vy: rnd(-50, 50), life: 0.45, size: rnd(4, 9), c: Math.random() < 0.3 ? WHITE : INK });
+  if ((k.gT -= dt) <= 0) { k.gT = 0.2; k.guess = k.len > st.hs0 * 1.2 ? recognize(k.pts) : null; }
+  if (k.still > 0.55) {
+    if (k.len < st.hs0 * 1.2) { k.pts = [{ x: tip.x, y: tip.y }]; k.len = 0; k.t = 0; k.still = 0; } // just resting: start fresh here
+    else { finishInk(st); st.inkLock = true; }
+  } else if (k.t > 5) { finishInk(st); st.inkLock = true; }
+}
+
+function finishInk(st) {
+  const k = st.ink; st.ink = null; st.inkOff = 0;
+  if (!k || k.pts.length < 6 || k.len < st.hs0 * 1.2) return; // too small: probably not a glyph
+  const r = recognize(k.pts);
+  const sp = r && SPELLS[r.id];
+  sorc.last = { n: k.pts.length, len: Math.round(k.len), r, pts: k.pts };
+  sorc.glyphs.push({ pts: k.pts, t: 0, c: sp ? sp.c : [140, 140, 160], ok: !!sp });
+  if (!sp) { callout('FIZZLE…', [160, 160, 180]); toast('Glyph not recognized: draw it bigger, then stop'); return; }
+  if (sorc.mana < sp.cost) { callout('NO MANA', [120, 140, 255]); sorc.noManaT = 1; return; }
+  sorc.mana -= sp.cost;
+  castSpell(r.id, k.pts, st);
+}
+
+function castSpell(id, pts, st) {
+  const sp = SPELLS[id], c = sp.c, b = bbox(pts), x = b.x0 + b.w / 2, y = b.y0 + b.h / 2, R = Math.max(b.w, b.h) / 2;
+  const M = Math.max(W, H), foes = spellTargets();
+  magicCircle(x, y, Math.max(R, 70), c, sp.sides);
+  callout(sp.name + '!', c, id === 'star');
+  addPower(4000 + sp.cost * 400);
+  if (id === 'nova') {
+    const R2 = Math.max(R * 1.8, Math.min(W, H) * 0.28);
+    ring(x, y, c, R2 / 0.36, 26, 0.6); ring(x, y, WHITE, R2 / 0.3, 8, 0.5); ring(x, y, PURPLE, R2 / 0.45, 14, 0.8);
+    burst(x, y, 160, c, R2 * 2.4, 16, 0.8);
+    flash = Math.max(flash, 0.35); shake = Math.max(shake, 18); boom(0.8); impactT = Math.max(impactT, 0.06);
+    areaDamage(x, y, R2, 7, 1400);
+  } else if (id === 'meteor') {
+    for (let i = 0; i < 6; i++) {
+      const t = foes.length ? foes.slice().sort((p, q) => dist(p, { x, y }) - dist(q, { x, y }))[i % foes.length] : null;
+      const tx = t ? t.x : x + rnd(-W * 0.3, W * 0.3), ty = t ? t.y : clamp(y + rnd(-60, 160), H * 0.3, H * 0.9);
+      const v = rnd(1300, 1700), vx = rnd(-0.45, 0.45) * v, vy = v, T = 0.35 + i * 0.16;
+      meteors.push({ x: tx - vx * T, y: ty - vy * T, vx, vy, tx, ty, r: rnd(16, 24), c, dmg: 5 });
+    }
+    whoosh(); shake = Math.max(shake, 8);
+  } else if (id === 'frost') {
+    for (const t of foes) { t.frozen = 5; damage(t, 1); burst(t.x, t.y, 30, ICE, 500, 10, 0.6); }
+    frostK = Math.max(frostK, 0.85); flash = Math.max(flash, 0.3);
+    ring(x, y, ICE, M * 1.6, 20, 0.8); burst(x, y, 120, ICE, M, 14, 0.9); chime(); boom(0.5);
+  } else if (id === 'thunder') {
+    const hits = foes.slice(0, 8);
+    const spots = hits.length ? hits : Array.from({ length: 5 }, () => ({ x: rnd(W * 0.1, W * 0.9), y: rnd(H * 0.5, H * 0.9) }));
+    for (const t of spots) {
+      for (let j = 0; j < 3; j++) addBolt(t.x + rnd(-80, 80), -20, t.x, t.y, mixc(c, WHITE, 0.3 + j * 0.2), 2.6 - j * 0.6, 0.35);
+      ring(t.x, t.y, c, 900, 10, 0.4); burst(t.x, t.y, 40, c, 700, 10, 0.5);
+      if (t.queue) damage(t, 5);
+    }
+    flash = Math.max(flash, 0.6); shake = Math.max(shake, 24); boom(1); zap(); impactT = Math.max(impactT, 0.08);
+  } else if (id === 'slash') {
+    const a = pts[0], z = pts[pts.length - 1], L = dist(a, z) || 1;
+    sorc.slashes.push({ x: a.x, y: a.y, dx: (z.x - a.x) / L, dy: (z.y - a.y) / L, v: 2300, len: Math.max(L * 0.35, st.hs * 1.8), hit: new Set(), c, t: 0 });
+    whoosh(); shake = Math.max(shake, 8);
+  } else if (id === 'heal') {
+    if (world.on && !world.over) { const add = Math.min(35, world.maxHp - world.hp); world.hp += add; pops.push({ x: W / 2, y: 100, text: '+' + Math.round(add) + ' HP', t: 0, c }); }
+    shieldE = 1; chime();
+    for (let i = 0; i < 120; i++) spawn({ x: rnd(0, W), y: H + 20, vx: rnd(-30, 30), vy: -rnd(300, 800), life: rnd(0.8, 1.4), size: rnd(8, 16), c: Math.random() < 0.3 ? WHITE : c, drag: 0.3 });
+    ring(x, y, c, 1400, 12, 0.7);
+  } else if (id === 'star') {
+    novas.push({ x, y, t: 0, max: 1.6, k: 1, c: GOLD, c2: STAR });
+    [GOLD, WHITE, STAR, GOLD].forEach((cc, i) => ring(x, y, cc, M * (1.2 + i * 0.3), 30 - i * 5, 0.7 + i * 0.15));
+    burst(x, y, 300, GOLD, M * 1.3, 20, 1.2);
+    for (let i = 0; i < 10; i++) {
+      const t = foes.length ? foes[i % foes.length] : null, tx = t ? t.x : rnd(W * 0.1, W * 0.9), ty = t ? t.y : rnd(H * 0.4, H * 0.9);
+      const v = 1800, vx = rnd(-0.3, 0.3) * v, T = 0.5 + i * 0.1;
+      meteors.push({ x: tx - vx * T, y: ty - v * T, vx, vy: v, tx, ty, r: rnd(18, 28), c: GOLD, dmg: 4 });
+    }
+    flash = 0.85; shake = 34; impactT = Math.max(impactT, 0.16); speedT = 1.3; speedFocus = { x, y };
+    boom(1.8); areaDamage(x, y, M * 2, 14, 2200);
+  }
+}
+
+function updateSorcery(active, dt) {
+  sorc.mana = Math.min(100, sorc.mana + dt * 11);
+  sorc.noManaT = Math.max(0, sorc.noManaT - dt);
+  if (sorc.on) for (const h of active) inkUpdate(h, dt);
+  else for (const h of active) { h.ink = null; h.inkLock = false; }
+  // crescent slashes fly along the line you drew
+  for (let i = sorc.slashes.length - 1; i >= 0; i--) {
+    const s = sorc.slashes[i]; s.t += dt; s.x += s.dx * s.v * dt; s.y += s.dy * s.v * dt;
+    for (const t of spellTargets()) if (!s.hit.has(t) && dist(t, s) < t.r + s.len) { s.hit.add(t); damage(t, 6); burst(t.x, t.y, 40, s.c, 700, 10, 0.5); boom(0.3); }
+    if (s.x < -s.len || s.x > W + s.len || s.y < -s.len || s.y > H + s.len || s.t > 2) sorc.slashes.splice(i, 1);
+  }
+}
+
+function inkPath(pts) { cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); }
+function drawSorcery(active, dt, now) {
+  cx.lineCap = 'round'; cx.lineJoin = 'round';
+  for (const h of active) {
+    if (!h.ink) continue;
+    const pts = [...h.ink.pts, { x: h.pts[8].x, y: h.pts[8].y }];
+    for (const [w, c, a] of [[20, INK, 0.22], [8, INK, 0.8], [2.5, WHITE, 0.95]]) { inkPath(pts); cx.strokeStyle = rgba(c, a); cx.lineWidth = w; cx.stroke(); }
+    glow(h.pts[8].x, h.pts[8].y, h.hs * 0.5, INK, 1);
+    if (h.ink.still > 0.1 && h.ink.len > h.hs0 * 1.2) { // "about to cast" ring at your fingertip
+      cx.strokeStyle = rgba(WHITE, 0.9); cx.lineWidth = 3;
+      cx.beginPath(); cx.arc(h.pts[8].x, h.pts[8].y, h.hs * 0.45, -Math.PI / 2, -Math.PI / 2 + clamp(h.ink.still / 0.55, 0, 1) * 6.283); cx.stroke();
+    }
+  }
+  for (let i = sorc.glyphs.length - 1; i >= 0; i--) { // the finished glyph flares, then burns away
+    const g = sorc.glyphs[i]; g.t += dt; const f = g.t / 0.9; if (f >= 1) { sorc.glyphs.splice(i, 1); continue; }
+    cx.save(); if (!g.ok) cx.translate(0, -f * 40);
+    for (const [w, c, a] of [[26 * (1 + f), g.c, 0.35], [9, g.c, 0.9], [3, WHITE, 1]]) { inkPath(g.pts); cx.strokeStyle = rgba(c, a * (1 - f) * (g.ok ? 1 : 0.5)); cx.lineWidth = w; cx.stroke(); }
+    cx.restore();
+  }
+  for (let i = sorc.circles.length - 1; i >= 0; i--) { // magic circles
+    const m = sorc.circles[i]; m.t += dt; if (m.t > m.life) { sorc.circles.splice(i, 1); continue; }
+    const k = Math.min(1, m.t / 0.18), a = m.t > m.life - 0.45 ? (m.life - m.t) / 0.45 : 1, r = m.r * (0.4 + 0.6 * k) * (1 + m.t * 0.25), sp = m.spin + m.t * 1.6;
+    cx.save(); cx.translate(m.x, m.y);
+    cx.strokeStyle = rgba(m.c, 0.9 * a); cx.lineWidth = 3;
+    cx.beginPath(); cx.arc(0, 0, r, 0, 6.283); cx.stroke();
+    cx.lineWidth = 1.5; cx.beginPath(); cx.arc(0, 0, r * 0.82, 0, 6.283); cx.stroke();
+    cx.beginPath(); cx.arc(0, 0, r * 1.12, 0, 6.283); cx.stroke();
+    cx.rotate(sp);
+    for (let j = 0; j < 24; j++) { // runes between the rings
+      const an = j / 24 * 6.283, r1 = r * 0.86, r2 = r * (j % 3 ? 0.95 : 1.08);
+      cx.beginPath(); cx.moveTo(Math.cos(an) * r1, Math.sin(an) * r1); cx.lineTo(Math.cos(an + 0.08) * r2, Math.sin(an + 0.08) * r2); cx.stroke();
+    }
+    cx.rotate(-sp * 2);
+    const n = m.sides >= 3 ? m.sides : 6, step = m.sides === 5 ? 2 : 1;
+    cx.lineWidth = 2.5; cx.strokeStyle = rgba(mixc(m.c, WHITE, 0.4), a);
+    cx.beginPath();
+    for (let j = 0; j <= n; j++) { const an = -Math.PI / 2 + j * step * 6.283 / n; cx.lineTo(Math.cos(an) * r * 0.8, Math.sin(an) * r * 0.8); }
+    cx.stroke();
+    if (m.sides < 3) { cx.beginPath(); for (let j = 0; j <= 3; j++) { const an = Math.PI / 2 + j * 6.283 / 3; cx.lineTo(Math.cos(an) * r * 0.8, Math.sin(an) * r * 0.8); } cx.stroke(); }
+    cx.restore();
+    glow(m.x, m.y, r * 1.4, m.c, 0.35 * a);
+  }
+  for (const s of sorc.slashes) { // crescent blade
+    const nx = -s.dy, ny = s.dx, ang = Math.atan2(s.dy, s.dx);
+    for (const [w, c, al] of [[s.len * 0.35, s.c, 0.35], [s.len * 0.14, s.c, 0.9], [s.len * 0.05, WHITE, 1]]) {
+      cx.strokeStyle = rgba(c, al); cx.lineWidth = w; cx.beginPath(); cx.arc(s.x - s.dx * s.len * 0.6, s.y - s.dy * s.len * 0.6, s.len, ang - 1.1, ang + 1.1); cx.stroke();
+    }
+    for (let j = 0; j < 4; j++) { const o = rnd(-1, 1) * s.len; spawn({ x: s.x + nx * o, y: s.y + ny * o, vx: -s.dx * 300, vy: -s.dy * 300, life: 0.3, size: rnd(5, 10), c: s.c }); }
+  }
+}
+function drawIce(t) { // a block of ice around a frozen target
+  if (!(t.frozen > 0)) return;
+  const a = Math.min(1, t.frozen / 0.6), r = t.r * 1.25, g = main;
+  g.save(); g.globalAlpha = a;
+  g.fillStyle = 'rgba(170,230,255,.38)'; g.strokeStyle = 'rgba(235,250,255,.9)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(t.x - r, t.y - r * 0.7); g.lineTo(t.x - r * 0.5, t.y - r * 1.1); g.lineTo(t.x + r * 0.8, t.y - r); g.lineTo(t.x + r, t.y + r * 0.4);
+  g.lineTo(t.x + r * 0.5, t.y + r); g.lineTo(t.x - r * 0.9, t.y + r * 0.9); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(t.x - r * 0.6, t.y - r * 0.5); g.lineTo(t.x - r * 0.1, t.y - r * 0.8); g.moveTo(t.x + r * 0.4, t.y + r * 0.2); g.lineTo(t.x + r * 0.7, t.y - r * 0.3); g.stroke();
+  g.restore();
+}
+function drawManaBar() {
+  if (!sorc.on) return;
+  const g = main, bw = Math.min(300, W * 0.42), bx = W / 2 - bw / 2, by = world.on ? 86 : 52;
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(bx - 3, by - 3, bw + 6, 14, 7); g.fill();
+  const gr = g.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#5b7cff'); gr.addColorStop(1, '#7ff0ff');
+  g.fillStyle = sorc.noManaT > 0 && Math.floor(sorc.noManaT * 8) % 2 ? '#ff4d6d' : gr;
+  g.beginPath(); g.roundRect(bx, by, Math.max(0, bw * sorc.mana / 100), 8, 4); g.fill();
+  g.font = '700 11px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#cfe9ff'; g.textBaseline = 'alphabetic';
+  g.fillText(`🔮 MANA ${Math.floor(sorc.mana)}`, W / 2, by + 24);
 }
 
 // ---------- MONSTER WORLD ----------
@@ -1168,6 +1510,11 @@ function updateWorld(active, dt) {
     const f = world.foes[i], D = FOES[f.type];
     f.t += dt; f.hit = Math.max(0, f.hit - dt * 5);
     if (world.over) { f.z = Math.min(1, f.z + dt * 0.2); project(f); continue; } // they back off and gloat
+    if (f.frozen > 0) { // Frost Prison: stuck in ice, can't move or shoot
+      f.frozen -= dt; project(f); hitCheck(f, active, dt);
+      if (f.hp <= 0) { killFoe(f); world.foes.splice(i, 1); }
+      continue;
+    }
     if (f.type === 'boss') {
       f.z = Math.max(0.55, f.z - D.speed * dt);
       f.lane = Math.sin(f.t * 0.45) * 0.55;
@@ -1553,6 +1900,32 @@ function coach(active, dt) {
 
 // ---------- main loop ----------
 let landmarker = null, lastVT = -1, last = performance.now(), running = false, bloomOn = true;
+// Track hands the moment each camera frame arrives (not up to a screen-refresh later), stamped with
+// the time the camera actually captured it, so hand speeds (flicks!) come out steady and exact.
+const useVFC = !TEST && 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+let lastDetT = 0;
+function detect(now, tc) {
+  if (now <= lastDetT) now = lastDetT + 0.01; // MediaPipe needs ever-increasing timestamps
+  lastDetT = now;
+  try { ingest(landmarker.detectForVideo(detectInput(), now), now, tc); } catch (e) { console.warn(e); }
+}
+function onVideoFrame(_, meta) {
+  if (landmarker && video.readyState >= 2) {
+    const now = performance.now();
+    const tc = meta && meta.captureTime > 0 && Math.abs(now - meta.captureTime) < 500 ? meta.captureTime : now;
+    detect(now, tc);
+  }
+  video.requestVideoFrameCallback(onVideoFrame);
+}
+// auto quality: if the screen is struggling, drop the glow first so tracking keeps up
+let slowT = 0, autoGlowOff = false;
+function autoQuality(dt, now) {
+  if (TEST) return;
+  slowT = dt > 0.03 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
+  if (slowT > 3 && bloomOn) { bloomOn = false; autoGlowOff = true; $('#bGlow').classList.add('off'); toast('Glow off to keep tracking fast (✨ to turn on)'); slowT = 0; }
+  const el = $('#track'), t = detFps ? `📷 ${Math.round(detFps)} fps` : '';
+  if (el.textContent !== t) el.textContent = t;
+}
 window.__fake = null; // test hook: array of hands, each 21 {x,y} normalized points
 
 function frame(now) {
@@ -1561,10 +1934,11 @@ function frame(now) {
   boost = 1 + (boostT > 0 ? 0.45 : 0) + (zone.on ? 0.35 : 0);
 
   if (TEST && window.__fake) ingest({ landmarks: window.__fake, worldLandmarks: window.__fakeW || undefined, handedness: window.__fake.map((_, i) => [{ categoryName: i ? 'Right' : 'Left' }]) }, now);
-  else if (landmarker && video.readyState >= 2 && video.currentTime !== lastVT) {
+  else if (landmarker && !useVFC && video.readyState >= 2 && video.currentTime !== lastVT) {
     lastVT = video.currentTime;
-    try { ingest(landmarker.detectForVideo(detectInput(), now), now); } catch (e) { console.warn(e); }
+    detect(now, now);
   }
+  autoQuality(dt, now);
   for (const [k, h] of hands) if (now - h.seen > 400) hands.delete(k);
   const active = [...hands.values()].filter(h => now - h.seen < 250 && h.pts);
   // the camera gives ~30 updates a second but the screen draws ~60: predict where each hand is right now
@@ -1631,7 +2005,7 @@ function frame(now) {
   }
 
   // monsters, far ones first
-  if (world.on) { cx = main; [...world.foes].sort((p, q) => q.z - p.z).forEach(drawFoe); }
+  if (world.on) { cx = main; [...world.foes].sort((p, q) => q.z - p.z).forEach(f => { drawFoe(f); drawIce(f); }); }
 
   // ===== effects layer (added on top, then bloomed) =====
   cx = fx;
@@ -1648,6 +2022,7 @@ function frame(now) {
   fx.globalCompositeOperation = 'lighter';
   updateCombos(active, dt);
   updateTwin(active, dt);
+  updateSorcery(active, dt);
   const acts = active.map(h => updateHand(h, dt, now)); // may draw charge glows
   act = Math.max(0, ...acts, twin.on ? 0.7 + twin.charge * 0.1 : 0, limit.on ? 0.8 : 0, zone.on ? 0.6 : 0);
   for (const h of active) {
@@ -1706,6 +2081,7 @@ function frame(now) {
     if (h.beam) drawBeam(h.beam, c, h.hs, !!clashAt);
   }
   if (clashAt) beamClash(clashAt.x, clashAt.y, dt);
+  drawSorcery(active, dt, now);
   // both hands pinching: arc between them
   const pinchers = active.filter(h => h.pinch);
   if (pinchers.length === 2) {
@@ -1789,15 +2165,15 @@ function frame(now) {
     m.x += m.vx * dt; m.y += m.vy * dt;
     fx.lineCap = 'round';
     for (const [w, a] of [[m.r * 1.6, 0.25], [m.r * 0.7, 0.7], [m.r * 0.25, 1]]) {
-      fx.strokeStyle = rgba(a === 1 ? WHITE : STAR, a); fx.lineWidth = w;
+      fx.strokeStyle = rgba(a === 1 ? WHITE : m.c || STAR, a); fx.lineWidth = w;
       fx.beginPath(); fx.moveTo(m.x - m.vx * 0.12, m.y - m.vy * 0.12); fx.lineTo(m.x, m.y); fx.stroke();
     }
-    glow(m.x, m.y, m.r * 2.5, STAR, 0.9);
+    glow(m.x, m.y, m.r * 2.5, m.c || STAR, 0.9);
     if (m.y >= m.ty) {
-      ring(m.x, m.y, STAR, m.r * 22, m.r * 0.5, 0.5); ring(m.x, m.y, WHITE, m.r * 30, m.r * 0.15, 0.35);
-      burst(m.x, m.y, 70, STAR, m.r * 30, 14, 0.8);
+      ring(m.x, m.y, m.c || STAR, m.r * 22, m.r * 0.5, 0.5); ring(m.x, m.y, WHITE, m.r * 30, m.r * 0.15, 0.35);
+      burst(m.x, m.y, 70, m.c || STAR, m.r * 30, 14, 0.8);
       shake = Math.max(shake, 10); boom(0.45); addPower(3000);
-      areaDamage(m.x, m.y, m.r * 7, 4, 3000);
+      areaDamage(m.x, m.y, m.r * 7, m.dmg || 4, 3000);
       meteors.splice(i, 1);
     }
   }
@@ -1809,7 +2185,7 @@ function frame(now) {
   for (const h of active) if (h.shield) drawShield(h.shield, [120, 220, 255], now);
   updateTraining(active, dt);
   updateWorld(active, dt);
-  for (const t of train.targets) drawTarget(t);
+  for (const t of train.targets) { drawTarget(t); drawIce(t); }
 
   // novas
   for (let i = novas.length - 1; i >= 0; i--) {
@@ -1899,6 +2275,7 @@ function frame(now) {
     main.strokeStyle = 'rgba(255,255,255,.6)'; main.lineWidth = 2; main.beginPath(); main.roundRect(px, py, pw, ph, 10); main.stroke();
   }
   drawWorldHUD(now);
+  drawManaBar();
   for (const h of active) drawLabel(h);
   drawCallouts(dt);
   for (let i = pops.length - 1; i >= 0; i--) {
@@ -1926,6 +2303,30 @@ function frame(now) {
 
 // ---------- startup ----------
 const status = $('#status');
+// 60 fps if the camera can do it: twice the looks at your hand = smoother tracking and flicks that never slip between frames
+let camId = null;
+async function openCamera(id) {
+  const v = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } };
+  if (id) v.deviceId = { exact: id }; else v.facingMode = 'user';
+  const old = video.srcObject;
+  const stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+  if (old) old.getTracks().forEach(t => t.stop());
+  video.srcObject = stream; await video.play();
+  const tr = stream.getVideoTracks()[0];
+  camId = tr.getSettings?.().deviceId || id || null;
+  for (const h of hands.values()) h.seen = 0; // fresh start for tracking on the new picture
+  return tr;
+}
+async function nextCamera() {
+  if (TEST) return toast('No camera in test mode');
+  try {
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    if (cams.length < 2) return toast('Only one camera found');
+    const i = cams.findIndex(c => c.deviceId === camId), next = cams[(i + 1) % cams.length];
+    const tr = await openCamera(next.deviceId);
+    toast('📷 ' + (tr.label || next.label || 'Camera ' + ((i + 1) % cams.length + 1)));
+  } catch (e) { console.warn(e); toast('Could not switch camera'); }
+}
 async function start() {
   $('#go').disabled = true;
   audioInit(); if (A.ctx?.state === 'suspended') A.ctx.resume();
@@ -1934,14 +2335,14 @@ async function start() {
     if (!TEST) {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser can\'t use the camera here. Try Chrome, Edge or Safari over https.');
       status.textContent = 'Waking up your camera…';
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-      video.srcObject = stream; await video.play();
+      await openCamera();
       status.textContent = 'Loading hand tracking…';
       const files = await FilesetResolver.forVisionTasks('./mediapipe/wasm');
       const opts = d => ({ baseOptions: { modelAssetPath: './mediapipe/hand_landmarker.task', delegate: d }, runningMode: 'VIDEO', numHands: 2,
         minHandDetectionConfidence: 0.55, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.45 });
       try { landmarker = await HandLandmarker.createFromOptions(files, opts('GPU')); }
       catch { landmarker = await HandLandmarker.createFromOptions(files, opts('CPU')); }
+      if (useVFC) video.requestVideoFrameCallback(onVideoFrame);
     }
     $('#start').style.display = 'none'; $('#hud').style.display = 'block';
     if (!running) { running = true; requestAnimationFrame(frame); }
@@ -1966,7 +2367,7 @@ function setTheme(i) {
 }
 let themeI = 0;
 const actions = {
-  guide: () => { showGuide = !showGuide; $('#guide').classList.toggle('hidden', !showGuide); },
+  guide: () => { showGuide = !showGuide; $('#guide').classList.toggle('hidden', !showGuide); $('#book').classList.toggle('hidden', !sorc.on || showGuide); },
   theme: () => setTheme(++themeI),
   bones: () => { showBones = !showBones; $('#bBones').classList.toggle('off', !showBones); toast(showBones ? 'Energy veins on' : 'Energy veins off'); },
   sound: () => { A.on = !A.on; $('#bSound').textContent = A.on ? '🔊' : '🔇'; toast(A.on ? 'Sound on' : 'Sound off'); },
@@ -1982,6 +2383,16 @@ const actions = {
   },
   glow: () => { bloomOn = !bloomOn; $('#bGlow').classList.toggle('off', !bloomOn); toast(bloomOn ? 'Glow on' : 'Glow off (faster)'); },
   rec: () => toggleRec(),
+  camera: () => nextCamera(),
+  sorcery: () => {
+    sorc.on = !sorc.on;
+    $('#bSorc').classList.toggle('off', !sorc.on); $('#book').classList.toggle('hidden', !sorc.on);
+    if (sorc.on) {
+      showGuide = false; $('#guide').classList.add('hidden');
+      if (!world.on && !train.on) actions.world(); // spells need something to hit
+      callout('SORCERY', INK, true); toast('Point ☝️ and draw a glyph. Stop to cast');
+    } else toast('Sorcery off: pointing fires rays again');
+  },
   snap: () => {
     cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'anime-powers-' + Date.now() + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
     flash = 0.6; toast('Saved!');
@@ -1991,11 +2402,12 @@ $('#bGuide').onclick = actions.guide; $('#bTheme').onclick = actions.theme; $('#
 $('#bSound').onclick = actions.sound; $('#bSnap').onclick = actions.snap;
 $('#bTrain').onclick = actions.train; $('#bWorld').onclick = actions.world; $('#bWorld').classList.add('off'); $('#bGlow').onclick = actions.glow; $('#bRec').onclick = actions.rec;
 $('#bTrain').classList.add('off');
+$('#bSorc').onclick = actions.sorcery; $('#bSorc').classList.add('off'); $('#bCam').onclick = actions.camera;
 addEventListener('keydown', e => {
-  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world' }[e.key.toLowerCase()];
+  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world', q: 'sorcery', k: 'camera' }[e.key.toLowerCase()];
   if (m && $('#hud').style.display === 'block') actions[m]();
 });
-if (TEST) { window.__start = start; window.__dbg = { train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
+if (TEST) { window.__start = start; window.__dbg = { sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
 </script>
 </body>
 </html>
