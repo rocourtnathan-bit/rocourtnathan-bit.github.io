@@ -67,8 +67,8 @@
   <div class="moves">
     <div>✋ <b>Spirit Orb</b></div><div>☝️ <b>Piercing Ray</b></div><div>✌️ <b>Flame Fang</b></div>
     <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🤘 <b>Glacier Spikes</b></div>
-    <div>🖖 <b>Mirage Step</b></div><div>🟣 <b>Violet Erasure</b></div><div>✊✊ <b>Limit Break</b></div>
-    <div>✌️✌️ <b>Zone: Starfall</b></div><div>☝️☝️ <b>Beam Clash</b></div><div>🎯 <b>Training</b></div>
+    <div>🖖 <b>Mirage Step</b></div><div>🔵🔴 <b>Violet Erasure</b></div><div>✊✊ <b>Limit Break</b></div>
+    <div>✌️✌️ <b>Zone: Starfall</b></div><div>☝️☝️ <b>Beam Clash</b></div><div>🌍 <b>Monster World</b></div>
   </div>
   <button id="go">AWAKEN ⚡</button>
   <div id="status"></div>
@@ -90,16 +90,19 @@
     🤘 Rock sign: <b>Glacier Spikes</b><br>
     🖖 Three fingers up: <b>Mirage Step</b> clones
     <h4>TWO HANDS</h4>
-    🟣 Palms together, then <b>flick</b>: <b>VIOLET ERASURE</b><br>
+    🔵🔴 Both palms: blue + red. Push together → 🟣, then <b>flick</b>: <b>VIOLET ERASURE</b><br>
     ✊✊ Hold both fists, then open both: <b>LIMIT BREAK</b><br>
     ✌️✌️ Hold two peace signs: <b>ZONE: STARFALL</b><br>
     ☝️☝️ Cross your rays: <b>Beam Clash</b> • 🤏🤏 <b>Chain Lightning</b>
+    <h4>MODES</h4>
+    🌍 <b>Monster World</b>: stop the monsters before they reach you • 🎯 <b>Training</b>
   </div>
   <div id="buttons">
     <button id="bGuide" title="Show or hide moves (H)">❔</button>
     <button id="bTheme" title="Change energy color (C)">🎨</button>
     <button id="bBones" title="Energy veins on hands (V)">🦴</button>
     <button id="bSound" title="Sound on or off (M)">🔊</button>
+    <button id="bWorld" title="Monster World (W)">🌍</button>
     <button id="bTrain" title="Training targets (T)">🎯</button>
     <button id="bGlow" title="Glow quality: turn off if it's laggy (G)">✨</button>
     <button id="bSnap" title="Save a screenshot (S)">📸</button>
@@ -303,12 +306,18 @@ function whoosh() {
 
 // ---------- gestures ----------
 const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18];
-function classify(p, hs) {
+// hysteresis: a finger has to clearly straighten to count as "out", and clearly curl to count as "in",
+// so a finger sitting right on the line doesn't flicker between gestures
+function classify(p, hs, st) {
   const w = p[0];
-  const ext = TIPS.map((t, i) => dist(p[t], w) > dist(p[PIPS[i]], w) * 1.12);
+  const ext = TIPS.map((t, i) => {
+    const r = dist(p[t], w) / (dist(p[PIPS[i]], w) || 1);
+    return st.ext ? (st.ext[i] ? r > 1.0 : r > 1.15) : r > 1.1;
+  });
+  st.ext = ext;
   const [I, M, R, Pk] = ext;
   if (!I && !M && !R && !Pk) return 'fist';
-  if (dist(p[4], p[8]) < hs * 0.28) return 'pinch';
+  if (dist(p[4], p[8]) < hs * (st.g === 'pinch' ? 0.36 : 0.26)) return 'pinch';
   if (I && M && R && Pk) return 'palm';
   if (I && !M && !R && !Pk) return 'point';
   if (I && M && !R && !Pk) return 'peace';
@@ -334,43 +343,78 @@ function computeFit() {
 }
 const toScreen = l => ({ x: fit.ox + (1 - l.x) * fit.dw, y: fit.oy + l.y * fit.dh });
 
+// One Euro filter: smooths jitter when your hand is still, stays snappy when it moves fast
+class OneEuro {
+  constructor(minCut = 1.4, beta = 0.012, dCut = 1) { this.minCut = minCut; this.beta = beta; this.dCut = dCut; this.x = null; this.dx = 0; }
+  static k(cut, dt) { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); }
+  f(v, dt) {
+    if (this.x === null) { this.x = v; return v; }
+    this.dx += ((v - this.x) / dt - this.dx) * OneEuro.k(this.dCut, dt);
+    this.x += (v - this.x) * OneEuro.k(this.minCut + this.beta * Math.abs(this.dx), dt);
+    return this.x;
+  }
+}
+
+let nextHandId = 1;
 function ingest(result, now) {
-  const seen = new Set();
-  (result.landmarks || []).forEach((lm, i) => {
-    let key = result.handedness?.[i]?.[0]?.categoryName || ('H' + i);
-    if (seen.has(key)) key += '2';
-    seen.add(key);
-    const raw = lm.map(toScreen);
-    let st = hands.get(key);
-    if (!st) { st = newHand(key); hands.set(key, st); }
-    if (!st.pts || now - st.seen > 300) st.pts = raw.map(q => ({ ...q }));
-    else st.pts.forEach((q, j) => { q.x = lerp(q.x, raw[j].x, 0.6); q.y = lerp(q.y, raw[j].y, 0.6); });
-    const hs0 = Math.max(30, dist(st.pts[0], st.pts[9]));
-    st.hs = hs0 * boost; // power modes make every effect bigger
-    const pc = palmCenter(st.pts);
-    if (st.pc && now > st.seen) {
-      const dt = (now - st.seen) / 1000;
-      st.vx = lerp(st.vx, (pc.x - st.pc.x) / dt, 0.5); st.vy = lerp(st.vy, (pc.y - st.pc.y) / dt, 0.5);
-    }
-    st.pc = pc; st.seen = now;
-    const g = classify(st.pts, hs0);
-    if (g === st.cand) st.candN++; else { st.cand = g; st.candN = 1; }
-    if (st.candN >= (g === 'none' ? 4 : 2)) st.g = g;
-  });
+  // Match each detected hand to the hand we already know by where it is on screen.
+  // (MediaPipe's "Left"/"Right" label flickers, which used to reset a hand's powers mid-move.)
+  const dets = (result.landmarks || []).map(lm => { const raw = lm.map(toScreen); return { raw, pc: palmCenter(raw), track: null }; });
+  const tracks = [...hands.values()].filter(h => now - h.seen < 400);
+  const pairs = [];
+  for (const d of dets) for (const t of tracks) pairs.push({ d, t, c: dist(d.pc, t.pc) });
+  pairs.sort((a, b) => a.c - b.c);
+  const usedT = new Set();
+  for (const pr of pairs) {
+    if (pr.d.track || usedT.has(pr.t) || pr.c > Math.max(W, H) * 0.45) continue;
+    pr.d.track = pr.t; usedT.add(pr.t);
+  }
+  for (const d of dets) {
+    let st = d.track;
+    if (!st) { st = newHand('h' + nextHandId++); hands.set(st.key, st); }
+    updateTrack(st, d, now);
+  }
   // side (color) by screen position: leftmost hand gets color A
   const list = [...hands.values()].filter(h => now - h.seen < 250);
   if (list.length === 2) { const [l, r] = list.sort((a, b) => a.pc.x - b.pc.x); l.side = 0; r.side = 1; }
   else if (list.length === 1) list[0].side = list[0].pc.x < W / 2 ? 0 : 1;
 }
+
+function updateTrack(st, d, now) {
+  const fresh = !st.pts || now - st.seen > 300;
+  const dt = fresh ? 1 / 30 : Math.max(0.005, (now - st.seen) / 1000);
+  if (fresh) { st.f = d.raw.map(() => [new OneEuro(), new OneEuro()]); st.pts = d.raw.map(q => ({ x: q.x, y: q.y })); st.hist = []; st.ext = null; }
+  d.raw.forEach((q, j) => { st.pts[j].x = st.f[j][0].f(q.x, dt); st.pts[j].y = st.f[j][1].f(q.y, dt); });
+  const hs0 = Math.max(30, dist(st.pts[0], st.pts[9]));
+  st.hs0 = hs0; st.hs = hs0 * boost; // power modes make every effect bigger
+  // velocity over the last ~90ms of raw positions, so a quick flick registers at full speed
+  st.hist.push({ t: now, pc: d.pc, i: d.raw[8], m: d.raw[12] });
+  while (st.hist.length > 2 && now - st.hist[0].t > 90) st.hist.shift();
+  const h0 = st.hist[0], span = (now - h0.t) / 1000;
+  if (span > 0.01) {
+    st.vx = (d.pc.x - h0.pc.x) / span; st.vy = (d.pc.y - h0.pc.y) / span;
+    let fx = st.vx, fy = st.vy; // fastest of palm and fingertips: flicks are mostly fingers + wrist
+    for (const [a, b] of [[d.raw[8], h0.i], [d.raw[12], h0.m]]) {
+      const vx = (a.x - b.x) / span, vy = (a.y - b.y) / span;
+      if (vx * vx + vy * vy > fx * fx + fy * fy) { fx = vx; fy = vy; }
+    }
+    st.fvx = fx; st.fvy = fy;
+  } else if (fresh) { st.vx = st.vy = st.fvx = st.fvy = 0; }
+  st.pc = palmCenter(st.pts); st.seen = now;
+  const g = classify(st.pts, hs0, st);
+  if (g === st.cand) st.candN++; else { st.cand = g; st.candN = 1; }
+  if (st.candN >= (g === 'none' ? 4 : 2)) st.g = g;
+}
 function newHand(key) {
   return { key, pts: null, hs: 100, pc: null, vx: 0, vy: 0, seen: 0, g: 'none', cand: 'none', candN: 0, side: 0,
-    prevG: 'none', gT: 0, orb: 0, fc: 0, cool: 0, beamOn: false, spin: Math.random() * 6 };
+    prevG: 'none', gT: 0, orb: 0, fc: 0, cool: 0, beamOn: false, spin: Math.random() * 6, fvx: 0, fvy: 0, cockT: 0, ext: null, hist: [] };
 }
 
 // ---------- per-hand powers ----------
-const twin = { on: false, charge: 0, x: 0, y: 0, hs: 100, maxed: false, fused: false, cool: 0, sep: 0 };
-// all purple: two shades so you can tell the hands apart
-const BLUE = [130, 70, 255], RED = [215, 80, 255], PURPLE = [185, 80, 255];
+const twin = { on: false, charge: 0, x: 0, y: 0, hs: 100, maxed: false, fused: false, cool: 0, sep: 0, held: 0, lost: 0, meter: 0 };
+// blue (pull) in one hand, red (push) in the other: together they make purple
+const BLUE = [60, 140, 255], RED = [255, 50, 70], PURPLE = [185, 80, 255];
+const FLICK_REL = 7.5, FLICK_MIN = 750; // a flick: faster than 7.5 hand-lengths a second (and 750px/s)
 const FUSE_T = 0.7;     // seconds of holding blue + red together before they fuse
 let dual = false;       // two open palms on screen: left hand blue, right hand red
 const voids = [], scars = [];
@@ -528,7 +572,7 @@ function overdrive(x, y, k, hs, c = theme.a, c2 = theme.b) {
   shake = 20 + 28 * k; flash = 0.55 + 0.45 * k; speedT = 1.4; speedFocus = { x, y };
   addPower(9000 + 40000 * k);
   boom(0.8 + k); callout(k > 0.6 ? 'OVERDRIVE NOVA!!' : 'OVERDRIVE!', c, true);
-  impactT = Math.max(impactT, 0.12); areaDamage(x, y, Math.max(W, H) * 1.5, 9);
+  impactT = Math.max(impactT, 0.12); areaDamage(x, y, Math.max(W, H) * 1.5, 12 + 18 * k);
 }
 
 function fireErasure(dx, dy) {
@@ -539,7 +583,7 @@ function fireErasure(dx, dy) {
   flash = Math.max(flash, 0.75); shake = Math.max(shake, 26); speedT = 1; speedFocus = { x, y };
   whoosh(); boom(0.9); callout('VIOLET ERASURE!!', PURPLE, true); impactT = Math.max(impactT, 0.1);
   addPower(25000);
-  twin.on = false; twin.charge = 0; twin.fused = false; twin.cool = 1.2;
+  resetTwin(); twin.cool = 1.2;
 }
 
 function violetBlast(x, y) {
@@ -551,23 +595,62 @@ function violetBlast(x, y) {
   burst(x, y, 150, RED, M * 1.2, 20, 1.2);
   flash = 1; shake = 50; speedT = 1.8; speedFocus = { x, y };
   addPower(150000); boom(2.2); callout('ERASED.', PURPLE, true);
-  impactT = Math.max(impactT, 0.2); areaDamage(x, y, M * 2, 9, M * 2.5);
+  impactT = Math.max(impactT, 0.2); areaDamage(x, y, M * 2, 40, M * 2.5);
 }
+
+// how hard a hand is flicking right now, relative to its size (so it works near or far from the camera)
+function flickOf(h) {
+  const sp = Math.hypot(h.fvx, h.fvy);
+  return { sp, rel: sp / (h.hs0 || 100), dx: h.fvx, dy: h.fvy };
+}
+function resetTwin() { twin.on = false; twin.charge = 0; twin.fused = false; twin.held = 0; twin.lost = 0; twin.meter = 0; }
 
 function updateTwin(active, dt) {
   const [a, b] = active;
   twin.cool = Math.max(0, twin.cool - dt);
   dual = !!(a && b && a.g === 'palm' && b.g === 'palm');
+  for (const h of active) h.cockT = h.g === 'pinch' ? 0.7 : Math.max(0, (h.cockT || 0) - dt);
 
-  // fused and charged: a fast flick (or pointing a finger) fires it
-  if (twin.on && twin.fused && twin.charge > FUSE_T + 0.25) {
-    let best = null, bs = 0;
-    for (const h of active) { const sp = Math.hypot(h.vx, h.vy); if (sp > bs) { bs = sp; best = h; } }
-    if (best && bs > Math.max(1200, best.hs * 10)) return fireErasure(best.vx, best.vy);
-    const pointer = active.find(h => h.g === 'point');
-    if (pointer) { const p = pointer.pts; return fireErasure(p[8].x - p[5].x, p[8].y - p[5].y); }
+  // ---- FUSED: the purple stays alive whatever your hands do, until you release it ----
+  if (twin.on && twin.fused) {
+    twin.held += dt; twin.charge = Math.min(3, twin.charge + dt);
+    if (active.length) { // follow your hands
+      const tx = active.reduce((s, h) => s + h.pc.x, 0) / active.length, ty = active.reduce((s, h) => s + h.pc.y, 0) / active.length;
+      twin.x = lerp(twin.x, tx, 1 - Math.pow(0.001, dt)); twin.y = lerp(twin.y, ty, 1 - Math.pow(0.001, dt));
+      twin.lost = 0;
+    } else twin.lost += dt;
+    let meter = 0;
+    if (twin.held > 0.25) {
+      for (const h of active) {
+        const f = flickOf(h); meter = Math.max(meter, f.rel / FLICK_REL);
+        // 1) a fast flick of the hand or fingers
+        if (f.rel > FLICK_REL && f.sp > FLICK_MIN) return fireErasure(f.dx, f.dy);
+        // 2) a finger flick: thumb holds the index finger (pinch), then lets it snap out
+        if (h.cockT > 0 && h.g !== 'pinch' && h.g !== 'fist' && h.g !== 'none') { const p = h.pts; return fireErasure(p[8].x - p[5].x, p[8].y - p[5].y); }
+        // 3) point at where you want it to go
+        if (h.g === 'point') { const p = h.pts; return fireErasure(p[8].x - p[5].x, p[8].y - p[5].y); }
+      }
+    }
+    twin.meter = Math.max(meter, twin.meter - dt * 2.5);
+    // pull both open palms far apart (slowly) instead: Overdrive
+    if (dual && dist(a.pc, b.pc) > twin.hs * 5.5) {
+      overdrive(twin.x, twin.y, clamp((twin.charge - 0.7) / 2, 0, 1), twin.hs, PURPLE, BLUE); resetTwin(); twin.cool = 1; return;
+    }
+    if (twin.lost > 0.8) { burst(twin.x, twin.y, 60, PURPLE, 500, 12, 0.6); resetTwin(); return; }
+    if (twin.held > 10) { overdrive(twin.x, twin.y, 1, twin.hs, PURPLE, BLUE); resetTwin(); twin.cool = 1; return; }
+    if (twin.charge >= 2.2 && !twin.maxed) { twin.maxed = true; callout('FLICK IT!', PURPLE); shake = Math.max(shake, 8); }
+    for (const h of active) { // energy keeps streaming in from your palms
+      if (h.g !== 'palm') continue;
+      const c = orbColor(h), t = 0.3 + Math.random() * 0.4;
+      spawn({ x: h.pc.x + rnd(-15, 15), y: h.pc.y + rnd(-15, 15), vx: (twin.x - h.pc.x) / t, vy: (twin.y - h.pc.y) / t, life: t, size: rnd(6, 12), c });
+    }
+    shake = Math.max(shake, 1.5 + twin.charge * 1.5);
+    addPower(dt * 2500 * (1 + twin.charge));
+    speedFocus = { x: twin.x, y: twin.y };
+    return;
   }
 
+  // ---- FUSING: blue + red palms held close together ----
   let on = false;
   if (dual && twin.cool <= 0) {
     const hs = (a.hs + b.hs) / 2, d = dist(a.pc, b.pc);
@@ -577,33 +660,30 @@ function updateTwin(active, dt) {
     }
   }
   if (on) {
-    if (!twin.on) { twin.charge = 0; twin.maxed = false; twin.fused = false; }
+    if (!twin.on) { resetTwin(); twin.maxed = false; }
+    twin.on = true;
     twin.charge = Math.min(3, twin.charge + dt);
-    if (!twin.fused && twin.charge >= FUSE_T) { // blue + red collide
-      twin.fused = true;
+    if (twin.charge >= FUSE_T) { // blue + red collide
+      twin.fused = true; twin.held = 0;
       ring(twin.x, twin.y, PURPLE, twin.hs * 14, twin.hs * 0.4, 0.5); ring(twin.x, twin.y, WHITE, twin.hs * 18, twin.hs * 0.12, 0.35);
-      burst(twin.x, twin.y, 80, PURPLE, twin.hs * 8, 12, 0.6);
-      flash = Math.max(flash, 0.35); shake = Math.max(shake, 14); boom(0.4);
+      burst(twin.x, twin.y, 50, BLUE, twin.hs * 8, 12, 0.6); burst(twin.x, twin.y, 50, RED, twin.hs * 8, 12, 0.6);
+      flash = Math.max(flash, 0.35); shake = Math.max(shake, 14); boom(0.4); impactT = Math.max(impactT, 0.05);
       callout('FUSION!', PURPLE);
     }
-    if (twin.charge >= 2.2 && !twin.maxed) { twin.maxed = true; callout('FLICK IT!', PURPLE); shake = Math.max(shake, 8); }
-    for (const h of [a, b]) { // energy streams from palms into the core
+    for (const h of [a, b]) {
       const c = orbColor(h);
       for (let i = 0; i < 3; i++) {
         const t = 0.3 + Math.random() * 0.4;
-        spawn({ x: h.pc.x + rnd(-15, 15), y: h.pc.y + rnd(-15, 15), vx: (twin.x - h.pc.x) / t, vy: (twin.y - h.pc.y) / t,
-          life: t, size: rnd(6, 12), c });
+        spawn({ x: h.pc.x + rnd(-15, 15), y: h.pc.y + rnd(-15, 15), vx: (twin.x - h.pc.x) / t, vy: (twin.y - h.pc.y) / t, life: t, size: rnd(6, 12), c });
       }
     }
     shake = Math.max(shake, twin.charge * 2.2);
     addPower(dt * 2500 * (1 + twin.charge));
     speedFocus = { x: twin.x, y: twin.y };
-  } else if (twin.on) {
-    if (twin.fused) overdrive(twin.x, twin.y, clamp((twin.charge - 0.7) / 2, 0, 1), twin.hs, PURPLE, BLUE);
-    else burst(twin.x, twin.y, 40, PURPLE, 400, 12, 0.6);
-    twin.charge = 0; twin.fused = false;
+  } else if (twin.on) { // pulled apart before they fused
+    burst(twin.x, twin.y, 40, PURPLE, 400, 12, 0.6);
+    resetTwin();
   }
-  twin.on = on;
 }
 
 // ---------- drawing ----------
@@ -668,8 +748,8 @@ function drawBones(st) {
 function drawLabel(st) {
   let txt = LABEL[st.g];
   if (st.g === 'palm') {
-    if (twin.on) txt = !twin.fused ? '🟣 FUSING...' : twin.charge > FUSE_T + 0.25 ? '🟣 FLICK TO FIRE!' : '🟣 FUSED';
-    else if (dual) txt = '🟣 push together';
+    if (twin.on) txt = !twin.fused ? '🔵🔴 FUSING...' : '🟣 FLICK TO FIRE!';
+    else if (dual) txt = st.side === 0 ? '🔵 BLUE • push together' : '🔴 RED • push together';
   }
   if (!txt) return;
   let extra = '';
@@ -698,7 +778,9 @@ function drawCallouts(dt) {
   for (let i = calls.length - 1; i >= 0; i--) if ((calls[i].t += dt) > 1.4) calls.splice(i, 1);
   calls.forEach((k, i) => {
     const t = k.t, s = t < 0.14 ? lerp(2.2, 1, t / 0.14) : 1, a = t > 1.05 ? 1 - (t - 1.05) / 0.35 : 1;
-    const size = Math.min(W * (k.big ? 0.11 : 0.075), k.big ? 120 : 74);
+    let size = Math.min(W * (k.big ? 0.11 : 0.075), k.big ? 120 : 74);
+    cx.font = `italic 900 ${size}px Impact, "Arial Black", sans-serif`;
+    const tw = cx.measureText(k.text).width; if (tw > W * 0.9) size *= W * 0.9 / tw; // keep long callouts on screen
     const y = H * (k.big ? 0.22 : 0.16) + i * size * 1.05;
     cx.save(); cx.globalAlpha = clamp(a, 0, 1); cx.translate(W / 2, y); cx.scale(s, s); cx.transform(1, 0, -0.18, 1, 0, 0);
     cx.font = `italic 900 ${size}px Impact, "Arial Black", sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
@@ -747,7 +829,7 @@ function limitBreak(active) {
   burst(x, y, 300, GOLD, M * 1.2, 20, 1.2);
   flash = 0.6; shake = 38; speedT = 1.3; speedFocus = { x, y };
   addPower(60000); boom(1.6); callout('LIMIT BREAK!!', GOLD, true);
-  areaDamage(x, y, M * 1.5, 9, M * 2);
+  areaDamage(x, y, M * 1.5, 30, M * 2);
 }
 
 function zoneStart(x, y) {
@@ -868,8 +950,8 @@ function spawnTarget() {
 }
 function damage(t, amt) { t.hp -= amt; t.hit = 1; }
 function areaDamage(x, y, R, amt, speed = 1800) {
-  if (!train.on) return;
-  for (const t of train.targets) { const d = Math.hypot(t.x - x, t.y - y); if (d < R + t.r) t.queue.push({ in: d / speed, amt }); }
+  const pool = [...(train.on ? train.targets : []), ...(world.on ? world.foes : [])];
+  for (const t of pool) { const d = Math.hypot(t.x - x, t.y - y); if (d < R + t.r) t.queue.push({ in: d / speed, amt }); }
 }
 function killTarget(t) {
   burst(t.x, t.y, 50, t.c, 700, 12, 0.7); ring(t.x, t.y, t.c, 900, 8, 0.4);
@@ -896,22 +978,7 @@ function updateTraining(active, dt) {
     t.x += t.vx * dt; t.y += t.vy * dt + Math.sin(t.t * 2) * 12 * dt;
     if (t.x < W * 0.08 || t.x > W * 0.92) t.vx *= -1;
     if (t.y < H * 0.1 || t.y > H * 0.75) t.vy *= -1;
-    for (const h of active) {
-      if (h.beam && segDist(t.x, t.y, h.beam.x, h.beam.y, h.beam.dx, h.beam.dy, h.beam.len || 0) < t.r + h.hs * 0.3) damage(t, dt * 3);
-      if (h.g === 'palm' && h.orb > 0 && !twin.on && dist(t, h.pc) < t.r + h.hs * (0.35 + h.orb * 0.55)) damage(t, dt * 3);
-      if (h.pinch && dist(t, h.pinch) < h.hs * 3 && Math.random() < 0.3) { // lightning seeks targets
-        addBolt(h.pinch.x, h.pinch.y, t.x, t.y, mixc(handColor(h), WHITE, 0.4), 1, 0.08); damage(t, 0.35); zap();
-      }
-    }
-    if (twin.on && dist(t, twin) < t.r + twin.hs * 1.5) damage(t, dt * 4);
-    for (const m of comets) if (dist(t, m) < t.r + m.r) damage(t, 9);
-    for (const v of voids) if (dist(t, v) < t.r + v.r) damage(t, 9);
-    for (const p of parts) {
-      if (p.kind !== 'fire' && p.kind !== 'shard') continue;
-      const dx = p.x - t.x, dy = p.y - t.y;
-      if (dx * dx + dy * dy < t.r * t.r) { damage(t, p.kind === 'fire' ? 0.03 : 0.25); if (p.kind === 'shard') p.life = 0; }
-    }
-    for (let q = t.queue.length - 1; q >= 0; q--) if ((t.queue[q].in -= dt) <= 0) { damage(t, t.queue[q].amt); t.queue.splice(q, 1); }
+    hitCheck(t, active, dt);
     if (t.hp <= 0) { killTarget(t); train.targets.splice(i, 1); }
   }
 }
@@ -927,6 +994,325 @@ function drawTarget(t) {
   cx.closePath(); cx.fill(); cx.stroke();
   cx.restore();
   if (t.big) for (let i = 0; i < t.max; i++) glow(t.x - 14 + i * 14, t.y + t.r + 14, 7, i < Math.ceil(t.hp) ? GOLD : [80, 80, 80], 0.9);
+}
+
+// ---------- shared hit detection (training crystals and monsters) ----------
+function hitCheck(t, active, dt) {
+  for (const h of active) {
+    if (h.beam && segDist(t.x, t.y, h.beam.x, h.beam.y, h.beam.dx, h.beam.dy, h.beam.len || 0) < t.r + h.hs * 0.3) damage(t, dt * 3);
+    if (h.g === 'palm' && h.orb > 0 && !twin.on && dist(t, h.pc) < t.r + h.hs * (0.35 + h.orb * 0.55)) damage(t, dt * 3);
+    if (h.pinch && dist(t, h.pinch) < h.hs * 3 + t.r && Math.random() < 0.3) { // lightning seeks targets
+      addBolt(h.pinch.x, h.pinch.y, t.x, t.y, mixc(handColor(h), WHITE, 0.4), 1, 0.08); damage(t, 0.35); zap();
+    }
+  }
+  if (twin.on && dist(t, twin) < t.r + twin.hs * 1.5) damage(t, dt * 4);
+  for (const m of comets) if (dist(t, m) < t.r + m.r) { damage(t, dt * 30); }
+  for (const v of voids) if (dist(t, v) < t.r + v.r) damage(t, dt * 80);
+  for (const p of parts) {
+    if (p.kind !== 'fire' && p.kind !== 'shard') continue;
+    const dx = p.x - t.x, dy = p.y - t.y;
+    if (dx * dx + dy * dy < t.r * t.r) { damage(t, p.kind === 'fire' ? 0.03 : 0.25); if (p.kind === 'shard') p.life = 0; }
+  }
+  for (let q = t.queue.length - 1; q >= 0; q--) if ((t.queue[q].in -= dt) <= 0) { damage(t, t.queue[q].amt); t.queue.splice(q, 1); }
+}
+
+// ---------- MONSTER WORLD ----------
+const FOES = {
+  slime: { hp: 2, speed: 0.075, r: 60, fly: 0, dmg: 10, pts: 100, c: [90, 230, 140] },
+  bat: { hp: 1, speed: 0.12, r: 46, fly: 1, dmg: 6, pts: 120, c: [190, 110, 255] },
+  golem: { hp: 7, speed: 0.045, r: 88, fly: 0, dmg: 22, pts: 300, c: [165, 140, 115] },
+  boss: { hp: 60, speed: 0.06, r: 170, fly: 0.9, dmg: 30, pts: 3000, c: [255, 70, 90] },
+  orb: { hp: 0.5, speed: 0.36, r: 34, fly: 0.5, dmg: 9, pts: 20, c: [255, 130, 40] },
+};
+const world = { on: false, wave: 0, hp: 100, maxHp: 100, foes: [], toSpawn: 0, spawnT: 0, nextT: 0, over: false, reviveT: 0,
+  best: +(localStorage.getItem('ap_wave') || 0), hurtT: 0, introT: 0 };
+let worldBG = null, worldStars = [];
+
+function startWorld() {
+  world.on = true; world.foes.length = 0; world.hp = world.maxHp; world.over = false; world.reviveT = 0;
+  world.wave = 0; world.toSpawn = 0; world.nextT = 2; world.introT = 0;
+  callout('MONSTER WORLD', [255, 120, 90], true);
+}
+function startWave(n) {
+  world.wave = n;
+  const boss = n % 5 === 0;
+  world.toSpawn = boss ? 1 + n : 3 + n * 2;
+  world.spawnT = boss ? 0.5 : 1;
+  world.bossQueued = boss;
+  callout(boss ? 'BOSS: ABYSS EYE' : 'WAVE ' + n, boss ? [255, 70, 90] : [255, 200, 90], true);
+  if (boss) { impactT = 0.1; boom(1.2); }
+}
+function pickFoe(n) {
+  const r = Math.random();
+  if (n >= 3 && r < 0.18) return 'golem';
+  if (n >= 2 && r < 0.5) return 'bat';
+  return 'slime';
+}
+function spawnFoe(type, from) {
+  const D = FOES[type], scale = 1 + (world.wave - 1) * 0.08;
+  const f = { type, z: 1, lane: rnd(-0.85, 0.85), hp: D.hp * (type === 'orb' ? 1 : scale), max: 0, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10 };
+  if (from) { f.z = from.z - 0.02; f.lane = from.lane; }
+  f.max = f.hp;
+  world.foes.push(f);
+  return f;
+}
+function project(f) {
+  const D = FOES[f.type], p = 1 - f.z, k = p * p, u = Math.min(W, H) / 720;
+  const hz = H * 0.5;
+  f.s = 0.22 + k * 1.25;
+  f.r = D.r * f.s * u;
+  f.x = W / 2 + f.lane * (W * 0.07 + k * W * 0.42);
+  f.gy = hz + 6 + k * H * 0.47;
+  const bob = D.fly ? Math.sin(f.t * 3) * 12 * f.s : 0;
+  f.y = f.gy - f.r - D.fly * H * 0.22 * (0.6 + 0.4 * p) + bob;
+}
+function hurtPlayer(dmg) {
+  if (world.over) return;
+  world.hp -= dmg; world.hurtT = 0.6; shake = Math.max(shake, 18); boom(0.35);
+  if (world.hp <= 0) {
+    world.hp = 0; world.over = true; world.reviveT = 0;
+    if (world.wave > world.best) { world.best = world.wave; localStorage.setItem('ap_wave', world.best); }
+    callout('DEFEATED', [255, 60, 60], true); impactT = 0.15;
+  }
+}
+function killFoe(f) {
+  const D = FOES[f.type];
+  burst(f.x, f.y, f.type === 'boss' ? 300 : 50, D.c, f.type === 'boss' ? 1600 : 700, f.type === 'boss' ? 22 : 12, 0.8);
+  for (let i = 0; i < (f.type === 'orb' ? 4 : 12); i++) { const a = Math.random() * 6.283, s = rnd(300, 800); spawn({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, size: rnd(10, 18) * f.s, c: D.c, kind: 'shard', drag: 1.5, grav: 700 }); }
+  ring(f.x, f.y, D.c, f.r * 10, 8, 0.4);
+  const pts = D.pts * world.wave;
+  if (f.type !== 'orb') pops.push({ x: f.x, y: f.y - f.r, text: '+' + pts, t: 0, c: D.c });
+  addPower(pts * 10); shake = Math.max(shake, f.type === 'boss' ? 40 : 7); boom(f.type === 'boss' ? 2 : 0.3);
+  if (f.type === 'boss') {
+    novas.push({ x: f.x, y: f.y, t: 0, max: 1.8, k: 1, c: D.c, c2: GOLD }); flash = 0.8; impactT = 0.2; speedT = 1.5; speedFocus = { x: f.x, y: f.y };
+    callout('BOSS DEFEATED!', GOLD, true);
+  }
+}
+function updateWorld(active, dt) {
+  if (!world.on) return;
+  world.hurtT = Math.max(0, world.hurtT - dt);
+  if (world.over) { // hold a fist to fight again
+    if (active.some(h => h.g === 'fist')) { world.reviveT += dt; if (world.reviveT > 1) startWorld(); } else world.reviveT = 0;
+  } else {
+    world.hp = Math.min(world.maxHp, world.hp + dt * 1.2);
+    if (world.nextT > 0) { world.nextT -= dt; if (world.nextT <= 0) startWave(world.wave + 1); }
+    else {
+      world.spawnT -= dt;
+      if (world.toSpawn > 0 && world.spawnT <= 0) {
+        spawnFoe(world.bossQueued ? 'boss' : pickFoe(world.wave));
+        world.bossQueued = false; world.toSpawn--;
+        world.spawnT = Math.max(0.55, 2.2 - world.wave * 0.15);
+      }
+      if (world.toSpawn === 0 && !world.foes.some(f => f.type !== 'orb')) {
+        world.hp = Math.min(world.maxHp, world.hp + 25); world.nextT = 2.5;
+        callout('WAVE ' + world.wave + ' CLEAR!', [120, 255, 160], true); chime();
+      }
+    }
+  }
+  const speedUp = 1 + (world.wave - 1) * 0.04;
+  for (let i = world.foes.length - 1; i >= 0; i--) {
+    const f = world.foes[i], D = FOES[f.type];
+    f.t += dt; f.hit = Math.max(0, f.hit - dt * 5);
+    if (world.over) { f.z = Math.min(1, f.z + dt * 0.2); project(f); continue; } // they back off and gloat
+    if (f.type === 'boss') {
+      f.z = Math.max(0.55, f.z - D.speed * dt);
+      f.lane = Math.sin(f.t * 0.45) * 0.55;
+      f.shootT -= dt;
+      if (f.z <= 0.56 && f.shootT <= 0) { f.shootT = Math.max(0.9, 2 - world.wave * 0.05); spawnFoe('orb', f); boom(0.2); }
+    } else {
+      f.z -= D.speed * speedUp * dt;
+      if (f.type === 'bat') f.lane = clamp(f.lane + Math.sin(f.t * 2.2) * dt * 0.5, -0.95, 0.95);
+    }
+    if (f.z <= 0) { // it reached you
+      hurtPlayer(D.dmg);
+      if (f.type === 'orb') { world.foes.splice(i, 1); continue; }
+      f.z = 0.4;
+    }
+    project(f);
+    hitCheck(f, active, dt);
+    if (f.hp <= 0) { killFoe(f); world.foes.splice(i, 1); }
+  }
+}
+
+// --- the world itself ---
+function buildWorldBG() {
+  worldBG = document.createElement('canvas');
+  worldBG.width = cv.width; worldBG.height = cv.height;
+  const g = worldBG.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const hz = H * 0.5;
+  const ridge = (base, amp, step, col, seed) => {
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, hz + 2);
+    let y = base;
+    for (let x = 0; x <= W + step; x += step) {
+      y = clamp(y + (Math.sin(x * 0.013 + seed) + Math.sin(x * 0.0041 + seed * 3)) * amp * 0.25 + rnd(-amp, amp) * 0.35, hz - amp * 2.2, hz - 8);
+      g.lineTo(x, y);
+    }
+    g.lineTo(W, hz + 2); g.closePath(); g.fill();
+  };
+  ridge(hz - H * 0.12, H * 0.08, 18, '#2b1257', 1);
+  ridge(hz - H * 0.06, H * 0.05, 12, '#1d0b3d', 4);
+  // a ruined castle on the far right, windows glowing
+  const cx0 = W * 0.82, base = hz + 1, u = Math.min(W, H) / 720;
+  g.fillStyle = '#140628';
+  for (const [dx, w, h] of [[-60, 34, 120], [-22, 50, 90], [30, 30, 150], [62, 44, 80]]) {
+    g.fillRect(cx0 + dx * u, base - h * u, w * u, h * u);
+    for (let b = 0; b < w; b += 10) g.fillRect(cx0 + (dx + b) * u, base - (h + 8) * u, 6 * u, 8 * u); // battlements
+  }
+  g.fillStyle = '#ffb347';
+  for (let i = 0; i < 9; i++) g.fillRect(cx0 + rnd(-55, 90) * u, base - rnd(25, 130) * u, 4 * u, 7 * u);
+  worldStars = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * hz * 0.8, s: rnd(0.6, 1.8), p: rnd(0, 6) }));
+}
+function drawWorld(now) {
+  if (!worldBG || worldBG.width !== cv.width || worldBG.height !== cv.height) buildWorldBG();
+  const g = main, hz = H * 0.5, t = now / 1000;
+  const sky = g.createLinearGradient(0, 0, 0, hz);
+  sky.addColorStop(0, '#07031f'); sky.addColorStop(0.55, '#3a1563'); sky.addColorStop(1, '#ff7a5c');
+  g.fillStyle = sky; g.fillRect(-40, -40, W + 80, hz + 41);
+  for (const s of worldStars) { g.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.3 + s.p)); g.fillStyle = '#fff'; g.fillRect(s.x, s.y, s.s, s.s); }
+  g.globalAlpha = 1;
+  // striped setting sun
+  const sx = W / 2, sy = hz - H * 0.07, sr = Math.min(W, H) * 0.17;
+  const halo = g.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 2.4);
+  halo.addColorStop(0, 'rgba(255,170,90,.55)'); halo.addColorStop(1, 'rgba(255,90,120,0)');
+  g.fillStyle = halo; g.fillRect(sx - sr * 2.5, sy - sr * 2.5, sr * 5, sr * 5);
+  g.save(); g.beginPath(); g.arc(sx, sy, sr, 0, 6.283); g.clip();
+  const sun = g.createLinearGradient(0, sy - sr, 0, sy + sr); sun.addColorStop(0, '#ffe46b'); sun.addColorStop(1, '#ff4f8b');
+  g.fillStyle = sun; g.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+  g.fillStyle = '#ff7a5c';
+  for (let i = 0; i < 6; i++) { const yy = sy + sr * (0.1 + i * 0.16), hh = 2 + i * 1.6; g.fillRect(sx - sr, yy, sr * 2, hh); }
+  g.restore();
+  g.drawImage(worldBG, 0, 0, W, H);
+  // ground with a glowing perspective grid that scrolls toward you
+  const gr = g.createLinearGradient(0, hz, 0, H);
+  gr.addColorStop(0, '#2a0b3f'); gr.addColorStop(1, '#0a0214');
+  g.fillStyle = gr; g.fillRect(-40, hz, W + 80, H - hz + 40);
+  g.strokeStyle = 'rgba(255,80,200,.45)'; g.lineWidth = 1.5;
+  const off = (t * 0.35) % 1;
+  for (let i = 0; i < 16; i++) {
+    const v = (i + off) / 16, y = hz + Math.pow(v, 2.2) * (H - hz);
+    g.globalAlpha = v; g.beginPath(); g.moveTo(-40, y); g.lineTo(W + 40, y); g.stroke();
+  }
+  g.globalAlpha = 1;
+  for (let k = -14; k <= 14; k++) { g.beginPath(); g.moveTo(W / 2 + k * W * 0.015, hz); g.lineTo(W / 2 + k * W * 0.16, H + 40); g.stroke(); }
+  const fog = g.createLinearGradient(0, hz - 30, 0, hz + 40);
+  fog.addColorStop(0, 'rgba(255,120,140,0)'); fog.addColorStop(0.5, 'rgba(255,120,160,.45)'); fog.addColorStop(1, 'rgba(255,120,160,0)');
+  g.fillStyle = fog; g.fillRect(-40, hz - 30, W + 80, 70);
+}
+
+// --- monsters (drawn solid on the camera/world layer) ---
+function drawFoe(f) {
+  const g = main, D = FOES[f.type], r = f.r, x = f.x, y = f.y, c = D.c, t = f.t;
+  const dark = mixc(c, [0, 0, 0], 0.55), light = mixc(c, WHITE, 0.5);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, f.gy, r * 0.9, r * 0.2, 0, 0, 6.283); g.fill();
+  const eye = (ex, ey, er, iris = '#111') => {
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, er, 0, 6.283); g.fill();
+    const lx = (W / 2 - ex) / W * er * 0.8, ly = er * 0.25; // looking at you
+    g.fillStyle = iris; g.beginPath(); g.arc(ex + lx, ey + ly, er * 0.5, 0, 6.283); g.fill();
+  };
+  if (f.type === 'slime') {
+    const hop = Math.abs(Math.sin(t * 4)), sq = 1 + 0.18 * Math.cos(t * 8), by = y + r * 0.15 - hop * r * 0.4;
+    const gr = g.createRadialGradient(x - r * 0.3, by - r * 0.4, r * 0.1, x, by, r * 1.1);
+    gr.addColorStop(0, rgba(light, 1)); gr.addColorStop(0.6, rgba(c, 1)); gr.addColorStop(1, rgba(dark, 1));
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, by, r * 1.05 * sq, r * 0.85 / sq, 0, 0, 6.283); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(x - r * 0.4, by - r * 0.45, r * 0.22, r * 0.12, -0.5, 0, 6.283); g.fill();
+    eye(x - r * 0.32, by - r * 0.08, r * 0.2); eye(x + r * 0.32, by - r * 0.08, r * 0.2);
+    g.strokeStyle = rgba(dark, 1); g.lineWidth = Math.max(2, r * 0.08); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x - r * 0.52, by - r * 0.38); g.lineTo(x - r * 0.16, by - r * 0.26); g.moveTo(x + r * 0.52, by - r * 0.38); g.lineTo(x + r * 0.16, by - r * 0.26); g.stroke();
+    g.beginPath(); g.arc(x, by + r * 0.3, r * 0.18, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+  } else if (f.type === 'bat') {
+    const flap = Math.sin(t * 14) * 0.7;
+    g.fillStyle = rgba(dark, 1);
+    for (const sd of [-1, 1]) {
+      g.beginPath(); g.moveTo(x + sd * r * 0.4, y);
+      g.lineTo(x + sd * r * 1.6, y - r * (0.6 + flap)); g.lineTo(x + sd * r * 1.3, y - r * (0.1 + flap * 0.5));
+      g.lineTo(x + sd * r * 1.45, y + r * (0.2 - flap * 0.3)); g.lineTo(x + sd * r * 1.0, y + r * 0.1);
+      g.lineTo(x + sd * r * 0.9, y + r * 0.45); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x + sd * r * 0.2, y - r * 0.45); g.lineTo(x + sd * r * 0.45, y - r * 0.95); g.lineTo(x + sd * r * 0.5, y - r * 0.35); g.fill(); // ears
+    }
+    const gr = g.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.1, x, y, r * 0.7);
+    gr.addColorStop(0, rgba(light, 1)); gr.addColorStop(1, rgba(c, 1));
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 0.62, 0, 6.283); g.fill();
+    eye(x, y - r * 0.05, r * 0.33, '#d01840');
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - r * 0.2, y + r * 0.35); g.lineTo(x - r * 0.12, y + r * 0.55); g.lineTo(x - r * 0.04, y + r * 0.35); g.fill();
+    g.beginPath(); g.moveTo(x + r * 0.2, y + r * 0.35); g.lineTo(x + r * 0.12, y + r * 0.55); g.lineTo(x + r * 0.04, y + r * 0.35); g.fill();
+  } else if (f.type === 'golem') {
+    const sw = Math.sin(t * 3) * r * 0.12, stone = (rx, ry, rw, rh, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(rx, ry, rw, rh, r * 0.12); g.fill(); };
+    stone(x - r * 1.15, y - r * 0.35 + sw, r * 0.42, r * 0.95, rgba(dark, 1)); // arms
+    stone(x + r * 0.73, y - r * 0.35 - sw, r * 0.42, r * 0.95, rgba(dark, 1));
+    stone(x - r * 0.75, y - r * 0.5, r * 1.5, r * 1.35, rgba(c, 1)); // body
+    stone(x - r * 0.45, y - r * 1.05, r * 0.9, r * 0.6, rgba(mixc(c, WHITE, 0.15), 1)); // head
+    stone(x - r * 0.6, y + r * 0.8, r * 0.45, r * 0.25, rgba(dark, 1)); stone(x + r * 0.15, y + r * 0.8, r * 0.45, r * 0.25, rgba(dark, 1));
+    g.strokeStyle = '#ff9a3c'; g.lineWidth = Math.max(1.5, r * 0.04);
+    g.beginPath(); g.moveTo(x - r * 0.3, y - r * 0.4); g.lineTo(x - r * 0.05, y); g.lineTo(x - r * 0.25, y + r * 0.4); g.moveTo(x + r * 0.35, y - r * 0.2); g.lineTo(x + r * 0.15, y + r * 0.3); g.stroke();
+    g.fillStyle = '#ffd36b';
+    g.fillRect(x - r * 0.3, y - r * 0.85, r * 0.18, r * 0.1); g.fillRect(x + r * 0.12, y - r * 0.85, r * 0.18, r * 0.1);
+  } else if (f.type === 'boss') {
+    const pulse = 1 + 0.04 * Math.sin(t * 5);
+    g.strokeStyle = rgba(dark, 1); g.lineWidth = r * 0.12; g.lineCap = 'round';
+    for (let i = 0; i < 6; i++) { // tentacles
+      const bx = x + (i - 2.5) * r * 0.3;
+      g.beginPath(); g.moveTo(bx, y + r * 0.6);
+      for (let k = 1; k <= 6; k++) g.lineTo(bx + Math.sin(t * 3 + i + k * 0.8) * r * 0.18 * k / 3, y + r * 0.6 + k * r * 0.2);
+      g.stroke();
+    }
+    g.fillStyle = rgba(dark, 1);
+    for (let i = 0; i < 14; i++) { // spikes
+      const a = i / 14 * 6.283 + t * 0.4;
+      g.beginPath(); g.moveTo(x + Math.cos(a - 0.15) * r * 0.9, y + Math.sin(a - 0.15) * r * 0.9);
+      g.lineTo(x + Math.cos(a) * r * 1.35 * pulse, y + Math.sin(a) * r * 1.35 * pulse); g.lineTo(x + Math.cos(a + 0.15) * r * 0.9, y + Math.sin(a + 0.15) * r * 0.9); g.fill();
+    }
+    const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    gr.addColorStop(0, '#5a1a3a'); gr.addColorStop(1, '#1a0410');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * pulse, 0, 6.283); g.fill();
+    g.fillStyle = '#f4e9e0'; g.beginPath(); g.ellipse(x, y, r * 0.72, r * 0.58, 0, 0, 6.283); g.fill();
+    const lx = (W / 2 - x) / W * r * 0.4;
+    const ig = g.createRadialGradient(x + lx, y + r * 0.1, 0, x + lx, y + r * 0.1, r * 0.4);
+    ig.addColorStop(0, '#ffd04a'); ig.addColorStop(0.5, '#ff3355'); ig.addColorStop(1, '#6a0018');
+    g.fillStyle = ig; g.beginPath(); g.arc(x + lx, y + r * 0.1, r * 0.4, 0, 6.283); g.fill();
+    g.fillStyle = '#000'; g.beginPath(); g.ellipse(x + lx, y + r * 0.1, r * 0.09, r * 0.3, 0, 0, 6.283); g.fill();
+  } else if (f.type === 'orb') {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, '#fff6d0'); gr.addColorStop(0.4, '#ffb03a'); gr.addColorStop(1, 'rgba(255,60,20,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  }
+  if (f.hit > 0) { g.globalCompositeOperation = 'lighter'; const k = cx; cx = g; glow(x, y, r * 1.4, WHITE, f.hit * 0.7); cx = k; g.globalCompositeOperation = 'source-over'; }
+  if (f.hp < f.max && f.type !== 'orb' && f.type !== 'boss') {
+    const bw = r * 1.3, bx = x - bw / 2, byy = y - r * 1.3 - 10;
+    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(bx - 1, byy - 1, bw + 2, 7);
+    g.fillStyle = '#ff4d6a'; g.fillRect(bx, byy, bw * Math.max(0, f.hp / f.max), 5);
+  }
+}
+
+function drawWorldHUD(now) {
+  if (!world.on) return;
+  const g = main;
+  if (world.hurtT > 0) { // red damage vignette
+    const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+    v.addColorStop(0, 'rgba(255,0,30,0)'); v.addColorStop(1, `rgba(255,0,30,${world.hurtT * 0.9})`);
+    g.fillStyle = v; g.fillRect(0, 0, W, H);
+  }
+  const bw = Math.min(360, W * 0.5), bx = W / 2 - bw / 2, by = 48;
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(bx - 3, by - 3, bw + 6, 16, 8); g.fill();
+  const k = world.hp / world.maxHp;
+  g.fillStyle = k > 0.5 ? '#4dff8a' : k > 0.25 ? '#ffd34d' : '#ff4d5e';
+  g.beginPath(); g.roundRect(bx, by, Math.max(0, bw * k), 10, 5); g.fill();
+  g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
+  g.fillText(`HP ${Math.ceil(world.hp)}  •  WAVE ${world.wave}  •  BEST ${world.best}`, W / 2, by + 28);
+  const boss = world.foes.find(f => f.type === 'boss');
+  if (boss) {
+    const w2 = Math.min(520, W * 0.7), x2 = W / 2 - w2 / 2, y2 = 110;
+    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x2 - 3, y2 - 3, w2 + 6, 18);
+    g.fillStyle = '#ff3355'; g.fillRect(x2, y2, w2 * Math.max(0, boss.hp / boss.max), 12);
+    g.font = 'italic 900 16px Impact, "Arial Black", sans-serif'; g.fillStyle = '#fff'; g.fillText('ABYSS EYE', W / 2, y2 + 32);
+  }
+  if (world.over) {
+    g.fillStyle = 'rgba(10,0,10,.55)'; g.fillRect(0, 0, W, H);
+    g.font = `italic 900 ${Math.min(110, W * 0.12)}px Impact, "Arial Black", sans-serif`; g.textAlign = 'center';
+    g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText('DEFEATED', W / 2, H * 0.45); g.fillStyle = '#ff4d5e'; g.fillText('DEFEATED', W / 2, H * 0.45);
+    g.font = '700 20px system-ui, sans-serif'; g.fillStyle = '#fff';
+    g.fillText(`You reached wave ${world.wave}  •  best ${world.best}`, W / 2, H * 0.45 + 50);
+    g.fillText(world.reviveT > 0 ? `Powering up… ${Math.round(world.reviveT * 100)}%` : 'Hold a ✊ fist for 1 second to fight again', W / 2, H * 0.45 + 84);
+  }
 }
 
 // ---------- beam helpers ----------
@@ -1002,10 +1388,11 @@ function frame(now) {
   main.translate(sx, sy);
   if (TEST && !CAMTEST) {
     const g = main.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#334'); g.addColorStop(1, '#556'); main.fillStyle = g; main.fillRect(-40, -40, W + 80, H + 80);
-  } else if (video.readyState >= 2) {
+  } else if (!world.on && video.readyState >= 2) {
     main.save(); main.translate(fit.ox + fit.dw, fit.oy); main.scale(-1, 1); main.drawImage(video, 0, 0, fit.dw, fit.dh); main.restore();
   }
-  drawMirage();
+  if (world.on) { const k = cx; cx = main; drawWorld(now); cx = k; }
+  else drawMirage();
 
   // the Starfall zone swallows the room: a growing circle of deep space
   if (zone.on) {
@@ -1043,6 +1430,9 @@ function frame(now) {
     }
     main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.globalAlpha = 0.9 * a; main.drawImage(scarLayer, 0, 0); main.restore();
   }
+
+  // monsters, far ones first
+  if (world.on) { cx = main; [...world.foes].sort((p, q) => q.z - p.z).forEach(drawFoe); }
 
   // ===== effects layer (added on top, then bloomed) =====
   cx = fx;
@@ -1094,7 +1484,7 @@ function frame(now) {
     }
   }
 
-  if (showBones) for (const h of active) drawBones(h);
+  if (showBones || world.on) for (const h of active) drawBones(h);
 
   // hand-anchored effects
   const beamers = active.filter(h => h.beam);
@@ -1139,6 +1529,11 @@ function frame(now) {
         fx.strokeStyle = rgba(mixc(c, WHITE, 0.3), 0.85);
         fx.beginPath(); fx.arc(twin.x, twin.y, r * 1.15, sp * 2 + o, sp * 2 + o + 1.8); fx.stroke();
       }
+      // flick meter: fills up as you move faster; fill it all the way to fire
+      fx.lineWidth = 6; fx.strokeStyle = rgba(WHITE, 0.25);
+      fx.beginPath(); fx.arc(twin.x, twin.y, r * 1.55, 0, 6.283); fx.stroke();
+      fx.strokeStyle = rgba(mixc(PURPLE, WHITE, 0.5), 0.95);
+      fx.beginPath(); fx.arc(twin.x, twin.y, r * 1.55, -Math.PI / 2, -Math.PI / 2 + clamp(twin.meter, 0, 1) * 6.283); fx.stroke();
       if (Math.random() < 0.35 + twin.charge * 0.15) {
         const a = Math.random() * 6.283, c = Math.random() < 0.5 ? BLUE : RED;
         addBolt(twin.x, twin.y, twin.x + Math.cos(a) * r * 2.3, twin.y + Math.sin(a) * r * 2.3, mixc(c, WHITE, 0.35), 1, 0.08);
@@ -1201,12 +1596,13 @@ function frame(now) {
       ring(m.x, m.y, STAR, m.r * 22, m.r * 0.5, 0.5); ring(m.x, m.y, WHITE, m.r * 30, m.r * 0.15, 0.35);
       burst(m.x, m.y, 70, STAR, m.r * 30, 14, 0.8);
       shake = Math.max(shake, 10); boom(0.45); addPower(3000);
-      areaDamage(m.x, m.y, m.r * 7, 9, 3000);
+      areaDamage(m.x, m.y, m.r * 7, 4, 3000);
       meteors.splice(i, 1);
     }
   }
 
   updateTraining(active, dt);
+  updateWorld(active, dt);
   for (const t of train.targets) drawTarget(t);
 
   // novas
@@ -1290,6 +1686,13 @@ function frame(now) {
   // ===== text on top =====
   cx = main;
   main.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (world.on && video.readyState >= 2) { // you, in a little window
+    const pw = Math.max(140, W * 0.16), ph = pw * fit.dh / fit.dw, px = 14, py = H - ph - 70;
+    main.save(); main.beginPath(); main.roundRect(px, py, pw, ph, 10); main.clip();
+    main.translate(px + pw, py); main.scale(-1, 1); main.drawImage(video, 0, 0, pw, ph); main.restore();
+    main.strokeStyle = 'rgba(255,255,255,.6)'; main.lineWidth = 2; main.beginPath(); main.roundRect(px, py, pw, ph, 10); main.stroke();
+  }
+  drawWorldHUD(now);
   for (const h of active) drawLabel(h);
   drawCallouts(dt);
   for (let i = pops.length - 1; i >= 0; i--) {
@@ -1306,6 +1709,7 @@ function frame(now) {
   const modes = [];
   if (boostT > 0) modes.push(`⚡ POWER MODE ${Math.ceil(boostT)}s`);
   if (zone.on) modes.push(`🌌 STARFALL ${Math.ceil(zone.len - zone.t)}s`);
+  if (world.on && !world.over) modes.push(`🌍 WAVE ${world.wave} • ${world.toSpawn + world.foes.filter(f => f.type !== 'orb').length} left`);
   if (train.on) modes.push(`🎯 ${train.score.toLocaleString()} • best ${train.best.toLocaleString()}${train.combo > 1 && train.comboT < 2.5 ? ` • ${train.combo}x` : ''}`);
   const mt = modes.join('   ');
   if ($('#modes').textContent !== mt) $('#modes').textContent = mt;
@@ -1329,7 +1733,7 @@ async function start() {
       status.textContent = 'Loading hand tracking…';
       const files = await FilesetResolver.forVisionTasks('./mediapipe/wasm');
       const opts = d => ({ baseOptions: { modelAssetPath: './mediapipe/hand_landmarker.task', delegate: d }, runningMode: 'VIDEO', numHands: 2,
-        minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+        minHandDetectionConfidence: 0.55, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.45 });
       try { landmarker = await HandLandmarker.createFromOptions(files, opts('GPU')); }
       catch { landmarker = await HandLandmarker.createFromOptions(files, opts('CPU')); }
     }
@@ -1360,7 +1764,13 @@ const actions = {
   theme: () => setTheme(++themeI),
   bones: () => { showBones = !showBones; $('#bBones').classList.toggle('off', !showBones); toast(showBones ? 'Energy veins on' : 'Energy veins off'); },
   sound: () => { A.on = !A.on; $('#bSound').textContent = A.on ? '🔊' : '🔇'; toast(A.on ? 'Sound on' : 'Sound off'); },
+  world: () => {
+    if (world.on) { world.on = false; world.foes.length = 0; toast('Back to the real world'); }
+    else { train.on = false; $('#bTrain').classList.add('off'); startWorld(); $('#guide').classList.add('hidden'); showGuide = false; }
+    $('#bWorld').classList.toggle('off', !world.on);
+  },
   train: () => {
+    if (world.on) actions.world();
     train.on = !train.on; train.targets.length = 0; train.score = 0; train.combo = 0;
     $('#bTrain').classList.toggle('off', !train.on); toast(train.on ? 'Training: blast the crystals!' : 'Training off');
   },
@@ -1373,13 +1783,13 @@ const actions = {
 };
 $('#bGuide').onclick = actions.guide; $('#bTheme').onclick = actions.theme; $('#bBones').onclick = actions.bones;
 $('#bSound').onclick = actions.sound; $('#bSnap').onclick = actions.snap;
-$('#bTrain').onclick = actions.train; $('#bGlow').onclick = actions.glow; $('#bRec').onclick = actions.rec;
+$('#bTrain').onclick = actions.train; $('#bWorld').onclick = actions.world; $('#bWorld').classList.add('off'); $('#bGlow').onclick = actions.glow; $('#bRec').onclick = actions.rec;
 $('#bTrain').classList.add('off');
 addEventListener('keydown', e => {
-  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec' }[e.key.toLowerCase()];
+  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world' }[e.key.toLowerCase()];
   if (m && $('#hud').style.display === 'block') actions[m]();
 });
-if (TEST) { window.__start = start; window.__dbg = { train, zone, limit, actions, get power() { return power; } }; }
+if (TEST) { window.__start = start; window.__dbg = { train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, get power() { return power; } }; }
 </script>
 </body>
 </html>
