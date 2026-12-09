@@ -60,7 +60,7 @@
   <p>Your camera, your hands, your powers. Make a gesture and the energy does the rest.</p>
   <div class="moves">
     <div>✋ <b>Spirit Orb</b></div><div>☝️ <b>Piercing Ray</b></div><div>✌️ <b>Flame Fang</b></div>
-    <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🔵🔴 <b>Violet Erasure</b></div>
+    <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🟣🟣 <b>Violet Erasure</b></div>
   </div>
   <button id="go">AWAKEN ⚡</button>
   <div id="status"></div>
@@ -76,7 +76,7 @@
     ☝️ Point: <b>Piercing Ray</b><br>
     ✌️ Peace sign: <b>Flame Fang</b><br>
     🤏 Pinch: <b>Storm Spark</b> (pinch with both hands to arc)<br>
-    🔵🔴 Both palms open: one goes blue, one red. Push them together to fuse 🟣, then <b>flick</b> a hand: <b>VIOLET ERASURE</b><br>
+    🟣 Both palms open: purple energy in each hand. Push them together to fuse 🟣, then <b>flick</b> a hand: <b>VIOLET ERASURE</b><br>
     &nbsp;&nbsp;&nbsp;&nbsp;(pull apart slowly instead: <b>Overdrive</b>)
   </div>
   <div id="buttons">
@@ -329,7 +329,8 @@ function newHand(key) {
 
 // ---------- per-hand powers ----------
 const twin = { on: false, charge: 0, x: 0, y: 0, hs: 100, maxed: false, fused: false, cool: 0, sep: 0 };
-const BLUE = [70, 140, 255], RED = [255, 45, 70], PURPLE = [185, 80, 255];
+// all purple: two shades so you can tell the hands apart
+const BLUE = [130, 70, 255], RED = [215, 80, 255], PURPLE = [185, 80, 255];
 const FUSE_T = 0.7;     // seconds of holding blue + red together before they fuse
 let dual = false;       // two open palms on screen: left hand blue, right hand red
 const voids = [], scars = [];
@@ -586,7 +587,7 @@ function fireColor(f) {
 
 const BONES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
 function drawBones(st) {
-  const c = handColor(st), p = st.pts;
+  const c = orbColor(st), p = st.pts;
   cx.lineCap = 'round'; cx.lineJoin = 'round';
   for (const [w, a] of [[st.hs * 0.09, 0.15], [st.hs * 0.025, 0.6]]) {
     cx.strokeStyle = rgba(c, a); cx.lineWidth = w;
@@ -598,8 +599,8 @@ function drawBones(st) {
 function drawLabel(st) {
   let txt = LABEL[st.g];
   if (st.g === 'palm') {
-    if (twin.on) txt = !twin.fused ? '🔵🔴 FUSING...' : twin.charge > FUSE_T + 0.25 ? '🟣 FLICK TO FIRE!' : '🟣 FUSED';
-    else if (dual) txt = st.side === 0 ? '🔵 BLUE • push together' : '🔴 RED • push together';
+    if (twin.on) txt = !twin.fused ? '🟣 FUSING...' : twin.charge > FUSE_T + 0.25 ? '🟣 FLICK TO FIRE!' : '🟣 FUSED';
+    else if (dual) txt = '🟣 push together';
   }
   if (!txt) return;
   let extra = '';
