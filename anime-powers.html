@@ -100,7 +100,7 @@
   #shop .starts button { background: rgba(255,255,255,.12); color: #fff; padding: 5px 12px; }
   #shop .starts button.sel { background: linear-gradient(180deg, #ffe27a, #ffb52e); color: #241500; }
   #shop .starts small { color: #8a83ab; }
-  #net { position: absolute; top: 44px; left: 290px; font: 700 12px system-ui, sans-serif; color: #ffb8ea; text-shadow: 0 1px 0 #000; white-space: nowrap; }
+  #net { position: absolute; top: 46px; left: 24px; font: 700 12px system-ui, sans-serif; color: #ffb8ea; text-shadow: 0 1px 0 #000; white-space: nowrap; }
   #mpBox { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4,0,14,.72); pointer-events: auto; z-index: 9; backdrop-filter: blur(4px); }
   #mpIn { width: min(460px, 92vw); background: linear-gradient(180deg, #2a0d3a, #0c0620); border: 1px solid rgba(255,120,220,.4); border-radius: 20px; padding: 18px 22px; text-align: center; box-shadow: 0 0 60px rgba(255,90,200,.3); }
   #mpIn h2 { margin: 0 0 12px; font: italic 900 28px Impact, "Arial Black", sans-serif; letter-spacing: 1px; }
@@ -181,6 +181,7 @@
     🔋 <b>Mana</b>: unlimited in free play. In Monster World every power uses some: run out and you're exhausted until it refills<br>
     ⭐ <b>Progress</b>: kill monsters for XP and levels. Reach far enough to <b>REBIRTH</b> for permanent bonuses<br>
     👥 <b>Multiplayer</b>: make a room, send your friend the link, fight together. Hit the same monster at once: <b>DUO STRIKE</b><br>
+    ⚔️ <b>Duel</b> (X): fight your friends! They appear across the arena. Hit them with anything, block with 👍<br>
     🛒 <b>Shop</b>: earn 🪙 in Monster World. Buy upgrades and new powers. Finish 📜 quests for bonus coins
   </div>
   <div id="buttons">
@@ -192,6 +193,7 @@
     <button id="bSorc" title="Sorcery: draw glyphs to cast spells (Q)">🔮</button>
     <button id="bShop" title="Shop: upgrades and powers (B)">🛒</button>
     <button id="bNet" title="Play with a friend (P)">👥</button>
+    <button id="bDuel" class="off" title="Duel your friends: PvP (X)">⚔️</button>
     <button id="bTrain" title="Training targets (T)">🎯</button>
     <button id="bGlow" title="Glow quality: turn off if it's laggy (G)">✨</button>
     <button id="bSnap" title="Save a screenshot (S)">📸</button>
@@ -1136,6 +1138,7 @@ function spawnTarget() {
 }
 function damage(t, amt) {
   if (COSMETIC || t.phased) return; // a fading wraith can't be hit
+  if (t.rival) { if (pvp.state === 'fight' && pvp.hp > 0 && !t.dead) { pvp.out[t.id] = (pvp.out[t.id] || 0) + amt * PVP_MUL; t.hit = 1; } return; } // a player in a duel
   if (t.warded) { if (!(t.wardPopT > 0)) { t.wardPopT = 0.6; pops.push({ x: t.x, y: t.y - t.r, text: 'WARDED: kill the guards!', t: 0, c: [120, 220, 255] }); } return; }
   if (t.stun > 0) amt *= 1.5; // staggered: wide open
   if (t.type && FOES[t.type].armor) amt *= FOES[t.type].armor; // armor halves it
@@ -1150,7 +1153,7 @@ function damage(t, amt) {
 }
 function areaDamage(x, y, R, amt, speed = 1800) {
   if (COSMETIC) return;
-  const pool = [...(train.on ? train.targets : []), ...(world.on ? world.foes : [])];
+  const pool = [...(train.on ? train.targets : []), ...(world.on ? world.foes : []), ...rivals()];
   for (const t of pool) { const d = Math.hypot(t.x - x, t.y - y); if (d < R + t.r) t.queue.push({ in: d / speed, amt }); }
 }
 function killTarget(t) {
@@ -1239,12 +1242,12 @@ const INF = TEST && new URLSearchParams(location.search).has('inf'); // test hoo
 const MP = { v: 100 + 20 * (JSON.parse(localStorage.getItem('ap_save') || '{}').up?.mana || 0), ex: false, idle: 9, flash: 0, used: 0 };
 const EX_BACK = 0.35;
 function spend(n) { // one-shot cost: true if you could afford it
-  if (INF || !world.on) return true; // outside Monster World: unlimited
+  if (INF || !fighting()) return true; // outside Monster World and duels: unlimited
   if (MP.ex || MP.v < n) { noMana(); return false; }
   MP.v -= n; MP.used += n; return true;
 }
 function drain(n) { // continuous cost, a little every frame
-  if (INF || MP.ex || !world.on) return;
+  if (INF || MP.ex || !fighting()) return;
   MP.v -= n; MP.used += n;
   if (MP.v <= 0) {
     MP.v = 0; MP.ex = true; MP.flash = 1.5;
@@ -1253,7 +1256,7 @@ function drain(n) { // continuous cost, a little every frame
 }
 function noMana() { MP.flash = 1; callout('NOT ENOUGH MANA', [120, 140, 255]); }
 function updateMana(dt) {
-  if (!world.on) { MP.v = manaMax(); MP.ex = false; MP.used = 0; return; } // free play: infinite mana
+  if (!fighting()) { MP.v = manaMax(); MP.ex = false; MP.used = 0; return; } // free play: infinite mana
   if (MP.used > 0) MP.idle = 0; else MP.idle += dt;
   MP.used = 0;
   const R = 14 + 2.5 * lvl('mana'), resting = MP.idle > 0.4 || MP.ex;
@@ -1327,7 +1330,8 @@ const GLYPHS = [
 function corners(pts) {
   const p = resample(pts, 48), K = 3, out = [];
   let prev = -9;
-  for (let i = K; i < p.length - K; i++) {
+  // skip the first and last 10%: a little hook where the stroke starts or stops isn't a corner
+  for (let i = Math.max(K, 5); i < p.length - Math.max(K, 5); i++) {
     const ax = p[i].x - p[i - K].x, ay = p[i].y - p[i - K].y, bx = p[i + K].x - p[i].x, by = p[i + K].y - p[i].y;
     const t = Math.acos(clamp((ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1), -1, 1));
     if (t > 1.0) { if (i - prev > K + 1) out.push(i); prev = i; } // > ~57 degrees
@@ -1383,7 +1387,7 @@ function recognize1(pts, raw = false) {
   return byCorners && best && best.score > 0.6 ? { id: byCorners, score: best.score } : null;
 }
 
-const spellTargets = () => [...(world.on ? world.foes : []), ...(train.on ? train.targets : [])];
+const spellTargets = () => [...(world.on ? world.foes : []), ...(train.on ? train.targets : []), ...rivals()];
 function magicCircle(x, y, r, c, sides) { sorc.circles.push({ x, y, r, c, sides, t: 0, life: 1.3, spin: Math.random() * 6 }); }
 
 // The pen: once you're drawing, the stroke keeps going as long as your index finger is out, even if
@@ -1569,11 +1573,11 @@ function drawIce(t) { // a block of ice around a frozen target
   g.restore();
 }
 function drawManaBar() {
-  if (!world.on) { // free play: infinite
+  if (!fighting()) { // free play: infinite
     const g = main; g.font = '700 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = 'rgba(207,233,255,.75)';
     g.fillText('🔋 MANA ∞  (costs mana only in 🌍 Monster World)', W / 2, 62); return;
   }
-  const g = main, bw = Math.min(300, W * 0.42), bx = W / 2 - bw / 2, by = world.on ? 86 : 52;
+  const g = main, bw = Math.min(300, W * 0.42), bx = W / 2 - bw / 2, by = world.on ? 86 : pvp.on ? 92 : 52;
   g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(bx - 3, by - 3, bw + 6, 14, 7); g.fill();
   const gr = g.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#5b7cff'); gr.addColorStop(1, '#7ff0ff');
   g.fillStyle = MP.ex || (MP.flash > 0 && Math.floor(MP.flash * 8) % 2) ? '#ff4d6d' : gr;
@@ -1633,6 +1637,10 @@ const QUESTS = [
   { k: 'kill_bomber', n: 4, txt: 'Pop 4 bombers before they reach you', r: 90 },
   { k: 'kill_imp', n: 4, txt: 'Catch 4 imps', r: 90 },
   { k: 'kill_jelly', n: 3, txt: 'Split 3 King Jellies', r: 90 },
+  { k: 'kill_shaman', n: 3, txt: 'Silence 3 shamans', r: 110 },
+  { k: 'kill_phoenix', n: 4, txt: 'Put out 4 phoenixes (they come back once!)', r: 120 },
+  { k: 'kill_mimic', n: 1, txt: 'Catch a mimic', r: 150 },
+  { k: 'kill_ogre', n: 3, txt: 'Topple 3 ogres', r: 120 },
 ];
 const save = Object.assign({ coins: 0, up: {}, own: {}, quests: [], qDone: 0, earned: 0 }, JSON.parse(localStorage.getItem('ap_save') || '{}'));
 const saveGame = () => { try { localStorage.setItem('ap_save', JSON.stringify(save)); } catch {} };
@@ -1715,7 +1723,7 @@ function updateCoins(dt) { // coins pop out, then zip to the counter (top right)
   const el = $('#coins'), t = '🪙 ' + Math.floor(coinShown).toLocaleString();
   if (el.textContent !== t) el.textContent = t;
   const L = save.level || 1, k = Math.min(1, (save.xp || 0) / xpNeed(L)), bar = '▰'.repeat(Math.round(k * 8)) + '▱'.repeat(8 - Math.round(k * 8));
-  const lt = `LV ${L} ${bar}${save.rebirths ? '  ★' + save.rebirths : ''}`, le = $('#lvl');
+  const lt = `${save.kingKills ? '👑 ' : ''}LV ${L} ${bar}${save.rebirths ? '  ★' + save.rebirths : ''}`, le = $('#lvl');
   if (le.textContent !== lt) le.textContent = lt;
 }
 
@@ -1824,6 +1832,12 @@ const FOES = {
   titan: { coins: 330, hp: 140, speed: 0.04, r: 200, fly: 0, dmg: 35, pts: 6000, c: [150, 125, 100], boss: 1, name: 'STONE TITAN', armor: 0.6 },
   lich: { coins: 480, hp: 160, speed: 0.06, r: 150, fly: 0.8, dmg: 30, pts: 9000, c: [120, 255, 200], boss: 1, name: 'STORM LICH' },
   wyrm: { coins: 680, hp: 220, speed: 0.07, r: 170, fly: 1, dmg: 40, pts: 14000, c: [130, 80, 255], boss: 1, name: 'VOID WYRM' },
+  spider: { coins: 6, hp: 1.5, speed: 0.13, r: 44, fly: 0, dmg: 9, pts: 160, c: [120, 200, 255] },
+  shaman: { coins: 12, hp: 5, speed: 0.06, r: 58, fly: 0, dmg: 10, pts: 300, c: [120, 255, 140] },
+  ogre: { coins: 18, hp: 16, speed: 0.032, r: 112, fly: 0, dmg: 32, pts: 450, c: [130, 160, 110] },
+  mimic: { coins: 45, hp: 10, speed: 0.05, r: 70, fly: 0, dmg: 25, pts: 500, c: [190, 130, 60] },
+  phoenix: { coins: 16, hp: 5, speed: 0.08, r: 60, fly: 1, dmg: 16, pts: 400, c: [255, 140, 40] },
+  king: { boss: 1, name: 'THE ABYSS KING', coins: 2500, hp: 220, speed: 0.04, r: 210, fly: 0.6, dmg: 40, pts: 50000, c: [200, 40, 120] },
   hex: { coins: 0, hp: 0.5, speed: 0.33, r: 34, fly: 0.5, dmg: 11, pts: 20, c: [200, 120, 255], proj: 1 },
   boss: { boss: 1, name: 'ABYSS EYE', coins: 180, hp: 60, speed: 0.06, r: 170, fly: 0.9, dmg: 30, pts: 3000, c: [255, 70, 90] },
   orb: { proj: 1, coins: 0, hp: 0.5, speed: 0.36, r: 34, fly: 0.5, dmg: 9, pts: 20, c: [255, 130, 40] },
@@ -1844,17 +1858,18 @@ function startWorld() {
 function startWave(n) {
   world.wave = n; world.hitThisWave = false; questEvent('wave', n);
   const boss = n % 5 === 0;
-  world.toSpawn = Math.round((boss ? 1 + n : 3 + n * 2) * (coop() ? 1.5 : 1)); // and more of them
+  world.toSpawn = Math.round((boss ? 1 + (n % 30 === 0 ? n / 2 : n) : 3 + n * 2) * (coop() ? 1.5 : 1)); // and more of them
   world.spawnT = boss ? 0.5 : 1;
   world.bossQueued = boss;
-  callout(boss ? 'BOSS: ' + FOES[bossFor(n)].name : 'WAVE ' + n, boss ? [255, 70, 90] : [255, 200, 90], true);
+  if (n % 30 === 0) toast('👑 FINAL BOSS: everything you\'ve learned, all at once. Block 👍, break its ultimates, kill its guards.');
+  callout(boss ? (n % 30 === 0 ? 'FINAL BOSS: ' : 'BOSS: ') + FOES[bossFor(n)].name : 'WAVE ' + n, boss ? [255, 70, 90] : [255, 200, 90], true);
   if (boss) { impactT = 0.1; boom(1.2); }
 }
 // every 5th wave is a boss, in this order (then they come back stronger)
 const BOSSES = ['boss', 'titan', 'lich', 'wyrm'];
-const bossFor = n => BOSSES[(Math.max(1, Math.floor(n / 5)) - 1) % BOSSES.length];
+const bossFor = n => n % 30 === 0 ? 'king' : BOSSES[(Math.max(1, Math.floor(n / 5)) - 1) % BOSSES.length];
 // which monsters can show up from which wave, and how often
-const ROSTER = [['slime', 1, 10], ['bat', 2, 7], ['golem', 3, 4], ['jelly', 4, 4], ['wraith', 5, 4], ['imp', 6, 3], ['knight', 7, 3], ['bomber', 8, 3]];
+const ROSTER = [['slime', 1, 10], ['bat', 2, 7], ['golem', 3, 4], ['jelly', 4, 4], ['wraith', 5, 4], ['imp', 6, 3], ['knight', 7, 3], ['bomber', 8, 3], ['spider', 9, 6], ['shaman', 10, 3], ['ogre', 11, 3], ['mimic', 12, 1], ['phoenix', 13, 3]];
 function pickFoe(n) {
   const ok = ROSTER.filter(r => n >= r[1]), tot = ok.reduce((s, r) => s + r[2], 0);
   let x = Math.random() * tot;
@@ -1903,6 +1918,11 @@ function killFoe(f) {
   const D = FOES[f.type];
   burst(f.x, f.y, D.boss ? 300 : 50, D.c, D.boss ? 1600 : 700, D.boss ? 22 : 12, 0.8);
   if (f.type === 'bomber') { ring(f.x, f.y, [255, 150, 40], f.r * 14, 14, 0.5); burst(f.x, f.y, 90, [255, 140, 40], 1100, 16, 0.7); boom(0.8); if (!netGuest()) areaDamage(f.x, f.y, f.r * 4, 4); } // boom: hurts its friends
+  if (f.type === 'phoenix' && !f.reborn && !netGuest()) { // rises from its ashes once
+    const q = spawnFoe('phoenix', f); q.z = f.z; q.lane = f.lane; q.reborn = true; q.hp = q.max = f.max * 0.7;
+    ring(f.x, f.y, [120, 200, 255], f.r * 14, 14, 0.6); callout('THE PHOENIX RISES AGAIN!', [255, 160, 60]);
+  }
+  if (f.type === 'king') kingDefeated(f);
   if (f.type === 'jelly' && !netGuest()) for (const k of [-0.15, 0.15]) { const s = spawnFoe('slime', f); s.z = f.z; s.lane = clamp(f.lane + k, -0.95, 0.95); } // splits in two
   for (let i = 0; i < (D.proj ? 4 : 12); i++) { const a = Math.random() * 6.283, s = rnd(300, 800); spawn({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, size: rnd(10, 18) * f.s, c: D.c, kind: 'shard', drag: 1.5, grav: 700 }); }
   ring(f.x, f.y, D.c, f.r * 10, 8, 0.4);
@@ -1926,6 +1946,15 @@ function killFoe(f) {
     callout('BOSS DEFEATED!', GOLD, true);
   }
 }
+function kingDefeated(f) {
+  save.kingKills = (save.kingKills || 0) + 1; saveGame();
+  const M = Math.max(W, H);
+  for (let i = 0; i < 6; i++) { const x = rnd(W * 0.15, W * 0.85), y = rnd(H * 0.15, H * 0.6), c = [GOLD, WHITE, [255, 120, 220], STAR][i % 4]; ring(x, y, c, M * rnd(0.6, 1.2), 18, 0.8 + i * 0.15); burst(x, y, 120, c, 1200, 16, 1.2); }
+  novas.push({ x: f.x, y: f.y, t: 0, max: 2.5, k: 1, c: GOLD, c2: [255, 120, 220] });
+  flash = 1; shake = 50; impactT = 0.3; boom(2.5); chime();
+  setTimeout(() => callout('👑 YOU BEAT THE GAME!', GOLD, true), 1400);
+  toast('🏆 You defeated THE ABYSS KING! You are a KING SLAYER. The waves keep coming: how far can you go?');
+}
 // how each monster moves and fights
 function foeAI(f, D, dt, sp) {
   const T = f.type;
@@ -1943,12 +1972,33 @@ function foeAI(f, D, dt, sp) {
   } else if (T === 'wyrm') { // Void Wyrm: weaves across the sky, fires volleys
     f.z = Math.max(0.5, f.z - D.speed * dt); f.lane = Math.sin(f.t * 0.9) * 0.8;
     if (f.z <= 0.52 && (f.shootT -= dt) <= 0) { f.shootT = 3.2; for (let k = -1; k <= 1; k++) { const o = spawnFoe('orb', f); o.lane = clamp(f.lane + k * 0.35, -0.95, 0.95); } boom(0.4); }
+  } else if (T === 'king') { // The Abyss King: every boss's attack, in turn
+    f.z = Math.max(0.55, f.z - D.speed * dt); f.lane = Math.sin(f.t * (f.phase === 3 ? 0.9 : 0.4)) * 0.6;
+    if (f.z <= 0.57 && (f.shootT -= dt) <= 0) {
+      f.shootT = 2.4; const m = f.atk = ((f.atk || 0) + 1) % 4;
+      if (m === 0) for (let k = -1; k <= 1; k++) { const o = spawnFoe('orb', f); o.lane = clamp(f.lane + k * 0.35, -0.95, 0.95); }
+      else if (m === 1) titanStomp(f);
+      else if (m === 2) for (const k of [-0.2, 0.2]) { const o = spawnFoe('hex', f); o.lane = clamp(f.lane + k, -0.95, 0.95); }
+      else if (f.phase >= 2) { for (const k of [-0.35, 0.35]) { const w = spawnFoe('wraith', f); w.lane = clamp(f.lane + k, -0.9, 0.9); } callout('RISE!', D.c); }
+      else spawnFoe('orb', f);
+    }
+  } else if (T === 'shaman') { // hangs back and heals the others: take it out first
+    if (f.z > 0.55) f.z -= D.speed * sp * dt;
+    else if ((f.shootT -= dt) <= 0) {
+      f.shootT = 3.5; f.castT = 0.6; let n = 0;
+      for (const q of world.foes) if (q !== f && !isProj(q) && !FOES[q.type].boss && q.hp < q.max) { q.hp = Math.min(q.max, q.hp + q.max * 0.3); n++; burst(q.x, q.y, 16, D.c, 300, 8, 0.5); }
+      ring(f.x, f.y, D.c, 900, 10, 0.5); if (n) callout('THE SHAMAN HEALS THEM!', D.c);
+    }
+    f.castT = Math.max(0, (f.castT || 0) - dt);
+    f.lane = clamp(f.lane + Math.sin(f.t * 1.1) * dt * 0.25, -0.9, 0.9);
   } else if (T === 'imp') { // stays back and throws fireballs: go get it
     if (f.z > 0.45) f.z -= D.speed * sp * dt; else if ((f.shootT -= dt) <= 0) { f.shootT = 3; spawnFoe('orb', f); }
     f.lane = clamp(f.lane + Math.sin(f.t * 1.7) * dt * 0.3, -0.9, 0.9);
   } else {
     f.z -= D.speed * sp * dt;
     if (T === 'bat') f.lane = clamp(f.lane + Math.sin(f.t * 2.2) * dt * 0.5, -0.95, 0.95);
+    if (T === 'spider') f.lane = clamp(f.lane + Math.sign(Math.sin(f.t * 3)) * dt * 0.9, -0.95, 0.95); // skitters side to side
+    if (T === 'phoenix') f.lane = clamp(f.lane + Math.sin(f.t * 1.6) * dt * 0.7, -0.95, 0.95);
     if (T === 'wraith') { f.lane = clamp(f.lane + Math.sin(f.t * 1.4) * dt * 0.6, -0.95, 0.95); f.phased = f.t % 3 > 1.9; } // fades out: attacks pass through
   }
 }
@@ -1963,14 +2013,14 @@ function titanStomp(f) {
 // 30% HP: LAST STAND, more guards. Every few seconds it winds up an ULTIMATE (big red warning):
 // block it with 👍 (or a Guardian Dome), or hit it hard enough while it charges to STAGGER it
 // (stunned 3s, takes +50% damage).
-const BOSS_GUARD = { boss: 'imp', titan: 'knight', lich: 'wraith', wyrm: 'bomber' };
-const ULT_NAME = { boss: 'ABYSS BEAM', titan: 'EARTHQUAKE', lich: 'DOOM HEX', wyrm: 'VOID BREATH' };
+const BOSS_GUARD = { boss: 'imp', titan: 'knight', lich: 'wraith', wyrm: 'bomber', king: ['knight', 'shaman', 'wraith'] };
+const ULT_NAME = { boss: 'ABYSS BEAM', titan: 'EARTHQUAKE', lich: 'DOOM HEX', wyrm: 'VOID BREATH', king: 'ABYSS JUDGMENT' };
 const STAGGER = 0.07; // fraction of its max HP you must deal during the wind-up
 function bossPhase(f, D, n) {
   f.phase = n; f.rage = true; f.warded = true; f.wardT = n === 2 ? 10 : 7;
   callout(D.name + (n === 2 ? ' IS ENRAGED!' : ': LAST STAND!'), [255, 60, 60], true);
   const ks = n === 2 ? [-0.35, 0.35] : [-0.45, 0, 0.45];
-  for (const k of ks) { const q = spawnFoe(BOSS_GUARD[f.type], f); q.lane = clamp(f.lane + k, -0.9, 0.9); q.z = Math.min(0.95, f.z + 0.08); q.guard = f.id; }
+  for (const [i, k] of ks.entries()) { const gt = BOSS_GUARD[f.type], q = spawnFoe(Array.isArray(gt) ? gt[i % gt.length] : gt, f); q.lane = clamp(f.lane + k, -0.9, 0.9); q.z = Math.min(0.95, f.z + 0.08); q.guard = f.id; }
   ring(f.x, f.y, [255, 60, 60], Math.max(W, H) * 1.2, 24, 0.7); burst(f.x, f.y, 160, D.c, 1200, 18, 0.9);
   flash = Math.max(flash, 0.4); shake = Math.max(shake, 30); boom(1.3); impactT = Math.max(impactT, 0.1);
   toast('🛡️ ' + D.name + ' is warded: kill its guards to break the shield!');
@@ -1982,6 +2032,7 @@ function bossUlt(f, D) {
   if (f.type === 'boss') for (let i = 0; i < 5; i++) addBolt(f.x, f.y, W / 2 + rnd(-W * 0.3, W * 0.3), H + 20, mixc([255, 60, 80], WHITE, i * 0.15), 4 - i * 0.5, 0.45);
   else if (f.type === 'titan') { for (let i = 0; i < 3; i++) ring(W / 2, H * 0.95, [200, 170, 120], M * (1 + i * 0.3), 30, 0.6 + i * 0.15); for (const k of [-0.5, 0.5]) { const s = spawnFoe('slime', f); s.lane = clamp(f.lane + k, -0.9, 0.9); } }
   else if (f.type === 'lich') for (let i = 0; i < 8; i++) addBolt(rnd(0, W), -20, rnd(W * 0.1, W * 0.9), H * rnd(0.6, 1), mixc(c, WHITE, 0.3), 2.4, 0.4);
+  else if (f.type === 'king') { for (let i = 0; i < 10; i++) addBolt(rnd(0, W), -20, rnd(W * 0.1, W * 0.9), H * rnd(0.6, 1), mixc(i % 2 ? c : [255, 60, 80], WHITE, 0.3), 2.8, 0.5); for (let i = 0; i < 3; i++) ring(W / 2, H * 0.9, c, M * (1 + i * 0.3), 30, 0.6 + i * 0.15); }
   else if (f.type === 'wyrm') { for (let k = -2; k <= 2; k++) { const o = spawnFoe('orb', f); o.lane = clamp(f.lane + k * 0.3, -0.95, 0.95); } ring(f.x, f.y, c, M * 1.4, 26, 0.7); }
   flash = Math.max(flash, 0.7); shake = Math.max(shake, 42); boom(1.6); impactT = Math.max(impactT, 0.12);
   if (!shieldBlock(dmg)) hurtPlayer(dmg);
@@ -2004,7 +2055,7 @@ function bossUpdate(f, D, dt) { // true = busy (stunned or charging), so it does
       ring(f.x, f.y, GOLD, f.r * 14, 18, 0.6); burst(f.x, f.y, 120, GOLD, 1000, 14, 0.7); boom(1); impactT = Math.max(impactT, 0.12); shake = Math.max(shake, 24);
       return true;
     }
-    if (Math.random() < 0.5) callout('⚠️ ' + ULT_NAME[f.type] + ': BLOCK 👍 OR BREAK IT!', [255, 80, 80]);
+    if (Math.random() < 0.5) callout('⚠️ BLOCK 👍 OR BREAK IT!', [255, 80, 80]);
     if (f.ult.t >= f.ult.len) { f.ult = null; f.ultT = f.phase === 3 ? 5 : f.phase === 2 ? 7 : 9; bossUlt(f, D); }
     return true;
   }
@@ -2299,6 +2350,70 @@ function drawFoe(f) {
     g.fillStyle = rgba(dark, 1);
     for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x + sd * r * 0.2, y - r * 0.3); g.lineTo(x + sd * r * 0.55, y - r * 0.85); g.lineTo(x + sd * r * 0.4, y - r * 0.2); g.fill(); } // horns
     eye(x - r * 0.16, y - r * 0.08, r * 0.11, '#ff2fd0'); eye(x + r * 0.16, y - r * 0.08, r * 0.11, '#ff2fd0');
+  } else if (f.type === 'spider') { // a skittering crystal spider
+    g.strokeStyle = rgba(dark, 1); g.lineWidth = Math.max(2, r * 0.08); g.lineCap = 'round';
+    for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const w = Math.sin(t * 16 + i * 1.7 + (sd > 0 ? 1 : 0)) * 0.12;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + sd * r * 0.8, y - r * 0.45 + i * r * 0.2 + w * r); g.lineTo(x + sd * r * 1.25, y + r * 0.4 + i * r * 0.08); g.stroke();
+    }
+    const gr = g.createRadialGradient(x - r * 0.2, y - r * 0.2, 0, x, y, r * 0.6); gr.addColorStop(0, rgba(light, 1)); gr.addColorStop(1, rgba(dark, 1));
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, y + r * 0.05, r * 0.55, r * 0.45, 0, 0, 6.283); g.fill();
+    g.fillStyle = '#ff3a5a'; for (const [ex, ey] of [[-0.18, -0.12], [0.18, -0.12], [-0.08, -0.22], [0.08, -0.22]]) { g.beginPath(); g.arc(x + ex * r, y + ey * r, r * 0.07, 0, 6.283); g.fill(); }
+  } else if (f.type === 'shaman') { // a masked shaman with a healing staff
+    g.fillStyle = rgba(dark, 1); g.beginPath(); g.moveTo(x - r * 0.25, y - r * 0.2); g.lineTo(x - r * 0.7, y + r); g.lineTo(x + r * 0.7, y + r); g.lineTo(x + r * 0.25, y - r * 0.2); g.closePath(); g.fill(); // robe
+    g.fillStyle = '#e9dcc0'; g.beginPath(); g.ellipse(x, y - r * 0.45, r * 0.32, r * 0.4, 0, 0, 6.283); g.fill(); // mask
+    g.strokeStyle = rgba(c, 1); g.lineWidth = Math.max(2, r * 0.06); g.beginPath(); g.moveTo(x - r * 0.2, y - r * 0.25); g.lineTo(x + r * 0.2, y - r * 0.25); g.moveTo(x, y - r * 0.75); g.lineTo(x, y - r * 0.6); g.stroke();
+    g.fillStyle = '#111'; g.beginPath(); g.arc(x - r * 0.12, y - r * 0.48, r * 0.06, 0, 6.283); g.arc(x + r * 0.12, y - r * 0.48, r * 0.06, 0, 6.283); g.fill();
+    for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? rgba(c, 1) : '#ffcf4d'; g.beginPath(); const a = -2.3 + i * 0.4; g.ellipse(x + Math.cos(a) * r * 0.45, y - r * 0.75 + Math.sin(a) * r * 0.35, r * 0.07, r * 0.22, a + 1.57, 0, 6.283); g.fill(); } // feathers
+    g.strokeStyle = '#8a6a3a'; g.lineWidth = r * 0.06; g.beginPath(); g.moveTo(x + r * 0.6, y + r); g.lineTo(x + r * 0.6, y - r * 0.8); g.stroke();
+    const k = cx; cx = g; g.globalCompositeOperation = 'lighter'; glow(x + r * 0.6, y - r * 0.85, r * (0.3 + (f.castT || 0)) * (1 + 0.2 * Math.sin(t * 7)), c, 1); g.globalCompositeOperation = 'source-over'; cx = k;
+  } else if (f.type === 'ogre') { // a huge ogre with a club
+    const sw = Math.sin(t * 2.5);
+    g.save(); g.translate(x + r * 0.7, y - r * 0.1); g.rotate(-0.6 + sw * 0.5); g.fillStyle = '#6b4a2a'; g.beginPath(); g.roundRect(-r * 0.08, -r * 0.9, r * 0.2, r * 0.9, r * 0.05); g.fill();
+    g.fillStyle = '#7d5a34'; g.beginPath(); g.ellipse(r * 0.02, -r * 0.9, r * 0.18, r * 0.3, 0, 0, 6.283); g.fill(); g.restore(); // club
+    const gr = g.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.1, x, y, r); gr.addColorStop(0, rgba(light, 1)); gr.addColorStop(1, rgba(dark, 1));
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, y + r * 0.1, r * 0.65, r * 0.75, 0, 0, 6.283); g.fill(); // body
+    g.fillStyle = rgba(mixc(c, WHITE, 0.25), 1); g.beginPath(); g.ellipse(x, y + r * 0.3, r * 0.38, r * 0.4, 0, 0, 6.283); g.fill(); // belly
+    g.fillStyle = rgba(c, 1); g.beginPath(); g.arc(x, y - r * 0.65, r * 0.3, 0, 6.283); g.fill(); // head
+    eye(x - r * 0.1, y - r * 0.7, r * 0.07, '#c00'); eye(x + r * 0.1, y - r * 0.7, r * 0.07, '#c00');
+    g.fillStyle = '#fff6d8'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x + sd * r * 0.14, y - r * 0.5); g.lineTo(x + sd * r * 0.2, y - r * 0.68); g.lineTo(x + sd * r * 0.06, y - r * 0.52); g.fill(); } // tusks
+  } else if (f.type === 'mimic') { // a treasure chest... with teeth. Opens up when it gets close
+    const open = clamp((0.7 - f.z) / 0.25, 0, 1) * (0.7 + 0.3 * Math.abs(Math.sin(t * 6)));
+    g.fillStyle = '#6b3f1e'; g.beginPath(); g.roundRect(x - r * 0.7, y - r * 0.1, r * 1.4, r * 0.8, r * 0.08); g.fill(); // box
+    if (open > 0.05) { g.fillStyle = '#3a0010'; g.beginPath(); g.ellipse(x, y - r * 0.12, r * 0.62, r * 0.4 * open, 0, Math.PI, 2 * Math.PI); g.fill(); g.fillStyle = '#ff5a7a'; g.beginPath(); g.ellipse(x, y - r * 0.05, r * 0.3, r * 0.12 * open, 0, 0, 6.283); g.fill(); } // mouth + tongue
+    g.save(); g.translate(x - r * 0.7, y - r * 0.1); g.rotate(-open * 0.9);
+    g.fillStyle = '#7a4a22'; g.beginPath(); g.roundRect(0, -r * 0.45, r * 1.4, r * 0.45, [r * 0.3, r * 0.3, 0, 0]); g.fill(); // lid
+    g.fillStyle = '#fff'; if (open > 0.05) for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(r * (0.1 + i * 0.22), 0); g.lineTo(r * (0.2 + i * 0.22), r * 0.15); g.lineTo(r * (0.3 + i * 0.22), 0); g.fill(); }
+    g.fillStyle = '#e8b840'; g.fillRect(r * 0.62, -r * 0.45, r * 0.16, r * 0.45); g.restore();
+    g.fillStyle = '#e8b840'; g.fillRect(x - r * 0.08, y - r * 0.1, r * 0.16, r * 0.8); g.fillRect(x - r * 0.7, y + r * 0.25, r * 1.4, r * 0.08); // gold trim
+    if (open > 0.3) { eye(x - r * 0.25, y - r * 0.2, r * 0.08, '#ffd34d'); eye(x + r * 0.25, y - r * 0.2, r * 0.08, '#ffd34d'); }
+  } else if (f.type === 'phoenix') { // a firebird (blue flames once it has been reborn)
+    const fc = f.reborn ? [120, 200, 255] : c, flap = Math.sin(t * 10);
+    const k = cx; cx = g; g.globalCompositeOperation = 'lighter'; glow(x, y, r * 2, fc, 0.6); g.globalCompositeOperation = 'source-over'; cx = k;
+    for (const sd of [-1, 1]) { const gr = g.createLinearGradient(x, y, x + sd * r * 1.4, y); gr.addColorStop(0, rgba(mixc(fc, WHITE, 0.4), 1)); gr.addColorStop(1, rgba(fc, 0)); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + sd * r * 0.7, y - r * (0.9 + flap * 0.5), x + sd * r * 1.5, y - r * (0.3 + flap * 0.6)); g.quadraticCurveTo(x + sd * r * 0.8, y + r * 0.1, x, y + r * 0.2); g.fill(); }
+    g.fillStyle = rgba(mixc(fc, WHITE, 0.3), 1); g.beginPath(); g.ellipse(x, y, r * 0.28, r * 0.42, 0, 0, 6.283); g.fill();
+    g.beginPath(); g.arc(x, y - r * 0.45, r * 0.2, 0, 6.283); g.fill();
+    g.fillStyle = '#ffd34d'; g.beginPath(); g.moveTo(x - r * 0.06, y - r * 0.42); g.lineTo(x, y - r * 0.28); g.lineTo(x + r * 0.06, y - r * 0.42); g.fill();
+    eye(x - r * 0.08, y - r * 0.5, r * 0.05); eye(x + r * 0.08, y - r * 0.5, r * 0.05);
+    if (Math.random() < 0.6) { const k2 = cx; cx = fx; spawn({ x: x + rnd(-r * 0.2, r * 0.2), y: y + r * 0.4, vx: rnd(-40, 40), vy: rnd(80, 200), life: 0.5, size: rnd(8, 16) * f.s, c: fc }); cx = k2; }
+  } else if (f.type === 'king') { // THE ABYSS KING: crowned, caped, two dark orbs circling it
+    const p3 = f.phase === 3 || f.rage && (f.ultK || 0) > 0, bob = Math.sin(t * 1.5) * r * 0.04;
+    const cape = g.createLinearGradient(x, y - r * 0.6, x, y + r * 1.2); cape.addColorStop(0, '#3a0a2a'); cape.addColorStop(1, 'rgba(30,0,20,0)');
+    g.fillStyle = cape; g.beginPath(); g.moveTo(x - r * 0.4, y - r * 0.5 + bob); g.quadraticCurveTo(x - r * 1.3, y + r * 0.4, x - r * 1.1, y + r * 1.2); g.lineTo(x + r * 1.1, y + r * 1.2); g.quadraticCurveTo(x + r * 1.3, y + r * 0.4, x + r * 0.4, y - r * 0.5 + bob); g.closePath(); g.fill();
+    const ar = g.createLinearGradient(x, y - r * 0.6, x, y + r * 0.6); ar.addColorStop(0, '#2a2a3a'); ar.addColorStop(1, '#0c0c16');
+    g.fillStyle = ar; g.beginPath(); g.roundRect(x - r * 0.42, y - r * 0.5 + bob, r * 0.84, r * 1.05, r * 0.15); g.fill(); // armor
+    g.strokeStyle = rgba(c, 1); g.lineWidth = r * 0.03; g.beginPath(); g.moveTo(x, y - r * 0.4 + bob); g.lineTo(x, y + r * 0.45 + bob); g.moveTo(x - r * 0.3, y - r * 0.1 + bob); g.lineTo(x + r * 0.3, y - r * 0.1 + bob); g.stroke();
+    g.fillStyle = '#1a1020'; g.beginPath(); g.arc(x, y - r * 0.72 + bob, r * 0.27, 0, 6.283); g.fill(); // head
+    g.fillStyle = '#1a1020'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x + sd * r * 0.18, y - r * 0.85 + bob); g.quadraticCurveTo(x + sd * r * 0.6, y - r * 1.0, x + sd * r * 0.5, y - r * 1.45); g.lineTo(x + sd * r * 0.3, y - r * 0.9 + bob); g.fill(); } // horns
+    g.fillStyle = '#ffd34d'; g.beginPath(); g.moveTo(x - r * 0.26, y - r * 0.9 + bob); for (let i = 0; i <= 4; i++) { g.lineTo(x - r * 0.26 + i * r * 0.13, y - r * (i % 2 ? 1.0 : 1.2) + bob); } g.lineTo(x + r * 0.26, y - r * 0.9 + bob); g.closePath(); g.fill(); // crown
+    const ec = p3 ? '#ffffff' : '#ff2a4a';
+    const k = cx; cx = g; g.globalCompositeOperation = 'lighter';
+    glow(x - r * 0.1, y - r * 0.74 + bob, r * 0.12, p3 ? WHITE : [255, 40, 70], 1); glow(x + r * 0.1, y - r * 0.74 + bob, r * 0.12, p3 ? WHITE : [255, 40, 70], 1);
+    for (let i = 0; i < 2; i++) { const an = t * 1.8 + i * Math.PI, ox = x + Math.cos(an) * r * 0.95, oy = y - r * 0.1 + Math.sin(an) * r * 0.3; glow(ox, oy, r * 0.3, c, 0.9); }
+    g.globalCompositeOperation = 'source-over'; cx = k;
+    g.fillStyle = ec; g.beginPath(); g.arc(x - r * 0.1, y - r * 0.74 + bob, r * 0.04, 0, 6.283); g.arc(x + r * 0.1, y - r * 0.74 + bob, r * 0.04, 0, 6.283); g.fill();
+    for (let i = 0; i < 2; i++) { const an = t * 1.8 + i * Math.PI, ox = x + Math.cos(an) * r * 0.95, oy = y - r * 0.1 + Math.sin(an) * r * 0.3; g.fillStyle = '#0a0010'; g.beginPath(); g.arc(ox, oy, r * 0.12, 0, 6.283); g.fill(); }
   } else if (f.type === 'hex') {
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, '#f6e6ff'); gr.addColorStop(0.4, '#b46aff'); gr.addColorStop(1, 'rgba(120,40,255,0)');
@@ -2629,7 +2744,7 @@ function drawShield(sh, c, now) {
 }
 function shieldBlock(dmg) { // a hit lands on the barrier instead of you
   let h = [...hands.values()].find(q => q.shield && performance.now() - q.seen < 250);
-  if (!h) { // a friend's barrier protects the team too
+  if (!h && !pvp.on) { // a friend's barrier protects the team too (not in a duel!)
     const fh = livePeers().flatMap(p => p.hands).find(q => q.g === 'thumb');
     if (fh) { const pc = palmCenter(fh.pts), hs = Math.max(30, dist(fh.pts[0], fh.pts[9])); h = { shield: { x: pc.x, y: pc.y - hs * 0.4, r: hs * 2.8 } }; }
   }
@@ -2796,8 +2911,12 @@ function netTick(dt, active) {
   if (twin.on) msg.tw = [q3(twin.x / W), q3(twin.y / H), q3(twin.charge), twin.fused ? 1 : 0, q3(twin.hs / Math.min(W, H))];
   if (dragon.on) msg.dr = [q3(dragon.segs[0].x / W), q3(dragon.segs[0].y / H)];
   if (Object.keys(net.dmg).length) { msg.d = net.dmg; net.dmg = {}; }
+  if (pvp.on) { // my HP, and what I hit each opponent for since the last update
+    const o = {}; for (const [id, a] of Object.entries(pvp.out)) o[id] = Math.round(Math.min(a, PVP_CAP) * 10) / 10;
+    msg.pv = { hp: Math.round(pvp.hp * 10) / 10, o }; pvp.out = {};
+  }
   if (world.on && amHost()) msg.w = { wave: world.wave, hp: Math.round(world.hp * 10) / 10, mx: world.maxHp, over: world.over ? 1 : 0, ts: world.toSpawn, nt: q3(world.nextT), sp: q3(world.spawnT), bq: world.bossQueued ? 1 : 0,
-    f: world.foes.map(f => [f.id, f.type, q3(f.z), q3(f.lane), Math.round(f.hp * 10) / 10, Math.round(f.max * 10) / 10, Math.round((f.frozen || 0) * 10) / 10, f.elite ? 1 : 0, (f.phased ? 1 : 0) | (f.warded ? 2 : 0) | (f.rage ? 4 : 0) | (f.stun > 0 ? 8 : 0), f.ult ? q3(f.ult.t / f.ult.len) : 0]) };
+    f: world.foes.map(f => [f.id, f.type, q3(f.z), q3(f.lane), Math.round(f.hp * 10) / 10, Math.round(f.max * 10) / 10, Math.round((f.frozen || 0) * 10) / 10, f.elite ? 1 : 0, (f.phased ? 1 : 0) | (f.warded ? 2 : 0) | (f.rage ? 4 : 0) | (f.stun > 0 ? 8 : 0) | (f.reborn ? 16 : 0), f.ult ? q3(f.ult.t / f.ult.len) : 0]) };
   else if (amHost()) msg.w = { off: 1 };
   netSend('p', msg);
 }
@@ -2823,12 +2942,17 @@ function onNet(ev, m) {
       if (f && !f.phased && !f.warded) { f.hp -= amt; f.hit = 1; if (f.ult) f.ult.dmg += amt; duoCheck(f, 'guestHitT'); }
     }
     if (m.w && m.H && !amHost()) applyWorld(m.w);
+    if (m.pv) { p.php = m.pv.hp; const d = m.pv.o?.[net.id]; if (d && pvp.on) pvpHurt(d, p); }
   } else if (ev === 'k') { // the host says a monster died
     const i = world.foes.findIndex(f => f.id === m.i);
     if (i >= 0 && !amHost()) { const f = world.foes[i]; killFoe(f); world.foes.splice(i, 1); }
   } else if (ev === 'hurt') { if (!amHost()) { world.hurtT = 0.6; shake = Math.max(shake, 18); boom(0.35); } }
+  else if (ev === 'duel') { if (m.on) duelStart(m.r, false); else duelEnd(false); }
+  else if (ev === 'ko') { const v = net.peers.get(m.id); if (v) { v.ko = true; v.php = 0; } if (m.by === net.id && v) { callout('YOU K.O.\'D ' + v.n.toUpperCase() + '!', GOLD, true); boom(1); } else if (v) toast('💀 ' + v.n + ' is down'); }
   else if (ev === 'req') { if (amHost() && m.k === 'world') actions.world(); }
-  else if (ev === 'fx') net.fxIn = (net.fxIn || 0) + 1, cosmetic(() => replayFx(m.k, m.a, net.peers.get(m.from)));
+  else if (ev === 'fx') { net.fxIn = (net.fxIn || 0) + 1; const pf = net.peers.get(m.from);
+    if (pvp.on) { const nm = m.k === 'spell' ? SPELLS[m.a.id]?.name : { erasure: 'VIOLET ERASURE', limit: 'LIMIT BREAK', zone: 'STARFALL', shock: 'SHOCKWAVE', comet: 'COMET ORB', arrow: 'SPIRIT ARROW', clones: 'SHADOW CLONES', blizz: 'BLIZZARD', dome: 'GUARDIAN DOME', dragon: 'FIRE DRAGON' }[m.k]; if (nm && pf) callout(pf.n.toUpperCase() + ': ' + nm + '!', pf.c); } // in a duel their moves come at you instead
+    else cosmetic(() => replayFx(m.k, m.a, pf)); }
 }
 
 // a guest mirrors the host's Monster World
@@ -2845,7 +2969,7 @@ function applyWorld(w) {
     seen.add(id);
     let f = world.foes.find(q => q.id === id);
     if (!f) { f = { id, type, z, lane, hp, max, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10, elite: !!el }; world.foes.push(f); }
-    f.tz = z; f.tl = lane; f.max = max; f.hp = Math.min(f.hp, hp); f.frozen = fr; f.elite = !!el; f.phased = !!(ph & 1); f.warded = !!(ph & 2); f.rage = !!(ph & 4); f.stun = ph & 8 ? 1 : 0; f.ultK = uk || 0;
+    f.tz = z; f.tl = lane; f.max = max; f.hp = Math.min(f.hp, hp); f.frozen = fr; f.elite = !!el; f.phased = !!(ph & 1); f.warded = !!(ph & 2); f.rage = !!(ph & 4); f.stun = ph & 8 ? 1 : 0; f.reborn = !!(ph & 16); f.ultK = uk || 0;
   }
   for (let i = world.foes.length - 1; i >= 0; i--) if (!seen.has(world.foes[i].id)) world.foes.splice(i, 1);
 }
@@ -2897,6 +3021,7 @@ function drawPeers(dt, now) {
   const k = 1 - Math.pow(0.0005, dt);
   for (const p of livePeers()) {
     const c = p.c;
+    if (pvp.on) { for (const h of p.hands) h.pts.forEach((q, j) => { q.x = lerp(q.x, h.tgt[j].x, k); q.y = lerp(q.y, h.tgt[j].y, k); }); drawRival(p, now); continue; }
     for (const h of p.hands) {
       h.pts.forEach((q, j) => { q.x = lerp(q.x, h.tgt[j].x, k); q.y = lerp(q.y, h.tgt[j].y, k); });
       const P = h.pts, hs = Math.max(30, dist(P[0], P[9])), pc = palmCenter(P);
@@ -2933,6 +3058,7 @@ function drawPeers(dt, now) {
   }
 }
 function drawPeerTags() {
+  if (pvp.on) return;
   for (const p of livePeers()) for (const h of p.hands) {
     const P = h.pts, hs = Math.max(30, dist(P[0], P[9])), x = P[0].x, y = P[0].y + hs * 0.45 + 26;
     main.font = '700 13px system-ui, sans-serif'; const w = main.measureText(p.n).width + 16;
@@ -2941,11 +3067,121 @@ function drawPeerTags() {
   }
 }
 
+// ---------- PVP DUEL: fight your friends instead of monsters ----------
+// Everyone in the room is your opponent. They show up across the arena (top of your screen) copying
+// their real hands, so they dodge by moving. Hit them with any power; block with 👍 or the Dome.
+// Last one standing wins the round, then the next round starts by itself.
+const PVP_MUL = 4, PVP_CAP = 30; // monster-sized hits x4 against a player, but one burst tops out at 30
+const pvp = { on: false, hp: 100, max: 100, round: 0, state: 'off', t: 0, out: {}, wins: {}, hurtT: 0, winner: null, lastN: 0 };
+const fighting = () => world.on || pvp.on;
+const rivals = () => pvp.on ? livePeers().map(p => p.rv).filter(Boolean) : [];
+const rivalXY = (x, y) => ({ x: W / 2 - (x - W / 2) * 0.75, y: y * 0.55 }); // across the arena: mirrored and farther away
+function duelStart(round, send = true) {
+  if (send) netSend('duel', { id: net.id, on: 1, r: round });
+  if (world.on) { world.on = false; world.foes.length = 0; $('#quests').style.display = 'none'; $('#bWorld').classList.add('off'); if (shop.open) { shop.open = false; $('#shop').style.display = 'none'; } }
+  train.on = false; $('#bTrain').classList.add('off'); showGuide = false; $('#guide').classList.add('hidden');
+  Object.assign(pvp, { on: true, hp: pvp.max, round, state: 'count', t: 3.2, out: {}, winner: null, lastN: 0 });
+  MP.v = manaMax(); MP.ex = false; dome.on = false;
+  for (const p of net.peers.values()) { p.php = pvp.max; p.ko = false; }
+  $('#bDuel').classList.remove('off'); mpPanel(false);
+  callout('ROUND ' + round, [255, 90, 90], true);
+}
+function duelEnd(send = true) {
+  if (send) netSend('duel', { id: net.id, on: 0 });
+  if (!pvp.on) return;
+  pvp.on = false; pvp.state = 'off'; $('#bDuel').classList.add('off'); toast('⚔️ Duel over');
+}
+function pvpHurt(amt, p) {
+  if (pvp.state !== 'fight' || pvp.hp <= 0) return;
+  if (dome.on) { ring(W / 2, H * 0.8, DOMEC, Math.max(W, H) * 0.8, 12, 0.4); callout('DOME BLOCK!', DOMEC); boom(0.3); return; }
+  if (shieldBlock(amt)) return;
+  pvp.hp = Math.max(0, pvp.hp - amt); pvp.hurtT = 0.6; shake = Math.max(shake, 6 + amt * 0.6); boom(0.2 + amt / 40);
+  if ((pvp.acc = (pvp.acc || 0) + amt) >= 5) { pops.push({ x: W / 2 + rnd(-80, 80), y: H * 0.72, text: '-' + Math.round(pvp.acc), t: 0, c: [255, 80, 90] }); pvp.acc = 0; } // add up small hits
+  if (p.rv) addBolt(p.rv.x, p.rv.y, W / 2 + rnd(-W * 0.25, W * 0.25), H * 0.95, mixc(p.c, WHITE, 0.3), 1 + amt / 15, 0.15);
+  if (pvp.hp <= 0) { netSend('ko', { id: net.id, by: p.id }); callout('K.O.!', [255, 60, 60], true); flash = 0.6; impactT = 0.2; boom(1.5); }
+}
+function updatePvp(active, dt) {
+  if (!pvp.on) return;
+  pvp.hurtT = Math.max(0, pvp.hurtT - dt);
+  if (pvp.state === 'count') {
+    pvp.t -= dt; const n = Math.ceil(pvp.t);
+    if (n !== pvp.lastN && n > 0 && n <= 3) { pvp.lastN = n; callout(String(n), WHITE, true); boom(0.3); }
+    if (pvp.t <= 0) { pvp.state = 'fight'; callout('FIGHT!', [255, 90, 90], true); boom(1); flash = Math.max(flash, 0.4); }
+  }
+  for (const p of livePeers()) { // each opponent: a target that follows their real hands
+    const rv = p.rv ||= { rival: true, id: p.id, x: W / 2, y: H * 0.3, r: 80, queue: [], hit: 0 };
+    const pcs = p.hands.map(h => rivalXY(...Object.values(palmCenter(h.pts))));
+    if (pcs.length) { rv.x = lerp(rv.x, pcs.reduce((s, q) => s + q.x, 0) / pcs.length, 0.5); rv.y = lerp(rv.y, pcs.reduce((s, q) => s + q.y, 0) / pcs.length, 0.5); }
+    rv.r = 90; rv.hit = Math.max(0, rv.hit - dt * 4);
+    rv.dead = p.ko || (p.php ?? pvp.max) <= 0;
+    if (pvp.state === 'fight' && !rv.dead) hitCheck(rv, active, dt); else rv.queue.length = 0;
+  }
+  if (pvp.state === 'fight') {
+    if (!livePeers().length) { duelEnd(false); toast('⚔️ Your opponent left'); return; }
+    const alive = [...(pvp.hp > 0 ? [{ id: net.id, n: net.name }] : []), ...livePeers().filter(p => !p.ko && (p.php ?? pvp.max) > 0)];
+    if (alive.length <= 1) {
+      const w = alive[0]; pvp.state = 'over'; pvp.t = 5;
+      pvp.winner = w ? (w.id === net.id ? 'YOU' : w.n) : 'NOBODY';
+      if (w) pvp.wins[w.id] = (pvp.wins[w.id] || 0) + 1;
+      if (w && w.id === net.id) { callout('YOU WIN!', GOLD, true); giveCoins(60, W / 2, H * 0.5); chime(); for (let i = 0; i < 4; i++) ring(W / 2, H / 2, [GOLD, WHITE][i % 2], Math.max(W, H) * (1 + i * 0.3), 20, 0.8); }
+      else callout(pvp.winner + ' WINS', [255, 120, 120], true);
+    }
+  }
+  if (pvp.state === 'over' && (pvp.t -= dt) <= 0) { pvp.state = 'wait'; if (amHost()) duelStart(pvp.round + 1); }
+}
+function drawRival(p, now) {
+  const rv = p.rv; if (!rv) return;
+  const c = p.c, al = rv.dead ? 0.25 : 1;
+  glow(rv.x, rv.y, 170, c, 0.3 * al);
+  for (const h of p.hands) {
+    const P = h.pts.map(q => rivalXY(q.x, q.y)), hs = Math.max(20, dist(P[0], P[9])), pc = palmCenter(P);
+    cx.lineCap = 'round'; cx.lineJoin = 'round';
+    for (const [w, a] of [[hs * 0.22, 0.25], [hs * 0.07, 0.9]]) { cx.strokeStyle = rgba(c, a * al); cx.lineWidth = w; for (const chain of BONES) { cx.beginPath(); chain.forEach((j, n) => n ? cx.lineTo(P[j].x, P[j].y) : cx.moveTo(P[j].x, P[j].y)); cx.stroke(); } }
+    for (const t of [4, 8, 12, 16, 20]) glow(P[t].x, P[t].y, hs * 0.2, c, 0.8 * al);
+    if (rv.dead) continue;
+    if (h.g === 'palm') drawOrb(pc.x, pc.y, hs * (0.35 + h.o * 0.55), c, now / 200);
+    if (h.g === 'fist') glow(pc.x, pc.y, hs * (1.6 + h.f * 1.2), c, 0.35 + h.f * 0.4);
+    if (h.g === 'thumb') drawShield({ x: pc.x, y: pc.y + hs * 0.4, r: hs * 2.8 }, c, now);
+    if (h.g === 'point' && h.lv) { // their ray, coming at you: pointing up on their screen = down on yours
+      const dx = -(P[8].x - P[5].x), dy = -(P[8].y - P[5].y), L = Math.hypot(dx, dy) || 1;
+      drawBeam({ x: P[8].x, y: P[8].y, dx: -dx / L, dy: -dy / L, lv: h.lv }, c, hs, false);
+    }
+  }
+  if (rv.hit > 0) glow(rv.x, rv.y, 120, WHITE, rv.hit * 0.8);
+}
+function drawPvpHUD() {
+  if (!pvp.on) return;
+  const g = main;
+  if (pvp.hurtT > 0) {
+    const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+    v.addColorStop(0, 'rgba(255,0,30,0)'); v.addColorStop(1, `rgba(255,0,30,${pvp.hurtT * 0.9})`); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  }
+  const bar = (x, y, w, k, col) => { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.roundRect(x - w / 2 - 3, y - 3, w + 6, 16, 8); g.fill(); g.fillStyle = col; g.beginPath(); g.roundRect(x - w / 2, y, Math.max(0, w * k), 10, 5); g.fill(); };
+  const bw = Math.min(360, W * 0.5), k = pvp.hp / pvp.max;
+  bar(W / 2, 48, bw, k, k > 0.5 ? '#4dff8a' : k > 0.25 ? '#ffd34d' : '#ff4d5e');
+  g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+  const score = [`You ${pvp.wins[net.id] || 0}`, ...livePeers().map(p => `${p.n} ${pvp.wins[p.id] || 0}`)].join('  •  ');
+  g.fillText(`⚔️ DUEL • ROUND ${pvp.round} • HP ${Math.ceil(pvp.hp)}  •  ${score}`, W / 2, 76);
+  for (const p of livePeers()) { // their name + HP over their spirit
+    const rv = p.rv; if (!rv) continue; const hk = Math.max(0, (p.php ?? pvp.max) / pvp.max), y = Math.max(150, rv.y - 130);
+    bar(rv.x, y, 160, hk, rgba(p.c, 1));
+    g.font = '800 14px system-ui, sans-serif'; g.fillStyle = rv.dead ? '#ff6a7a' : '#fff'; g.fillText((rv.dead ? '💀 ' : '') + p.n, rv.x, y - 8);
+  }
+  const big = (txt, col, sub) => {
+    g.font = `italic 900 ${Math.min(110, W * 0.12)}px Impact, "Arial Black", sans-serif`; g.textAlign = 'center';
+    g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText(txt, W / 2, H * 0.5); g.fillStyle = col; g.fillText(txt, W / 2, H * 0.5);
+    if (sub) { g.font = '700 20px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText(sub, W / 2, H * 0.5 + 46); }
+  };
+  if (pvp.state === 'count') big(String(Math.max(1, Math.ceil(pvp.t))), '#fff', 'Get ready! Hit them with your powers. Block with 👍');
+  else if (pvp.state === 'over' || pvp.state === 'wait') big(pvp.winner === 'YOU' ? 'YOU WIN!' : pvp.winner + ' WINS', pvp.winner === 'YOU' ? '#ffd34d' : '#ff6a7a', 'Next round starting…');
+  else if (pvp.hp <= 0) big('K.O.', '#ff4d5e', 'Watch the others finish it…');
+}
+
 // --- the 👥 panel ---
 function renderNet() {
   const el = $('#net'), peers = livePeers();
   el.textContent = !net.ws ? '' : !net.open ? `👥 ${net.room} • connecting…` :
-    `👥 ROOM ${net.room} • ${peers.length ? peers.map(p => p.n).join(', ') + (amHost() ? ' • you run the monsters' : '') : 'waiting for your friend…'}`;
+    `👥 ROOM ${net.room} • ${peers.length ? peers.map(p => p.n).join(', ') + (pvp.on ? ' • ⚔️ DUEL' : amHost() ? ' • you run the monsters' : '') : 'waiting for your friend…'}`;
   const st = $('#mpIn .st');
   if (st) st.textContent = net.open ? (peers.length ? '✅ Connected: ' + peers.map(p => p.n).join(', ') : '⏳ Waiting for your friend to join…') : '⏳ Connecting…';
 }
@@ -2958,11 +3194,12 @@ function renderPanel() {
         : `<p>Send your friend this link (or the code):</p>
       <div class="row"><input id="mpLink" readonly value="${location.href}"><button data-mp="copy">Copy</button></div>`}
       <p class="st">${net.open ? (peers.length ? '✅ Connected: ' + peers.map(p => p.n).join(', ') : '⏳ Waiting for your friend to join…') : '⏳ Connecting…'}</p>
+      ${peers.length ? `<button data-mp="duel" class="big">${pvp.on ? '🏳️ Stop the duel' : '⚔️ DUEL: fight each other!'}</button>` : ''}
       <button data-mp="leave" class="ghost">Leave room</button>`
     : `<button data-mp="create" class="big">✨ Create a room</button>
       <p>or join your friend's room:</p>
       <div class="row"><input id="mpCode" maxlength="8" placeholder="CODE"><button data-mp="join">Join</button></div>`}
-    <p class="small">Both of you fight the same monsters and see each other's powers. Hit the same monster together for a <b>DUO STRIKE</b>. Coins and upgrades stay your own.</p>
+    <p class="small">Both of you fight the same monsters and see each other's powers. Hit the same monster together for a <b>DUO STRIKE</b>. Coins and upgrades stay your own. Or press <b>⚔️ DUEL</b> to fight each other: last one standing wins the round.</p>
     <button data-mp="close" class="go">▶ PLAY</button>`;
 }
 function mpPanel(on) { $('#mpBox').style.display = on ? 'flex' : 'none'; if (on) renderPanel(); }
@@ -2973,7 +3210,8 @@ function mpClick(e) {
   const k = b.dataset.mp;
   if (k === 'create') { let c = ''; for (let i = 0; i < 5; i++) c += 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]; netJoin(c); }
   else if (k === 'join') netJoin($('#mpCode').value);
-  else if (k === 'leave') netLeave();
+  else if (k === 'leave') { duelEnd(); netLeave(); }
+  else if (k === 'duel') { actions.duel(); return; }
   else if (k === 'copy') { navigator.clipboard?.writeText(location.href); b.textContent = 'Copied!'; return; }
   else if (k === 'close') return mpPanel(false);
   renderPanel();
@@ -3108,6 +3346,7 @@ function frame(now) {
   updateTwin(active, dt);
   updateSorcery(active, dt);
   updateMorePowers(active, dt);
+  updatePvp(active, dt);
   const acts = active.map(h => updateHand(h, dt, now)); // may draw charge glows
   act = Math.max(0, ...acts, twin.on ? 0.7 + twin.charge * 0.1 : 0, limit.on ? 0.8 : 0, zone.on ? 0.6 : 0);
   for (const h of active) {
@@ -3362,6 +3601,7 @@ function frame(now) {
     main.strokeStyle = 'rgba(255,255,255,.6)'; main.lineWidth = 2; main.beginPath(); main.roundRect(px, py, pw, ph, 10); main.stroke();
   }
   drawWorldHUD(now);
+  drawPvpHUD();
   drawManaBar();
   updateCoins(dt);
   for (const h of active) drawLabel(h);
@@ -3463,7 +3703,13 @@ const actions = {
   theme: () => setTheme(++themeI),
   bones: () => { showBones = !showBones; $('#bBones').classList.toggle('off', !showBones); toast(showBones ? 'Energy veins on' : 'Energy veins off'); },
   sound: () => { A.on = !A.on; $('#bSound').textContent = A.on ? '🔊' : '🔇'; toast(A.on ? 'Sound on' : 'Sound off'); },
+  duel: () => {
+    if (pvp.on) return duelEnd();
+    if (!net.open || !livePeers().length) { toast('⚔️ Duels need a friend: make or join a room first (👥)'); return mpPanel(true); }
+    duelStart((pvp.round || 0) + 1);
+  },
   world: () => {
+    if (pvp.on) duelEnd();
     if (netGuest()) { netSend('req', { id: net.id, k: 'world' }); toast('👥 Asked ' + (hostPeer()?.n || 'the host') + ' to ' + (world.on ? 'leave' : 'start') + ' Monster World'); return; }
     if (world.on) { world.on = false; world.foes.length = 0; $('#quests').style.display = 'none'; updateBook(); if (shop.open) { shop.open = false; $('#shop').style.display = 'none'; } toast('Back to the real world'); }
     else { train.on = false; $('#bTrain').classList.add('off'); startWorld(); $('#guide').classList.add('hidden'); showGuide = false; }
@@ -3497,15 +3743,15 @@ $('#bGuide').onclick = actions.guide; $('#bTheme').onclick = actions.theme; $('#
 $('#bSound').onclick = actions.sound; $('#bSnap').onclick = actions.snap;
 $('#bTrain').onclick = actions.train; $('#bWorld').onclick = actions.world; $('#bWorld').classList.add('off'); $('#bGlow').onclick = actions.glow; $('#bRec').onclick = actions.rec;
 $('#bTrain').classList.add('off');
-$('#bNet').onclick = actions.net; $('#mpBox').addEventListener('click', mpClick);
+$('#bNet').onclick = actions.net; $('#bDuel').onclick = actions.duel; $('#mpBox').addEventListener('click', mpClick);
 $('#mpBox').addEventListener('change', mpClick); $('#mpBox').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'mpCode') { netJoin(e.target.value); renderPanel(); } });
 $('#bShop').onclick = actions.shop; $('#shop').addEventListener('click', shopClick);
 $('#bSorc').onclick = actions.sorcery; $('#bSorc').classList.add('off'); $('#bCam').onclick = actions.camera;
 addEventListener('keydown', e => {
-  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world', q: 'sorcery', k: 'camera', b: 'shop', p: 'net' }[e.key.toLowerCase()];
+  const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world', q: 'sorcery', k: 'camera', b: 'shop', p: 'net', x: 'duel' }[e.key.toLowerCase()];
   if (m && $('#hud').style.display === 'block') actions[m]();
 });
-if (TEST) { window.__start = start; window.__dbg = { bow, arrows, clones, blizzard, dome, holes, spellTargets, castSpell, startWorld, giveXP, doRebirth, FOES, spawnFoe, killFoe, finishInk, damage, net, netJoin, amHost, coop, MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
+if (TEST) { window.__start = start; window.__dbg = { pvp, rivals, duelStart, livePeers, bow, arrows, clones, blizzard, dome, holes, spellTargets, castSpell, startWorld, giveXP, doRebirth, FOES, spawnFoe, killFoe, finishInk, damage, net, netJoin, amHost, coop, MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
 </script>
 </body>
 </html>
