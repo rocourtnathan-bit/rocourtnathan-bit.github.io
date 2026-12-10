@@ -155,6 +155,7 @@
     <div class="sp" data-sp="thunder"><svg viewBox="0 0 24 24"><path d="M5 4 19 9 5 15 19 20"/></svg><b>Thunder Judgment</b><i>30</i></div>
     <div class="sp"><svg viewBox="0 0 24 24"><path d="M4 20 20 4"/></svg><b>Crescent Slash</b><i>15</i></div>
     <div class="sp" data-sp="heal"><svg viewBox="0 0 24 24"><path d="M4 5 12 19 20 5"/></svg><b>Sacred Heal</b><i>40</i></div>
+    <div class="sp" data-sp="hole"><svg viewBox="0 0 24 24"><path d="M4 19 12 5 20 19"/></svg><b>Black Hole</b><i>45</i></div>
     <div class="sp" data-sp="star"><svg viewBox="0 0 24 24"><path d="M12 2 17.9 20.1 2.5 8.9H21.5L6.1 20.1Z"/></svg><b>Celestial Judgment</b><i>70</i></div>
   </div>
   <div id="guide">
@@ -171,7 +172,9 @@
     🔵🔴 Both palms: blue + red. Push together → 🟣. It waits for you. <b>Flick</b> to fire: <b>VIOLET ERASURE</b><br>
     ✊✊ Hold both fists, then open both: <b>LIMIT BREAK</b><br>
     ✌️✌️ Hold two peace signs: <b>ZONE: STARFALL</b><br>
-    ☝️☝️ Cross your rays: <b>Beam Clash</b> • 🤏🤏 <b>Chain Lightning</b>
+    🤏🤏 Pinch both, pull apart, let go with one: <b>SPIRIT BOW</b><br>
+    🤘🤘 Hold: <b>BLIZZARD</b> • 👍👍 Hold: <b>GUARDIAN DOME</b> • 🖖🖖 Hold: <b>SHADOW CLONES</b><br>
+    ☝️☝️ Cross your rays: <b>Beam Clash</b>
     <h4>MODES</h4>
     🌍 <b>Monster World</b>: stop the monsters before they reach you • 🎯 <b>Training</b><br>
     🔮 <b>Sorcery</b>: draw glyphs in the air with your finger to cast spells<br>
@@ -685,7 +688,7 @@ function updateHand(st, dt, now) {
     if (st.gT > 0.15) callout('AEGIS BARRIER!', [120, 220, 255]);
   } else st.shield = null;
 
-  if (g === 'pinch') {
+  if (g === 'pinch' && !bow.on) {
     act = Math.max(act, 0.6); addPower(dt * 700);
     const px = (p[4].x + p[8].x) / 2, py = (p[4].y + p[8].y) / 2;
     st.pinch = { x: px, y: py };
@@ -729,7 +732,7 @@ function updateHand(st, dt, now) {
 
   // mana per second for whatever this hand is doing
   if (g === 'palm' && !twin.on) cost += st.orb < 1 ? 4 : 2;
-  cost += { fist: 5, peace: 18, pinch: 14, rock: 18, three: 10, thumb: 10 }[g] || 0;
+  cost += { fist: 5, peace: 18, pinch: bow.on ? 0 : 14, rock: 18, three: 10, thumb: 10 }[g] || 0;
   if (cost) drain(cost * dt);
   return act;
 }
@@ -1133,11 +1136,14 @@ function spawnTarget() {
 }
 function damage(t, amt) {
   if (COSMETIC || t.phased) return; // a fading wraith can't be hit
+  if (t.warded) { if (!(t.wardPopT > 0)) { t.wardPopT = 0.6; pops.push({ x: t.x, y: t.y - t.r, text: 'WARDED: kill the guards!', t: 0, c: [120, 220, 255] }); } return; }
+  if (t.stun > 0) amt *= 1.5; // staggered: wide open
   if (t.type && FOES[t.type].armor) amt *= FOES[t.type].armor; // armor halves it
   if (t.type && world.on) { // monsters: your upgrades apply
     amt *= dmgMul();
     if (Math.random() < 0.05 * lvl('crit') + 0.05 * perk('edge')) { amt *= 3; if (amt > 1.5 && !(t.critT > 0)) { t.critT = 0.4; pops.push({ x: t.x + rnd(-20, 20), y: t.y - t.r, text: 'CRIT!', t: 0, c: [255, 90, 60] }); } }
   }
+  if (t.ult) t.ult.dmg += amt; // hitting a boss while it charges breaks its attack
   if (t.type && world.on && netGuest()) { net.dmg[t.id] = Math.round(((net.dmg[t.id] || 0) + amt) * 100) / 100; } // the host applies it
   else if (t.type && world.on && coop()) duoCheck(t, 'hostHitT');
   t.hp -= amt; t.hit = 1;
@@ -1222,6 +1228,7 @@ const SPELLS = {
   slash:   { icon: '🌙', name: 'CRESCENT SLASH', cost: 15, c: [120, 255, 210], sides: 2 },
   heal:    { icon: '💚', name: 'SACRED HEAL', cost: 40, c: [140, 255, 150], sides: 8 },
   star:    { icon: '🌟', name: 'CELESTIAL JUDGMENT', cost: 70, c: GOLD, sides: 5 },
+  hole:    { icon: '🕳️', name: 'BLACK HOLE', cost: 45, c: [150, 90, 255], sides: 7 },
 };
 const sorc = { on: false, glyphs: [], circles: [], slashes: [] };
 
@@ -1330,17 +1337,25 @@ function corners(pts) {
 // what did you draw? Also tries the stroke with its ends trimmed: the first and last few % are often
 // a little hook from starting or stopping, which can turn a clean V into a "fizzle".
 function recognize(pts, raw = false) {
-  const r0 = recognize1(pts, raw);
+  const r0 = upsideV(recognize1(pts, raw), pts);
   if (raw || pts.length < 14) return r0;
   const L = pathLen(pts); let best = r0;
   for (const cut of [0.06, 0.1]) {
     let a = 0, b = pts.length - 1, d = 0;
     while (a < b && d < L * cut) { d += dist(pts[a], pts[a + 1]); a++; }
     d = 0; while (b > a && d < L * cut) { d += dist(pts[b], pts[b - 1]); b--; }
-    const r = recognize1(pts.slice(a, b + 1));
+    const r = upsideV(recognize1(pts.slice(a, b + 1)), pts);
     if (r && (!best || r.score > best.score + 0.04)) best = r; // a trimmed match has to be clearly better
   }
   return best;
+}
+// a V drawn upside down (Λ) is a different spell: the tip is ABOVE both ends
+function upsideV(r, pts) {
+  if (!r || r.id !== 'heal') return r;
+  const a = pts[0], z = pts[pts.length - 1], L = dist(a, z) || 1, b = bbox(pts);
+  let apex = a, best = -1;
+  for (const q of pts) { const d = Math.abs((z.x - a.x) * (a.y - q.y) - (a.x - q.x) * (z.y - a.y)) / L; if (d > best) { best = d; apex = q; } }
+  return apex.y < (a.y + z.y) / 2 - b.h * 0.25 ? { ...r, id: 'hole' } : r;
 }
 function recognize1(pts, raw = false) {
   if (pts.length < 6) return null;
@@ -1407,7 +1422,7 @@ function finishInk(st) {
   sorc.last = { n: k.pts.length, len: Math.round(k.len), r, pts: k.pts };
   sorc.glyphs.push({ pts: k.pts, t: 0, c: sp ? sp.c : [140, 140, 160], ok: !!sp });
   if (!sp) { callout('FIZZLE…', [160, 160, 180]); toast('Glyph not recognized: draw it bigger, then stop'); return; }
-  if (['meteor', 'frost', 'thunder', 'heal', 'star'].includes(r.id) && !need('sp_' + r.id)) return;
+  if (['meteor', 'frost', 'thunder', 'heal', 'star', 'hole'].includes(r.id) && !need('sp_' + r.id)) return;
   if (!spend(sp.cost)) return;
   castSpell(r.id, k.pts, st); questEvent('spell');
 }
@@ -1455,6 +1470,9 @@ function castSpell(id, pts, st) {
     shieldE = 1; chime();
     for (let i = 0; i < 120; i++) spawn({ x: rnd(0, W), y: H + 20, vx: rnd(-30, 30), vy: -rnd(300, 800), life: rnd(0.8, 1.4), size: rnd(8, 16), c: Math.random() < 0.3 ? WHITE : c, drag: 0.3 });
     ring(x, y, c, 1400, 12, 0.7);
+  } else if (id === 'hole') {
+    holes.push({ x, y, t: 0, len: 3.5, R: Math.max(R * 1.4, Math.min(W, H) * 0.2), remote: COSMETIC });
+    flash = Math.max(flash, 0.3); shake = Math.max(shake, 12); boom(0.8); whoosh();
   } else if (id === 'star') {
     novas.push({ x, y, t: 0, max: 1.6, k: 1, c: GOLD, c2: STAR });
     [GOLD, WHITE, STAR, GOLD].forEach((cc, i) => ring(x, y, cc, M * (1.2 + i * 0.3), 30 - i * 5, 0.7 + i * 0.15));
@@ -1586,6 +1604,11 @@ const BUY = [
   { id: 'sp_heal', icon: '💖', name: 'Sacred Heal', how: 'draw a V', cost: 350 },
   { id: 'limit', icon: '✊', name: 'Limit Break', how: 'two fists, then open', cost: 450 },
   { id: 'zone', icon: '🌌', name: 'Starfall Zone', how: 'hold two ✌️', cost: 650 },
+  { id: 'bow', icon: '🏹', name: 'Spirit Bow', how: 'pinch both, pull apart, let go of one', cost: 500 },
+  { id: 'dome', icon: '🛡️', name: 'Guardian Dome', how: 'hold two 👍', cost: 550 },
+  { id: 'blizzard', icon: '🌨️', name: 'Blizzard', how: 'hold two 🤘', cost: 600 },
+  { id: 'clones', icon: '👥', name: 'Shadow Clones', how: 'hold two 🖖', cost: 700 },
+  { id: 'sp_hole', icon: '🕳️', name: 'Black Hole', how: 'draw an upside-down V (Λ)', cost: 750 },
   { id: 'erasure', icon: '🟣', name: 'Violet Erasure', how: 'blue + red palms, flick', cost: 800 },
   { id: 'sp_star', icon: '⭐', name: 'Celestial Judgment', how: 'draw a star', cost: 1200 },
 ];
@@ -1605,6 +1628,7 @@ const QUESTS = [
   { k: 'block', n: 5, txt: 'Block 5 hits with your barrier', r: 70 },
   { k: 'frozen', n: 8, txt: 'Defeat 8 frozen monsters', r: 110 },
   { k: 'kill_knight', n: 3, txt: 'Break 3 knights', r: 110 },
+  { k: 'stagger', n: 1, txt: "Stagger a boss (hit it hard during its ultimate)", r: 180 },
   { k: 'kill_wraith', n: 5, txt: 'Banish 5 wraiths', r: 100 },
   { k: 'kill_bomber', n: 4, txt: 'Pop 4 bombers before they reach you', r: 90 },
   { k: 'kill_imp', n: 4, txt: 'Catch 4 imps', r: 90 },
@@ -1797,11 +1821,11 @@ const FOES = {
   imp: { coins: 9, hp: 3, speed: 0.07, r: 44, fly: 0.45, dmg: 8, pts: 220, c: [255, 110, 60] },
   knight: { coins: 14, hp: 9, speed: 0.045, r: 74, fly: 0, dmg: 20, pts: 350, c: [150, 170, 200], armor: 0.5 },
   bomber: { coins: 7, hp: 1.5, speed: 0.15, r: 50, fly: 0, dmg: 28, pts: 180, c: [70, 70, 84] },
-  titan: { coins: 220, hp: 140, speed: 0.04, r: 200, fly: 0, dmg: 35, pts: 6000, c: [150, 125, 100], boss: 1, name: 'STONE TITAN', armor: 0.6 },
-  lich: { coins: 320, hp: 160, speed: 0.06, r: 150, fly: 0.8, dmg: 30, pts: 9000, c: [120, 255, 200], boss: 1, name: 'STORM LICH' },
-  wyrm: { coins: 450, hp: 220, speed: 0.07, r: 170, fly: 1, dmg: 40, pts: 14000, c: [130, 80, 255], boss: 1, name: 'VOID WYRM' },
+  titan: { coins: 330, hp: 140, speed: 0.04, r: 200, fly: 0, dmg: 35, pts: 6000, c: [150, 125, 100], boss: 1, name: 'STONE TITAN', armor: 0.6 },
+  lich: { coins: 480, hp: 160, speed: 0.06, r: 150, fly: 0.8, dmg: 30, pts: 9000, c: [120, 255, 200], boss: 1, name: 'STORM LICH' },
+  wyrm: { coins: 680, hp: 220, speed: 0.07, r: 170, fly: 1, dmg: 40, pts: 14000, c: [130, 80, 255], boss: 1, name: 'VOID WYRM' },
   hex: { coins: 0, hp: 0.5, speed: 0.33, r: 34, fly: 0.5, dmg: 11, pts: 20, c: [200, 120, 255], proj: 1 },
-  boss: { boss: 1, name: 'ABYSS EYE', coins: 120, hp: 60, speed: 0.06, r: 170, fly: 0.9, dmg: 30, pts: 3000, c: [255, 70, 90] },
+  boss: { boss: 1, name: 'ABYSS EYE', coins: 180, hp: 60, speed: 0.06, r: 170, fly: 0.9, dmg: 30, pts: 3000, c: [255, 70, 90] },
   orb: { proj: 1, coins: 0, hp: 0.5, speed: 0.36, r: 34, fly: 0.5, dmg: 9, pts: 20, c: [255, 130, 40] },
 };
 const world = { on: false, wave: 0, hp: 100, maxHp: 100, foes: [], toSpawn: 0, spawnT: 0, nextT: 0, over: false, reviveT: 0,
@@ -1844,6 +1868,8 @@ function spawnFoe(type, from) {
   if (from) { f.z = from.z - 0.02; f.lane = from.lane; }
   if (!D.proj && !D.boss && world.wave >= 3 && Math.random() < 0.08 + 0.04 * perk('gold')) { f.elite = true; f.hp *= 3; } // golden: tough, 5x coins
   if (!D.proj && coop()) f.hp *= 1.3; // a team fights tougher monsters
+  if (D.boss) { f.hp *= 1.6 * (1 + 0.5 * Math.floor(Math.max(0, world.wave - 5) / 20)); f.phase = 1; f.ultT = 7; } // and every lap of the boss rotation, +50%
+  f.dm = from?.dm || 1 + Math.max(0, world.wave - 5) * 0.03; // later monsters hit harder
   f.max = f.hp;
   world.foes.push(f);
   return f;
@@ -1860,6 +1886,7 @@ function project(f) {
 }
 function hurtPlayer(dmg) {
   if (world.over) return;
+  if (dome.on) { ring(W / 2, H * 0.8, DOMEC, Math.max(W, H) * 0.8, 12, 0.4); callout('DOME BLOCK!', DOMEC); boom(0.3); return; } // the Guardian Dome takes it
   if (coop()) netSend('hurt', { id: net.id });
   world.hp -= dmg; world.hurtT = 0.6; world.hitThisWave = true; shake = Math.max(shake, 18); boom(0.35);
   if (world.hp <= 0 && perk('wind') && !world.windUsed) { // Second Wind
@@ -1928,8 +1955,77 @@ function foeAI(f, D, dt, sp) {
 function titanStomp(f) {
   ring(W / 2, H * 0.95, [200, 170, 120], Math.max(W, H) * 1.4, 30, 0.7); burst(f.x, f.gy, 80, [170, 140, 110], 900, 16, 0.8);
   shake = Math.max(shake, 34); boom(1.1); callout('STOMP!', [220, 180, 120]);
-  if (!shieldBlock(12)) hurtPlayer(12);
+  if (!shieldBlock(12 * (f.dm || 1))) hurtPlayer(12 * (f.dm || 1));
   if (Math.random() < 0.5) { const s = spawnFoe('slime', f); s.lane = clamp(f.lane + rnd(-0.5, 0.5), -0.9, 0.9); }
+}
+// ---------- boss fights: phases, guard wards, and an ultimate you have to block or break ----------
+// 60% HP: ENRAGED (attacks faster) and it summons 2 guards that make it immune until they die.
+// 30% HP: LAST STAND, more guards. Every few seconds it winds up an ULTIMATE (big red warning):
+// block it with 👍 (or a Guardian Dome), or hit it hard enough while it charges to STAGGER it
+// (stunned 3s, takes +50% damage).
+const BOSS_GUARD = { boss: 'imp', titan: 'knight', lich: 'wraith', wyrm: 'bomber' };
+const ULT_NAME = { boss: 'ABYSS BEAM', titan: 'EARTHQUAKE', lich: 'DOOM HEX', wyrm: 'VOID BREATH' };
+const STAGGER = 0.07; // fraction of its max HP you must deal during the wind-up
+function bossPhase(f, D, n) {
+  f.phase = n; f.rage = true; f.warded = true; f.wardT = n === 2 ? 10 : 7;
+  callout(D.name + (n === 2 ? ' IS ENRAGED!' : ': LAST STAND!'), [255, 60, 60], true);
+  const ks = n === 2 ? [-0.35, 0.35] : [-0.45, 0, 0.45];
+  for (const k of ks) { const q = spawnFoe(BOSS_GUARD[f.type], f); q.lane = clamp(f.lane + k, -0.9, 0.9); q.z = Math.min(0.95, f.z + 0.08); q.guard = f.id; }
+  ring(f.x, f.y, [255, 60, 60], Math.max(W, H) * 1.2, 24, 0.7); burst(f.x, f.y, 160, D.c, 1200, 18, 0.9);
+  flash = Math.max(flash, 0.4); shake = Math.max(shake, 30); boom(1.3); impactT = Math.max(impactT, 0.1);
+  toast('🛡️ ' + D.name + ' is warded: kill its guards to break the shield!');
+  f.ultT = Math.min(f.ultT ?? 9, 3);
+}
+function bossUlt(f, D) {
+  const dmg = D.dmg * (f.dm || 1), c = D.c, M = Math.max(W, H);
+  callout(ULT_NAME[f.type] + '!!', [255, 70, 70], true);
+  if (f.type === 'boss') for (let i = 0; i < 5; i++) addBolt(f.x, f.y, W / 2 + rnd(-W * 0.3, W * 0.3), H + 20, mixc([255, 60, 80], WHITE, i * 0.15), 4 - i * 0.5, 0.45);
+  else if (f.type === 'titan') { for (let i = 0; i < 3; i++) ring(W / 2, H * 0.95, [200, 170, 120], M * (1 + i * 0.3), 30, 0.6 + i * 0.15); for (const k of [-0.5, 0.5]) { const s = spawnFoe('slime', f); s.lane = clamp(f.lane + k, -0.9, 0.9); } }
+  else if (f.type === 'lich') for (let i = 0; i < 8; i++) addBolt(rnd(0, W), -20, rnd(W * 0.1, W * 0.9), H * rnd(0.6, 1), mixc(c, WHITE, 0.3), 2.4, 0.4);
+  else if (f.type === 'wyrm') { for (let k = -2; k <= 2; k++) { const o = spawnFoe('orb', f); o.lane = clamp(f.lane + k * 0.3, -0.95, 0.95); } ring(f.x, f.y, c, M * 1.4, 26, 0.7); }
+  flash = Math.max(flash, 0.7); shake = Math.max(shake, 42); boom(1.6); impactT = Math.max(impactT, 0.12);
+  if (!shieldBlock(dmg)) hurtPlayer(dmg);
+}
+function bossUpdate(f, D, dt) { // true = busy (stunned or charging), so it doesn't move or shoot
+  f.wardPopT = (f.wardPopT || 0) - dt;
+  const k = f.hp / f.max;
+  if ((f.phase || 1) === 1 && k < 0.6) bossPhase(f, D, 2);
+  else if (f.phase === 2 && k < 0.3) bossPhase(f, D, 3);
+  if (f.warded && ((f.wardT -= dt) <= 0 || !world.foes.some(q => q.guard === f.id && q.hp > 0))) {
+    f.warded = false; ring(f.x, f.y, [120, 220, 255], f.r * 12, 14, 0.5); burst(f.x, f.y, 90, [120, 220, 255], 900, 12, 0.6); boom(0.6); callout('WARD BROKEN!', [120, 220, 255], true);
+  }
+  if (f.stun > 0) { f.stun -= dt; return true; }
+  if (f.rage) f.shootT -= dt * (f.phase === 3 ? 0.8 : 0.5); // enraged: shoots 1.5-1.8x as often
+  if (f.ult) {
+    f.ult.t += dt;
+    if (f.ult.dmg >= f.max * STAGGER) { // you broke its attack
+      f.ult = null; f.stun = 3; f.ultT = 8;
+      callout('STAGGERED! HIT IT!', GOLD, true); questEvent('stagger');
+      ring(f.x, f.y, GOLD, f.r * 14, 18, 0.6); burst(f.x, f.y, 120, GOLD, 1000, 14, 0.7); boom(1); impactT = Math.max(impactT, 0.12); shake = Math.max(shake, 24);
+      return true;
+    }
+    if (Math.random() < 0.5) callout('⚠️ ' + ULT_NAME[f.type] + ': BLOCK 👍 OR BREAK IT!', [255, 80, 80]);
+    if (f.ult.t >= f.ult.len) { f.ult = null; f.ultT = f.phase === 3 ? 5 : f.phase === 2 ? 7 : 9; bossUlt(f, D); }
+    return true;
+  }
+  if ((f.ultT = (f.ultT ?? 8) - dt) <= 0 && f.z <= 0.7) { f.ult = { t: 0, len: f.phase === 3 ? 1.8 : 2.3, dmg: 0 }; boom(0.6); }
+  return false;
+}
+function drawBossFx(f) {
+  const g = main, uk = f.ult ? f.ult.t / f.ult.len : f.ultK || 0;
+  if (f.rage) glow(f.x, f.y, f.r * 2.3, [255, 40, 40], 0.3 + 0.15 * Math.sin(f.t * 9));
+  if (f.warded) {
+    const r = f.r * 1.35;
+    g.fillStyle = 'rgba(120,220,255,.12)'; g.strokeStyle = `rgba(150,235,255,${0.55 + 0.25 * Math.sin(f.t * 6)})`; g.lineWidth = 4;
+    g.beginPath(); for (let j = 0; j <= 6; j++) { const an = j / 6 * 6.283 + f.t * 0.6; g.lineTo(f.x + Math.cos(an) * r, f.y + Math.sin(an) * r); } g.fill(); g.stroke();
+  }
+  if (uk > 0) { // winding up: red rings closing in + a warning sign
+    for (let j = 0; j < 3; j++) { const q = (uk + j / 3) % 1; g.strokeStyle = `rgba(255,60,60,${0.9 * q})`; g.lineWidth = 3 + 6 * q; g.beginPath(); g.arc(f.x, f.y, f.r * (3 - 2.2 * q), 0, 6.283); g.stroke(); }
+    glow(f.x, f.y, f.r * (1 + uk), [255, 50, 50], 0.4 + 0.5 * uk);
+    g.font = `900 ${Math.round(f.r * 0.6)}px Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ff3a4a';
+    g.fillText('!', f.x, f.y - f.r * 1.5 + Math.sin(f.t * 20) * 4);
+  }
+  if (f.stun > 0) { g.font = `${Math.round(f.r * 0.3)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let j = 0; j < 3; j++) { const an = f.t * 4 + j * 2.09; g.fillText('💫', f.x + Math.cos(an) * f.r * 0.7, f.y - f.r * 1.1 + Math.sin(an) * f.r * 0.2); } }
 }
 function updateWorld(active, dt) {
   if (!world.on) return;
@@ -1965,14 +2061,16 @@ function updateWorld(active, dt) {
     const f = world.foes[i], D = FOES[f.type];
     f.t += dt; f.hit = Math.max(0, f.hit - dt * 5);
     if (world.over) { f.z = Math.min(1, f.z + dt * 0.2); project(f); continue; } // they back off and gloat
-    if (f.frozen > 0) { // Frost Prison: stuck in ice, can't move or shoot
-      f.frozen -= dt; project(f); hitCheck(f, active, dt);
+    if (D.boss && f.frozen > 0) f.frozen = f.ult ? 0 : Math.min(f.frozen, 1.2); // bosses shake the ice off fast
+    if (f.frozen > 0 || f.held > 0) { // Frost Prison / Black Hole: stuck, can't move or shoot
+      f.frozen = Math.max(0, (f.frozen || 0) - dt); f.held = Math.max(0, (f.held || 0) - dt); project(f); hitCheck(f, active, dt);
       if (f.hp <= 0) { killFoe(f); world.foes.splice(i, 1); }
       continue;
     }
-    foeAI(f, D, dt, speedUp);
+    const busy = D.boss && bossUpdate(f, D, dt); // stunned or winding up its ultimate
+    if (!busy) foeAI(f, D, dt, speedUp);
     if (f.z <= 0) { // it reached you
-      if (!shieldBlock(D.dmg)) hurtPlayer(D.dmg);
+      if (!shieldBlock(D.dmg * (f.dm || 1))) hurtPlayer(D.dmg * (f.dm || 1));
       if (D.proj) { world.foes.splice(i, 1); continue; }
       if (f.type === 'bomber') { burst(W / 2, H * 0.8, 120, [255, 140, 40], 1400, 18, 0.8); boom(1); flash = Math.max(flash, 0.4); world.foes.splice(i, 1); continue; } // it blew up in your face
       f.z = 0.4;
@@ -2237,10 +2335,18 @@ function drawWorldHUD(now) {
   g.fillText(`HP ${Math.ceil(world.hp)}  •  WAVE ${world.wave}  •  BEST ${world.best}`, W / 2, by + 28);
   const boss = world.foes.find(f => FOES[f.type].boss);
   if (boss) {
-    const w2 = Math.min(520, W * 0.7), x2 = W / 2 - w2 / 2, y2 = 110;
+    const w2 = Math.min(520, W * 0.7), x2 = W / 2 - w2 / 2, y2 = 124;
     g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x2 - 3, y2 - 3, w2 + 6, 18);
     g.fillStyle = '#ff3355'; g.fillRect(x2, y2, w2 * Math.max(0, boss.hp / boss.max), 12);
     g.font = 'italic 900 16px Impact, "Arial Black", sans-serif'; g.fillStyle = '#fff'; g.fillText(FOES[boss.type].name + (FOES[boss.type].armor ? '  🛡️ ARMORED' : ''), W / 2, y2 + 32);
+    g.fillStyle = 'rgba(255,255,255,.8)'; for (const q of [0.6, 0.3]) g.fillRect(x2 + w2 * q - 1, y2 - 3, 2, 18); // phase marks
+    const uk = boss.ult ? boss.ult.t / boss.ult.len : boss.ultK || 0;
+    const st = boss.stun > 0 ? ['💫 STAGGERED: +50% damage!', '#ffd34d'] : uk > 0 ? ['⚠️ ULTIMATE INCOMING: block 👍 or hit it hard!', '#ff5a6a'] : boss.warded ? ['🛡️ WARDED: kill its guards', '#9be8ff'] : boss.rage ? ['😡 ENRAGED', '#ff8a8a'] : null;
+    if (st) { g.font = '800 14px system-ui, sans-serif'; g.fillStyle = st[1]; g.fillText(st[0], W / 2, y2 + 52); }
+    if (boss.ult) { // break meter
+      const bk = Math.min(1, boss.ult.dmg / (boss.max * STAGGER));
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(W / 2 - 100, y2 + 60, 200, 8); g.fillStyle = '#ffd34d'; g.fillRect(W / 2 - 100, y2 + 60, 200 * bk, 8);
+    }
   }
   if (world.over) {
     g.fillStyle = 'rgba(10,0,10,.55)'; g.fillRect(0, 0, W, H);
@@ -2249,6 +2355,185 @@ function drawWorldHUD(now) {
     g.font = '700 20px system-ui, sans-serif'; g.fillStyle = '#fff';
     g.fillText(`You reached wave ${world.wave}  •  best ${world.best}`, W / 2, H * 0.45 + 50);
     g.fillStyle = '#ffd34d'; g.fillText(`+${(world.runCoins || 0).toLocaleString()} 🪙 this run`, W / 2, H * 0.45 + 84);
+  }
+}
+
+// ---------- MORE POWERS: Spirit Bow, Shadow Clones, Blizzard, Guardian Dome (+ the Black Hole spell) ----------
+const BOWC = [140, 255, 200], CLONEC = [190, 120, 255], DOMEC = [255, 220, 120], HOLEC = [150, 90, 255];
+const bow = { on: false, t: 0, a: null, b: null, k: 0 };
+const arrows = [], clones = [], holes = [];
+const blizzard = { on: false, t: 0, len: 6, tickT: 0, remote: false };
+const dome = { on: false, t: 0, len: 5, remote: false };
+const combo2 = { rock: 0, thumb: 0, three: 0 };
+const pinchPt = h => ({ x: (h.pts[4].x + h.pts[8].x) / 2, y: (h.pts[4].y + h.pts[8].y) / 2, key: h.key });
+// both hands making the same sign for T seconds: fires once, then you have to let go
+function twoHold(active, g, dt, T, label, c) {
+  const [a, b] = active;
+  if (!(a && b && a.g === g && b.g === g)) { combo2[g] = 0; return false; }
+  combo2[g] += dt;
+  if (combo2[g] > 0.25 && combo2[g] < T) callout(label + '...', c);
+  if (combo2[g] >= T) { combo2[g] = -99; return true; }
+  return false;
+}
+function fireArrow(x, y, dx, dy, k) {
+  netFx('arrow', [q3(x / W), q3(y / H), q3(dx), q3(dy), q3(k)]);
+  arrows.push({ x, y, dx, dy, v: 2400 + 1600 * k, k, hit: new Set(), t: 0, remote: COSMETIC });
+  ring(x, y, BOWC, 900 * (0.5 + k), 10, 0.4); burst(x, y, 40 + 60 * k, BOWC, 900, 10, 0.5); whoosh(); boom(0.3 + 0.5 * k);
+  shake = Math.max(shake, 6 + 12 * k); callout(k > 0.8 ? 'SPIRIT ARROW: FULL DRAW!' : 'SPIRIT ARROW!', BOWC, k > 0.8);
+  if (k > 0.8) impactT = Math.max(impactT, 0.05);
+  addPower(5000 * (0.4 + k));
+}
+function summonClones() {
+  netFx('clones', []);
+  for (let i = 0; i < 3; i++) clones.push({ i, t: 0, life: 9, x: W / 2, y: H * 0.9, shootT: 0.4 + i * 0.2, remote: COSMETIC });
+  for (const x of [0.2, 0.5, 0.8]) burst(W * x, H * 0.68, 60, CLONEC, 600, 18, 0.8);
+  callout('SHADOW CLONES!', CLONEC, true); boom(0.6); chime(); addPower(30000);
+}
+function blizzardStart() {
+  netFx('blizz', []);
+  Object.assign(blizzard, { on: true, t: 0, tickT: 0.5, remote: COSMETIC });
+  for (const t of spellTargets()) { if (!(t.type && FOES[t.type].boss)) t.frozen = Math.max(t.frozen || 0, 3); damage(t, 3); burst(t.x, t.y, 30, ICE, 500, 10, 0.6); }
+  frostK = 1; flash = Math.max(flash, 0.45); shake = Math.max(shake, 14);
+  ring(W / 2, H / 2, ICE, Math.max(W, H) * 1.6, 24, 0.8); callout('BLIZZARD!', ICE, true); boom(0.9); chime(); addPower(40000);
+}
+function domeStart() {
+  netFx('dome', []);
+  Object.assign(dome, { on: true, t: 0, remote: COSMETIC });
+  if (world.on && !world.over && !COSMETIC) { const add = Math.min(30, world.maxHp - world.hp); world.hp += add; if (add > 0) pops.push({ x: W / 2, y: 100, text: '+' + Math.round(add) + ' HP', t: 0, c: DOMEC }); }
+  shieldE = 1; flash = Math.max(flash, 0.3);
+  ring(W / 2, H, DOMEC, Math.max(W, H) * 1.2, 20, 0.7); callout('GUARDIAN DOME!', DOMEC, true); chime(); boom(0.5); addPower(25000);
+}
+function updateMorePowers(active, dt) {
+  const [a, b] = active, two = !!(a && b);
+  // --- Spirit Bow: pinch with both hands and pull them apart. Let go with ONE hand (the string) to shoot ---
+  if (two && a.g === 'pinch' && b.g === 'pinch') {
+    bow.t += dt;
+    if (!bow.on && bow.t > 0.25 && need('bow')) { bow.on = true; zap(); }
+    if (bow.on) {
+      bow.a = pinchPt(a); bow.b = pinchPt(b);
+      bow.k = clamp((dist(bow.a, bow.b) / Math.max(a.hs0, b.hs0) - 1.3) / 2.2, 0, 1);
+      callout(bow.k > 0.95 ? 'FULL DRAW! LET GO!' : 'SPIRIT BOW: PULL APART', BOWC);
+      drain(5 * dt);
+    }
+  } else {
+    if (bow.on) {
+      const keep = active.find(h => h.g === 'pinch' && (h.key === bow.a.key || h.key === bow.b.key));
+      if (keep && bow.k > 0.12) {
+        const from = keep.key === bow.a.key ? bow.a : bow.b, str = from === bow.a ? bow.b : bow.a, L = dist(from, str) || 1;
+        if (spend(8 + 14 * bow.k)) fireArrow(from.x, from.y, (from.x - str.x) / L, (from.y - str.y) / L, bow.k);
+      }
+    }
+    bow.on = false; bow.t = 0;
+  }
+  if (bow.on) { // the string is lightning, and the arrow glows brighter the further you pull
+    const A = bow.a, B = bow.b, k = bow.k;
+    for (let i = 0; i < 2; i++) addBolt(A.x, A.y, B.x, B.y, mixc(BOWC, WHITE, 0.3 + 0.4 * k), 1 + k * 1.5, 0.05);
+    for (const P of [A, B]) glow(P.x, P.y, 40 + 60 * k, BOWC, 0.9);
+    cx.strokeStyle = rgba(WHITE, 0.5 + 0.5 * k); cx.lineWidth = 2 + 4 * k; cx.beginPath(); cx.moveTo(A.x, A.y); cx.lineTo(B.x, B.y); cx.stroke();
+    const mx = (A.x + B.x) / 2, my = Math.min(A.y, B.y) - 50; // draw meter
+    cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(mx - 60, my, 120, 8); cx.fillStyle = rgba(k > 0.95 ? WHITE : BOWC, 1); cx.fillRect(mx - 60, my, 120 * k, 8);
+    if (Math.random() < k) spawn({ x: lerp(A.x, B.x, Math.random()), y: lerp(A.y, B.y, Math.random()), vx: rnd(-80, 80), vy: rnd(-80, 80), life: 0.4, size: rnd(5, 10), c: BOWC });
+  }
+  for (let i = arrows.length - 1; i >= 0; i--) { // piercing arrows
+    const r = arrows[i]; r.t += dt; r.x += r.dx * r.v * dt; r.y += r.dy * r.v * dt;
+    const len = 140 + 160 * r.k, w = 10 + 18 * r.k;
+    if (!r.remote) for (const t of spellTargets()) if (!r.hit.has(t) && segDist(t.x, t.y, r.x - r.dx * len, r.y - r.dy * len, r.dx, r.dy, len) < t.r + w) {
+      r.hit.add(t); damage(t, 3 + 11 * r.k); burst(t.x, t.y, 40, BOWC, 800, 12, 0.5); boom(0.35);
+    }
+    cx.lineCap = 'round';
+    for (const [ww, c, al] of [[w * 2.4, BOWC, 0.3], [w, BOWC, 0.85], [w * 0.35, WHITE, 1]]) { cx.strokeStyle = rgba(c, al); cx.lineWidth = ww; cx.beginPath(); cx.moveTo(r.x - r.dx * len, r.y - r.dy * len); cx.lineTo(r.x, r.y); cx.stroke(); }
+    glow(r.x, r.y, w * 4, BOWC, 1);
+    spawn({ x: r.x - r.dx * len * Math.random(), y: r.y - r.dy * len * Math.random(), vx: rnd(-60, 60), vy: rnd(-60, 60), life: 0.35, size: rnd(5, 10), c: BOWC });
+    if (r.t > 2 || r.x < -400 || r.x > W + 400 || r.y < -400 || r.y > H + 400) arrows.splice(i, 1);
+  }
+
+  // --- two-hand holds ---
+  if (!blizzard.on && twoHold(active, 'rock', dt, 1, 'BLIZZARD', ICE) && need('blizzard') && spend(45)) blizzardStart();
+  if (!dome.on && twoHold(active, 'thumb', dt, 0.8, 'GUARDIAN DOME', DOMEC) && need('dome') && spend(40)) domeStart();
+  if (!clones.length && twoHold(active, 'three', dt, 1, 'SHADOW CLONES', CLONEC) && need('clones') && spend(40)) summonClones();
+
+  // --- Shadow Clones: three copies of you that copy your hand and shoot spirit bolts ---
+  const pose = active[0];
+  for (let i = clones.length - 1; i >= 0; i--) {
+    const cl = clones[i]; cl.t += dt;
+    if (cl.t > cl.life) { burst(cl.x, cl.y, 40, CLONEC, 500, 14, 0.6); clones.splice(i, 1); continue; }
+    const tx = W * (0.2 + 0.3 * cl.i), ty = H * 0.66 + Math.sin(cl.t * 2 + cl.i * 2) * 22;
+    cl.x = lerp(cl.x, tx, 1 - Math.pow(0.02, dt)); cl.y = lerp(cl.y, ty, 1 - Math.pow(0.02, dt));
+    const al = Math.min(1, cl.t / 0.3, (cl.life - cl.t) / 0.5);
+    glow(cl.x, cl.y, 120, CLONEC, 0.6 * al);
+    if (pose) { // it copies your hand, in shadow
+      const pc = pose.pc, sc = 0.85;
+      cx.lineCap = 'round'; cx.lineJoin = 'round';
+      for (const [w, c, aa] of [[pose.hs * 0.22, CLONEC, 0.35], [pose.hs * 0.07, mixc(CLONEC, WHITE, 0.4), 0.9]]) {
+        cx.strokeStyle = rgba(c, aa * al); cx.lineWidth = w;
+        for (const chain of BONES) { cx.beginPath(); chain.forEach((j, n) => { const q = pose.pts[j], X = cl.x + (q.x - pc.x) * sc, Y = cl.y + (q.y - pc.y) * sc; n ? cx.lineTo(X, Y) : cx.moveTo(X, Y); }); cx.stroke(); }
+      }
+    } else drawOrb(cl.x, cl.y, 40, CLONEC, cl.t * 3, al);
+    if (Math.random() < 0.5) spawn({ x: cl.x + rnd(-40, 40), y: cl.y + rnd(-40, 40), vx: rnd(-30, 30), vy: -rnd(60, 160), life: 0.6, size: rnd(10, 20), c: CLONEC, drag: 1 });
+    if ((cl.shootT -= dt) <= 0) {
+      cl.shootT = 0.5;
+      const tg = spellTargets().filter(t => !t.phased).sort((p, q) => dist(p, cl) - dist(q, cl)).slice(0, 3);
+      const t = tg[Math.floor(Math.random() * tg.length)];
+      if (t) { addBolt(cl.x, cl.y, t.x, t.y, mixc(CLONEC, WHITE, 0.3), 1.3, 0.12); burst(t.x, t.y, 14, CLONEC, 400, 8, 0.4); zap(); if (!cl.remote) damage(t, 1.6); }
+    }
+  }
+
+  // --- Blizzard: a storm that freezes small monsters and chips at everything ---
+  if (blizzard.on) {
+    blizzard.t += dt; frostK = Math.max(frostK, 0.8);
+    for (let i = 0; i < 10; i++) spawn({ x: rnd(-W * 0.3, W), y: rnd(-60, H * 0.7), vx: rnd(700, 1200), vy: rnd(250, 500), life: rnd(0.8, 1.4), size: rnd(4, 10), c: Math.random() < 0.5 ? WHITE : ICE, drag: 0.1 });
+    if ((blizzard.tickT -= dt) <= 0) {
+      blizzard.tickT = 0.5;
+      if (!blizzard.remote) for (const t of spellTargets()) { damage(t, 0.7); if (!(t.type && FOES[t.type].boss)) t.frozen = Math.max(t.frozen || 0, 0.8); }
+    }
+    if (blizzard.t > blizzard.len) { blizzard.on = false; callout('THE STORM PASSES', ICE); }
+  }
+
+  // --- Guardian Dome: nothing gets through, and it throws projectiles back at the boss ---
+  if (dome.on) {
+    dome.t += dt;
+    const R = Math.max(W, H) * 0.62, x = W / 2, y = H * 1.08, al = Math.min(1, dome.t / 0.25, (dome.len - dome.t) / 0.6);
+    cx.lineWidth = 6; cx.strokeStyle = rgba(DOMEC, 0.7 * al); cx.beginPath(); cx.arc(x, y, R, Math.PI, 2 * Math.PI); cx.stroke();
+    cx.lineWidth = 2; cx.strokeStyle = rgba(WHITE, 0.5 * al); cx.beginPath(); cx.arc(x, y, R * 0.97, Math.PI, 2 * Math.PI); cx.stroke();
+    for (let j = 1; j < 12; j++) { // hex ribs
+      const an = Math.PI + j * Math.PI / 12 + Math.sin(dome.t * 2) * 0.02;
+      cx.strokeStyle = rgba(DOMEC, 0.25 * al); cx.beginPath(); cx.moveTo(x + Math.cos(an) * R * 0.55, y + Math.sin(an) * R * 0.55); cx.lineTo(x + Math.cos(an) * R, y + Math.sin(an) * R); cx.stroke();
+    }
+    glow(x, y - R * 0.6, R * 0.8, DOMEC, 0.18 * al);
+    if (world.on && !netGuest()) for (const f of world.foes) if (isProj(f) && f.z < 0.45 && f.hp > 0) { // reflect!
+      f.hp = 0; const boss = world.foes.find(q => FOES[q.type].boss);
+      ring(f.x, f.y, DOMEC, 600, 8, 0.4); callout('REFLECT!', DOMEC);
+      if (boss) { addBolt(f.x, f.y, boss.x, boss.y, mixc(DOMEC, WHITE, 0.3), 1.6, 0.15); damage(boss, 2); }
+    }
+    if (dome.t > dome.len) { dome.on = false; burst(x, H * 0.7, 80, DOMEC, 900, 12, 0.6); }
+  }
+
+  // --- Black Hole (spell): drags monsters in, crushes them, then collapses ---
+  for (let i = holes.length - 1; i >= 0; i--) {
+    const h = holes[i]; h.t += dt;
+    const al = Math.min(1, h.t / 0.3), R = h.R * (0.6 + 0.4 * al);
+    for (let j = 0; j < 4; j++) { // spinning accretion disk
+      cx.save(); cx.translate(h.x, h.y); cx.rotate(h.t * (3 + j) * (j % 2 ? -1 : 1)); cx.scale(1, 0.42);
+      cx.strokeStyle = rgba(mixc(HOLEC, WHITE, j * 0.15), (0.7 - j * 0.12) * al); cx.lineWidth = 10 - j * 2;
+      cx.beginPath(); cx.arc(0, 0, R * (0.45 + j * 0.13), 0, 4.8); cx.stroke(); cx.restore();
+    }
+    glow(h.x, h.y, R * 1.3, HOLEC, 0.7 * al);
+    for (let j = 0; j < 6; j++) { const an = Math.random() * 6.283, d = R * rnd(1, 1.8); spawn({ x: h.x + Math.cos(an) * d, y: h.y + Math.sin(an) * d * 0.6, vx: (-Math.cos(an) - Math.sin(an) * 0.6) * d * 2, vy: (-Math.sin(an) * 0.6 + Math.cos(an) * 0.4) * d * 2, life: 0.45, size: rnd(4, 9), c: Math.random() < 0.3 ? WHITE : HOLEC }); }
+    if (!h.remote) for (const t of spellTargets()) {
+      if (dist(t, h) > R * 1.6 + t.r) continue;
+      const boss = t.type && FOES[t.type].boss;
+      damage(t, dt * (boss ? 2 : 3.5));
+      if (t.type && !boss && !isProj(t)) { // pull it toward the center
+        t.held = 0.15; const p = 1 - t.z, k = p * p, ln = (h.x - W / 2) / (W * 0.07 + k * W * 0.42);
+        t.lane += (clamp(ln, -0.95, 0.95) - t.lane) * Math.min(1, dt * 2.5);
+      }
+    }
+    if (h.t > h.len) { // collapse
+      ring(h.x, h.y, HOLEC, R * 10, 20, 0.6); ring(h.x, h.y, WHITE, R * 14, 6, 0.45); burst(h.x, h.y, 160, HOLEC, R * 8, 16, 0.8);
+      flash = Math.max(flash, 0.4); shake = Math.max(shake, 22); boom(1.1); impactT = Math.max(impactT, 0.08);
+      if (!h.remote) areaDamage(h.x, h.y, R * 1.6, 6);
+      holes.splice(i, 1);
+    }
   }
 }
 
@@ -2512,7 +2797,7 @@ function netTick(dt, active) {
   if (dragon.on) msg.dr = [q3(dragon.segs[0].x / W), q3(dragon.segs[0].y / H)];
   if (Object.keys(net.dmg).length) { msg.d = net.dmg; net.dmg = {}; }
   if (world.on && amHost()) msg.w = { wave: world.wave, hp: Math.round(world.hp * 10) / 10, mx: world.maxHp, over: world.over ? 1 : 0, ts: world.toSpawn, nt: q3(world.nextT), sp: q3(world.spawnT), bq: world.bossQueued ? 1 : 0,
-    f: world.foes.map(f => [f.id, f.type, q3(f.z), q3(f.lane), Math.round(f.hp * 10) / 10, Math.round(f.max * 10) / 10, Math.round((f.frozen || 0) * 10) / 10, f.elite ? 1 : 0, f.phased ? 1 : 0]) };
+    f: world.foes.map(f => [f.id, f.type, q3(f.z), q3(f.lane), Math.round(f.hp * 10) / 10, Math.round(f.max * 10) / 10, Math.round((f.frozen || 0) * 10) / 10, f.elite ? 1 : 0, (f.phased ? 1 : 0) | (f.warded ? 2 : 0) | (f.rage ? 4 : 0) | (f.stun > 0 ? 8 : 0), f.ult ? q3(f.ult.t / f.ult.len) : 0]) };
   else if (amHost()) msg.w = { off: 1 };
   netSend('p', msg);
 }
@@ -2535,7 +2820,7 @@ function onNet(ev, m) {
     });
     if (m.d && amHost() && world.on) for (const [id, amt] of Object.entries(m.d)) { // their hits land on the monsters I run
       const f = world.foes.find(q => q.id === id);
-      if (f && !f.phased) { f.hp -= amt; f.hit = 1; duoCheck(f, 'guestHitT'); }
+      if (f && !f.phased && !f.warded) { f.hp -= amt; f.hit = 1; if (f.ult) f.ult.dmg += amt; duoCheck(f, 'guestHitT'); }
     }
     if (m.w && m.H && !amHost()) applyWorld(m.w);
   } else if (ev === 'k') { // the host says a monster died
@@ -2550,17 +2835,17 @@ function onNet(ev, m) {
 function applyWorld(w) {
   if (w.off) { if (world.on) { world.on = false; world.foes.length = 0; $('#quests').style.display = 'none'; $('#bWorld').classList.add('off'); toast('👥 The host left Monster World'); } return; }
   if (!world.on) { startWorld(); $('#bWorld').classList.remove('off'); }
-  if (w.wave !== world.wave && w.wave > 0) { const boss = w.wave % 5 === 0; callout(boss ? 'BOSS: ABYSS EYE' : 'WAVE ' + w.wave, boss ? [255, 70, 90] : [255, 200, 90], true); world.hitThisWave = false; questEvent('wave', w.wave); }
+  if (w.wave !== world.wave && w.wave > 0) { const boss = w.wave % 5 === 0; callout(boss ? 'BOSS: ' + FOES[bossFor(w.wave)].name : 'WAVE ' + w.wave, boss ? [255, 70, 90] : [255, 200, 90], true); world.hitThisWave = false; questEvent('wave', w.wave); }
   if (world.over && !w.over) { world.over = false; world.runCoins = 0; world.overT = 0; world.shopShown = false; if (shop.open) { shop.open = false; $('#shop').style.display = 'none'; } callout('FIGHT!', [255, 200, 90], true); }
   if (!world.over && w.over) { world.over = true; world.overT = 0; callout('DEFEATED', [255, 60, 60], true); }
   world.over = !!w.over;
   world.wave = w.wave; world.hp = w.hp; world.maxHp = w.mx; world.toSpawn = w.ts; world.nextT = w.nt; world.spawnT = w.sp; world.bossQueued = !!w.bq;
   const seen = new Set();
-  for (const [id, type, z, lane, hp, max, fr, el, ph] of w.f) {
+  for (const [id, type, z, lane, hp, max, fr, el, ph, uk] of w.f) {
     seen.add(id);
     let f = world.foes.find(q => q.id === id);
     if (!f) { f = { id, type, z, lane, hp, max, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10, elite: !!el }; world.foes.push(f); }
-    f.tz = z; f.tl = lane; f.max = max; f.hp = Math.min(f.hp, hp); f.frozen = fr; f.elite = !!el; f.phased = !!ph;
+    f.tz = z; f.tl = lane; f.max = max; f.hp = Math.min(f.hp, hp); f.frozen = fr; f.elite = !!el; f.phased = !!(ph & 1); f.warded = !!(ph & 2); f.rage = !!(ph & 4); f.stun = ph & 8 ? 1 : 0; f.ultK = uk || 0;
   }
   for (let i = world.foes.length - 1; i >= 0; i--) if (!seen.has(world.foes[i].id)) world.foes.splice(i, 1);
 }
@@ -2601,6 +2886,10 @@ function replayFx(k, a, p) {
   else if (k === 'spell') castSpell(a.id, a.pts.map(([x, y]) => ({ x: X(x), y: Y(y) })), { hs: S(a.hs), hs0: S(a.hs) });
   else if (k === 'duo') duoFx(X(a[0]), Y(a[1]));
   else if (k === 'dragon') callout('FIRE DRAGON!', [255, 140, 40]);
+  else if (k === 'arrow') fireArrow(X(a[0]), Y(a[1]), a[2], a[3], a[4]);
+  else if (k === 'clones') summonClones();
+  else if (k === 'blizz') blizzardStart();
+  else if (k === 'dome') domeStart();
 }
 
 // draw the other players: their hands, their powers, their name
@@ -2799,7 +3088,7 @@ function frame(now) {
   }
 
   // monsters, far ones first
-  if (world.on) { cx = main; [...world.foes].sort((p, q) => q.z - p.z).forEach(f => { if (f.elite) glow(f.x, f.y, f.r * 2.4, GOLD, 0.55 + 0.25 * Math.sin(f.t * 6)); drawFoe(f); drawIce(f); }); }
+  if (world.on) { cx = main; [...world.foes].sort((p, q) => q.z - p.z).forEach(f => { if (f.elite) glow(f.x, f.y, f.r * 2.4, GOLD, 0.55 + 0.25 * Math.sin(f.t * 6)); drawFoe(f); drawIce(f); if (FOES[f.type].boss) drawBossFx(f); }); }
 
   // ===== effects layer (added on top, then bloomed) =====
   cx = fx;
@@ -2818,6 +3107,7 @@ function frame(now) {
   updateCombos(active, dt);
   updateTwin(active, dt);
   updateSorcery(active, dt);
+  updateMorePowers(active, dt);
   const acts = active.map(h => updateHand(h, dt, now)); // may draw charge glows
   act = Math.max(0, ...acts, twin.on ? 0.7 + twin.charge * 0.1 : 0, limit.on ? 0.8 : 0, zone.on ? 0.6 : 0);
   for (const h of active) {
@@ -3215,7 +3505,7 @@ addEventListener('keydown', e => {
   const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world', q: 'sorcery', k: 'camera', b: 'shop', p: 'net' }[e.key.toLowerCase()];
   if (m && $('#hud').style.display === 'block') actions[m]();
 });
-if (TEST) { window.__start = start; window.__dbg = { startWorld, giveXP, doRebirth, FOES, spawnFoe, killFoe, finishInk, damage, net, netJoin, amHost, coop, MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
+if (TEST) { window.__start = start; window.__dbg = { bow, arrows, clones, blizzard, dome, holes, spellTargets, castSpell, startWorld, giveXP, doRebirth, FOES, spawnFoe, killFoe, finishInk, damage, net, netJoin, amHost, coop, MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
 </script>
 </body>
 </html>
