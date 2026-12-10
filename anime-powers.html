@@ -67,6 +67,7 @@
   #book i::after { content: ' mana'; }
   #book.hidden { display: none; }
   #book .sp.locked { opacity: .45; } #book .sp.locked b::after { content: ' 🔒'; font-size: 11px; }
+  #lvl { display: block; font: 700 12px system-ui, sans-serif; color: #9effd0; margin-top: 2px; letter-spacing: .5px; }
   #coins { display: block; margin-top: 4px; font: italic 900 18px Impact, "Arial Black", sans-serif; color: #ffd34d; text-shadow: 0 0 10px rgba(255,190,40,.7), 0 2px 0 #000; }
   #quests { position: absolute; top: 64px; left: 14px; display: none; background: rgba(8,4,20,.55); border: 1px solid rgba(255,211,77,.25);
     border-radius: 12px; padding: 6px 10px; font-size: 12px; line-height: 1.6; max-width: 260px; }
@@ -91,6 +92,10 @@
     background: linear-gradient(180deg, #ffe27a, #ffb52e); white-space: nowrap; }
   #shop button:disabled { background: rgba(255,255,255,.12); color: #8a83ab; cursor: default; }
   #shop .card.own button:disabled { color: #7dffaa; }
+  #shop .rb { display: flex; align-items: center; gap: 14px; justify-content: space-between; background: linear-gradient(90deg, rgba(255,211,77,.12), rgba(255,120,220,.12));
+    border: 1px solid rgba(255,211,77,.35); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; font-size: 14px; }
+  #shop .rb b { color: #ffd34d; } #shop .rb small { color: #c9b8e6; }
+  #shop .rb button { font-size: 15px; padding: 10px 18px; } #shop .rb button.warn { background: linear-gradient(180deg, #ff8a8a, #ff3a5a); color: #fff; }
   #shop .starts { margin-top: 14px; font-size: 14px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   #shop .starts button { background: rgba(255,255,255,.12); color: #fff; padding: 5px 12px; }
   #shop .starts button.sel { background: linear-gradient(180deg, #ffe27a, #ffb52e); color: #241500; }
@@ -137,7 +142,7 @@
 
 <div id="hud">
   <div id="title">⚡ ANIME POWERS</div>
-  <div id="power">POWER LEVEL<span id="pl">1,000</span><em id="rank">ROOKIE</em><b id="coins">🪙 0</b></div>
+  <div id="power">POWER LEVEL<span id="pl">1,000</span><em id="rank">ROOKIE</em><b id="coins">🪙 0</b><small id="lvl"></small></div>
   <div id="quests"></div>
   <div id="modes"></div>
   <div id="recDot">● REC</div>
@@ -170,7 +175,8 @@
     <h4>MODES</h4>
     🌍 <b>Monster World</b>: stop the monsters before they reach you • 🎯 <b>Training</b><br>
     🔮 <b>Sorcery</b>: draw glyphs in the air with your finger to cast spells<br>
-    🔋 <b>Mana</b>: every power uses some. Run out and you're exhausted until it refills. Rest to refill faster<br>
+    🔋 <b>Mana</b>: unlimited in free play. In Monster World every power uses some: run out and you're exhausted until it refills<br>
+    ⭐ <b>Progress</b>: kill monsters for XP and levels. Reach far enough to <b>REBIRTH</b> for permanent bonuses<br>
     👥 <b>Multiplayer</b>: make a room, send your friend the link, fight together. Hit the same monster at once: <b>DUO STRIKE</b><br>
     🛒 <b>Shop</b>: earn 🪙 in Monster World. Buy upgrades and new powers. Finish 📜 quests for bonus coins
   </div>
@@ -1126,10 +1132,11 @@ function spawnTarget() {
     big, rot: rnd(0, 6), vx: rnd(-50, 50), vy: rnd(-30, 30), t: 0, hit: 0, queue: [], c: big ? GOLD : [120, 230, 255] });
 }
 function damage(t, amt) {
-  if (COSMETIC) return;
+  if (COSMETIC || t.phased) return; // a fading wraith can't be hit
+  if (t.type && FOES[t.type].armor) amt *= FOES[t.type].armor; // armor halves it
   if (t.type && world.on) { // monsters: your upgrades apply
     amt *= dmgMul();
-    if (Math.random() < 0.05 * lvl('crit')) { amt *= 3; if (amt > 1.5 && !(t.critT > 0)) { t.critT = 0.4; pops.push({ x: t.x + rnd(-20, 20), y: t.y - t.r, text: 'CRIT!', t: 0, c: [255, 90, 60] }); } }
+    if (Math.random() < 0.05 * lvl('crit') + 0.05 * perk('edge')) { amt *= 3; if (amt > 1.5 && !(t.critT > 0)) { t.critT = 0.4; pops.push({ x: t.x + rnd(-20, 20), y: t.y - t.r, text: 'CRIT!', t: 0, c: [255, 90, 60] }); } }
   }
   if (t.type && world.on && netGuest()) { net.dmg[t.id] = Math.round(((net.dmg[t.id] || 0) + amt) * 100) / 100; } // the host applies it
   else if (t.type && world.on && coop()) duoCheck(t, 'hostHitT');
@@ -1208,13 +1215,13 @@ function hitCheck(t, active, dt) {
 // ---------- SORCERY: draw glyphs in the air with your finger to cast spells ----------
 const INK = [130, 230, 255];
 const SPELLS = {
-  nova:    { name: 'ARCANE NOVA', cost: 25, c: [160, 110, 255], sides: 0 },
-  meteor:  { name: 'METEOR FALL', cost: 35, c: [255, 130, 40], sides: 3 },
-  frost:   { name: 'FROST PRISON', cost: 30, c: ICE, sides: 4 },
-  thunder: { name: 'THUNDER JUDGMENT', cost: 30, c: [255, 235, 100], sides: 6 },
-  slash:   { name: 'CRESCENT SLASH', cost: 15, c: [120, 255, 210], sides: 2 },
-  heal:    { name: 'SACRED HEAL', cost: 40, c: [140, 255, 150], sides: 8 },
-  star:    { name: 'CELESTIAL JUDGMENT', cost: 70, c: GOLD, sides: 5 },
+  nova:    { icon: '🔮', name: 'ARCANE NOVA', cost: 25, c: [160, 110, 255], sides: 0 },
+  meteor:  { icon: '☄️', name: 'METEOR FALL', cost: 35, c: [255, 130, 40], sides: 3 },
+  frost:   { icon: '❄️', name: 'FROST PRISON', cost: 30, c: ICE, sides: 4 },
+  thunder: { icon: '⚡', name: 'THUNDER JUDGMENT', cost: 30, c: [255, 235, 100], sides: 6 },
+  slash:   { icon: '🌙', name: 'CRESCENT SLASH', cost: 15, c: [120, 255, 210], sides: 2 },
+  heal:    { icon: '💚', name: 'SACRED HEAL', cost: 40, c: [140, 255, 150], sides: 8 },
+  star:    { icon: '🌟', name: 'CELESTIAL JUDGMENT', cost: 70, c: GOLD, sides: 5 },
 };
 const sorc = { on: false, glyphs: [], circles: [], slashes: [] };
 
@@ -1225,12 +1232,12 @@ const INF = TEST && new URLSearchParams(location.search).has('inf'); // test hoo
 const MP = { v: 100 + 20 * (JSON.parse(localStorage.getItem('ap_save') || '{}').up?.mana || 0), ex: false, idle: 9, flash: 0, used: 0 };
 const EX_BACK = 0.35;
 function spend(n) { // one-shot cost: true if you could afford it
-  if (INF) return true;
+  if (INF || !world.on) return true; // outside Monster World: unlimited
   if (MP.ex || MP.v < n) { noMana(); return false; }
   MP.v -= n; MP.used += n; return true;
 }
 function drain(n) { // continuous cost, a little every frame
-  if (INF || MP.ex) return;
+  if (INF || MP.ex || !world.on) return;
   MP.v -= n; MP.used += n;
   if (MP.v <= 0) {
     MP.v = 0; MP.ex = true; MP.flash = 1.5;
@@ -1239,6 +1246,7 @@ function drain(n) { // continuous cost, a little every frame
 }
 function noMana() { MP.flash = 1; callout('NOT ENOUGH MANA', [120, 140, 255]); }
 function updateMana(dt) {
+  if (!world.on) { MP.v = manaMax(); MP.ex = false; MP.used = 0; return; } // free play: infinite mana
   if (MP.used > 0) MP.idle = 0; else MP.idle += dt;
   MP.used = 0;
   const R = 14 + 2.5 * lvl('mana'), resting = MP.idle > 0.4 || MP.ex;
@@ -1319,8 +1327,22 @@ function corners(pts) {
   }
   return out.length;
 }
-// what did you draw? { id, score } or null
+// what did you draw? Also tries the stroke with its ends trimmed: the first and last few % are often
+// a little hook from starting or stopping, which can turn a clean V into a "fizzle".
 function recognize(pts, raw = false) {
+  const r0 = recognize1(pts, raw);
+  if (raw || pts.length < 14) return r0;
+  const L = pathLen(pts); let best = r0;
+  for (const cut of [0.06, 0.1]) {
+    let a = 0, b = pts.length - 1, d = 0;
+    while (a < b && d < L * cut) { d += dist(pts[a], pts[a + 1]); a++; }
+    d = 0; while (b > a && d < L * cut) { d += dist(pts[b], pts[b - 1]); b--; }
+    const r = recognize1(pts.slice(a, b + 1));
+    if (r && (!best || r.score > best.score + 0.04)) best = r; // a trimmed match has to be clearly better
+  }
+  return best;
+}
+function recognize1(pts, raw = false) {
   if (pts.length < 6) return null;
   const L = pathLen(pts), a = pts[0], z = pts[pts.length - 1], b = bbox(pts), diag = Math.hypot(b.w, b.h);
   if (L < 1) return null;
@@ -1349,20 +1371,27 @@ function recognize(pts, raw = false) {
 const spellTargets = () => [...(world.on ? world.foes : []), ...(train.on ? train.targets : [])];
 function magicCircle(x, y, r, c, sides) { sorc.circles.push({ x, y, r, c, sides, t: 0, life: 1.3, spin: Math.random() * 6 }); }
 
+// The pen: once you're drawing, the stroke keeps going as long as your index finger is out, even if
+// the gesture flickers for a moment (a middle finger twitching used to cut the glyph in half).
+// It ends when you open your hand (fast) or curl the index finger in (a bit slower, to forgive wobble).
 function inkUpdate(st, dt) {
-  if (st.g !== 'point') {
-    st.inkLock = false;
-    if (st.ink && (st.inkOff = (st.inkOff || 0) + dt) > 0.12) finishInk(st); // finger down = cast
+  const pen = st.g === 'point' || (st.ink && st.ext?.[0] && st.g !== 'palm' && st.g !== 'fist');
+  if (!pen) {
+    if (st.g !== 'point') st.inkLock = false;
+    if (st.ink && (st.inkOff = (st.inkOff || 0) + dt) > (st.g === 'palm' ? 0.12 : 0.18)) finishInk(st); // finger down = cast
     return;
   }
   st.inkOff = 0;
   if (st.inkLock) return; // cast by holding still: relax your hand to draw the next glyph
-  const tip = st.fpts[8];
+  // extra-smooth pen point on top of the joint filter: steady lines, still keeps up with fast strokes
+  if (!st.ink || !st.penF) st.penF = [new OneEuro(1.0, 0.008), new OneEuro(1.0, 0.008)];
+  const dtp = Math.max(0.005, dt), tip = { x: st.penF[0].f(st.fpts[8].x, dtp), y: st.penF[1].f(st.fpts[8].y, dtp) };
+  st.penTip = tip;
   if (!st.ink) st.ink = { pts: [{ x: tip.x, y: tip.y }], t: 0, still: 0, len: 0, guess: null, gT: 0 };
   const k = st.ink; k.t += dt;
   const lp = k.pts[k.pts.length - 1], d = dist(lp, tip);
   if (d > 3) { k.pts.push({ x: tip.x, y: tip.y }); k.len += d; k.still = 0; } else k.still += dt;
-  if (Math.random() < 0.7) spawn({ x: st.pts[8].x, y: st.pts[8].y, vx: rnd(-50, 50), vy: rnd(-50, 50), life: 0.45, size: rnd(4, 9), c: Math.random() < 0.3 ? WHITE : INK });
+  if (Math.random() < 0.7) spawn({ x: tip.x, y: tip.y, vx: rnd(-50, 50), vy: rnd(-50, 50), life: 0.45, size: rnd(4, 9), c: Math.random() < 0.3 ? WHITE : INK });
   if ((k.gT -= dt) <= 0) { k.gT = 0.2; k.guess = k.len > st.hs0 * 1.2 ? recognize(k.pts) : null; }
   if (k.still > 0.55) {
     if (k.len < st.hs0 * 1.2) { k.pts = [{ x: tip.x, y: tip.y }]; k.len = 0; k.t = 0; k.still = 0; } // just resting: start fresh here
@@ -1443,6 +1472,9 @@ function castSpell(id, pts, st) {
 function updateSorcery(active, dt) {
   if (sorc.on) for (const h of active) inkUpdate(h, dt);
   else for (const h of active) { h.ink = null; h.inkLock = false; }
+  // hand left the camera mid-glyph: cast what you drew instead of throwing it away
+  const now = performance.now();
+  for (const h of hands.values()) if (h.ink && !active.includes(h) && now - h.seen > 300) { if (sorc.on) finishInk(h); else h.ink = null; }
   // crescent slashes fly along the line you drew
   for (let i = sorc.slashes.length - 1; i >= 0; i--) {
     const s = sorc.slashes[i]; s.t += dt; s.x += s.dx * s.v * dt; s.y += s.dy * s.v * dt;
@@ -1456,12 +1488,19 @@ function drawSorcery(active, dt, now) {
   cx.lineCap = 'round'; cx.lineJoin = 'round';
   for (const h of active) {
     if (!h.ink) continue;
-    const pts = [...h.ink.pts, { x: h.pts[8].x, y: h.pts[8].y }];
+    const tp = h.penTip || h.pts[8], pts = [...h.ink.pts, { x: tp.x, y: tp.y }];
+    const gs = h.ink.guess && SPELLS[h.ink.guess.id];
+    if (gs) { // faint preview: what the spell book thinks you're drawing
+      const b = bbox(h.ink.pts);
+      cx.save(); cx.globalAlpha = 0.35; cx.font = `900 ${Math.round(clamp(Math.max(b.w, b.h) * 0.35, 22, 64))}px system-ui, sans-serif`;
+      cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = rgba(gs.c, 1); cx.shadowColor = rgba(gs.c, 1); cx.shadowBlur = 18;
+      cx.fillText(gs.icon || '✦', b.x0 + b.w / 2, b.y0 + b.h / 2); cx.restore();
+    }
     for (const [w, c, a] of [[20, INK, 0.22], [8, INK, 0.8], [2.5, WHITE, 0.95]]) { inkPath(pts); cx.strokeStyle = rgba(c, a); cx.lineWidth = w; cx.stroke(); }
-    glow(h.pts[8].x, h.pts[8].y, h.hs * 0.5, INK, 1);
+    glow(tp.x, tp.y, h.hs * 0.5, INK, 1);
     if (h.ink.still > 0.1 && h.ink.len > h.hs0 * 1.2) { // "about to cast" ring at your fingertip
       cx.strokeStyle = rgba(WHITE, 0.9); cx.lineWidth = 3;
-      cx.beginPath(); cx.arc(h.pts[8].x, h.pts[8].y, h.hs * 0.45, -Math.PI / 2, -Math.PI / 2 + clamp(h.ink.still / 0.55, 0, 1) * 6.283); cx.stroke();
+      cx.beginPath(); cx.arc(tp.x, tp.y, h.hs * 0.45, -Math.PI / 2, -Math.PI / 2 + clamp(h.ink.still / 0.55, 0, 1) * 6.283); cx.stroke();
     }
   }
   for (let i = sorc.glyphs.length - 1; i >= 0; i--) { // the finished glyph flares, then burns away
@@ -1512,6 +1551,10 @@ function drawIce(t) { // a block of ice around a frozen target
   g.restore();
 }
 function drawManaBar() {
+  if (!world.on) { // free play: infinite
+    const g = main; g.font = '700 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = 'rgba(207,233,255,.75)';
+    g.fillText('🔋 MANA ∞  (costs mana only in 🌍 Monster World)', W / 2, 62); return;
+  }
   const g = main, bw = Math.min(300, W * 0.42), bx = W / 2 - bw / 2, by = world.on ? 86 : 52;
   g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(bx - 3, by - 3, bw + 6, 14, 7); g.fill();
   const gr = g.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#5b7cff'); gr.addColorStop(1, '#7ff0ff');
@@ -1532,6 +1575,8 @@ const UPG = [
   { id: 'mana', icon: '🔮', name: 'Mana', desc: '+20 max mana, refills faster', max: 8, base: 80, grow: 1.45 },
   { id: 'aegis', icon: '🛡️', name: 'Aegis', desc: 'Barrier lasts 25% longer', max: 6, base: 80, grow: 1.5 },
   { id: 'greed', icon: '🪙', name: 'Greed', desc: '+20% coins', max: 10, base: 100, grow: 1.5 },
+  { id: 'xpup', icon: '📈', name: 'Wisdom', desc: '+20% XP', max: 10, base: 90, grow: 1.45 },
+  { id: 'combo', icon: '🔥', name: 'Combo Keeper', desc: 'Combos last +0.5s longer', max: 6, base: 70, grow: 1.5 },
 ];
 const BUY = [
   { id: 'dragon', icon: '🐉', name: 'Fire Dragon', how: 'hold ✌️', cost: 250 },
@@ -1559,14 +1604,60 @@ const QUESTS = [
   { k: 'nohit', n: 1, txt: 'Clear a wave without getting hit', r: 80 },
   { k: 'block', n: 5, txt: 'Block 5 hits with your barrier', r: 70 },
   { k: 'frozen', n: 8, txt: 'Defeat 8 frozen monsters', r: 110 },
+  { k: 'kill_knight', n: 3, txt: 'Break 3 knights', r: 110 },
+  { k: 'kill_wraith', n: 5, txt: 'Banish 5 wraiths', r: 100 },
+  { k: 'kill_bomber', n: 4, txt: 'Pop 4 bombers before they reach you', r: 90 },
+  { k: 'kill_imp', n: 4, txt: 'Catch 4 imps', r: 90 },
+  { k: 'kill_jelly', n: 3, txt: 'Split 3 King Jellies', r: 90 },
 ];
 const save = Object.assign({ coins: 0, up: {}, own: {}, quests: [], qDone: 0, earned: 0 }, JSON.parse(localStorage.getItem('ap_save') || '{}'));
 const saveGame = () => { try { localStorage.setItem('ap_save', JSON.stringify(save)); } catch {} };
 const lvl = id => save.up[id] || 0;
 const upCost = u => Math.round(u.base * Math.pow(u.grow, lvl(u.id)));
-const dmgMul = () => 1 + 0.15 * lvl('dmg');
-const manaMax = () => 100 + 20 * lvl('mana');
-const coinMul = () => 1 + 0.2 * lvl('greed');
+const dmgMul = () => (1 + 0.15 * lvl('dmg')) * (1 + 0.02 * ((save.level || 1) - 1)) * (1 + 0.1 * (save.rebirths || 0)); // upgrades x hero level x rebirths
+const manaMax = () => 100 + 20 * lvl('mana') + 40 * perk('heart');
+const coinMul = () => (1 + 0.2 * lvl('greed')) * (1 + 0.5 * (save.rebirths || 0));
+const perk = id => (save.perks || {})[id] || 0;
+
+// ---- hero level: XP from every kill. Each level = +2% damage and a coin reward ----
+const xpNeed = L => Math.round(120 * Math.pow(1.22, L - 1));
+function giveXP(n) {
+  if (!world.on) return;
+  save.level ||= 1; save.xp = (save.xp || 0) + n * (1 + 0.2 * lvl('xpup')) * (1 + 0.1 * (save.rebirths || 0));
+  while (save.xp >= xpNeed(save.level)) {
+    save.xp -= xpNeed(save.level); save.level++;
+    const L = save.level; callout('LEVEL UP! LV ' + L, [120, 255, 200], true); chime();
+    giveCoins(20 * L * coinMul(), W / 2, H * 0.32);
+    if (L % 5 === 0) { giveCoins(150 * L * coinMul(), W / 2, H * 0.36); toast('🎁 Level ' + L + ' treasure chest!'); }
+  }
+  saveGame();
+}
+
+// ---- REBIRTH: reset your progress for permanent stars and bonuses ----
+const rbReq = () => 10 + 5 * (save.rebirths || 0); // wave you must reach this life
+const rbGain = () => 1 + Math.floor(Math.max(0, (save.lifeBest || 0) - rbReq()) / 5) + Math.floor((save.level || 1) / 10);
+const PERKS = [
+  { id: 'head', icon: '💰', name: 'Head Start', desc: 'Start each life with +300 🪙', max: 5, cost: 1 },
+  { id: 'heart', icon: '💙', name: 'Mana Heart', desc: '+40 max mana', max: 5, cost: 1 },
+  { id: 'edge', icon: '🗡️', name: 'Assassin', desc: '+5% crit chance', max: 4, cost: 1 },
+  { id: 'gold', icon: '✨', name: 'Golden Touch', desc: '+4% golden monsters', max: 4, cost: 1 },
+  { id: 'wind', icon: '🌬️', name: 'Second Wind', desc: 'Once a run: get back up at 50% HP', max: 1, cost: 2 },
+  { id: 'keep', icon: '🧠', name: 'Soul Memory', desc: 'Keep your bought powers when you rebirth', max: 1, cost: 3 },
+];
+function doRebirth() {
+  const gain = rbGain();
+  save.rebirths = (save.rebirths || 0) + 1; save.stars = (save.stars || 0) + gain;
+  save.coins = 300 * perk('head'); save.up = {}; if (!perk('keep')) save.own = {};
+  save.level = 1; save.xp = 0; save.lifeBest = 0; world.startAt = 1;
+  coinShown = save.coins; saveGame();
+  const x = W / 2, y = H / 2, M = Math.max(W, H);
+  novas.push({ x, y, t: 0, max: 2.2, k: 1, c: GOLD, c2: [255, 120, 220] });
+  [GOLD, WHITE, [255, 120, 220], GOLD].forEach((c, i) => ring(x, y, c, M * (1.2 + i * 0.3), 30 - i * 5, 0.8 + i * 0.15));
+  burst(x, y, 400, GOLD, M * 1.3, 22, 1.4); flash = 1; shake = 40; impactT = 0.2; boom(2);
+  callout('REBIRTH ★' + save.rebirths + '!', GOLD, true);
+  toast(`🌟 Reborn! +${gain} ★ • now ×${(1 + 0.5 * save.rebirths).toFixed(1)} coins, +${save.rebirths * 10}% damage`);
+  if (world.on && !netGuest()) startWorld();
+}
 // in Monster World, bought powers only. Free play outside it keeps everything unlocked.
 const has = id => !world.on || !!save.own[id];
 const lastNeed = {};
@@ -1599,6 +1690,9 @@ function updateCoins(dt) { // coins pop out, then zip to the counter (top right)
   coinShown = Math.min(coinShown, save.coins);
   const el = $('#coins'), t = '🪙 ' + Math.floor(coinShown).toLocaleString();
   if (el.textContent !== t) el.textContent = t;
+  const L = save.level || 1, k = Math.min(1, (save.xp || 0) / xpNeed(L)), bar = '▰'.repeat(Math.round(k * 8)) + '▱'.repeat(8 - Math.round(k * 8));
+  const lt = `LV ${L} ${bar}${save.rebirths ? '  ★' + save.rebirths : ''}`, le = $('#lvl');
+  if (le.textContent !== lt) le.textContent = lt;
 }
 
 function newQuest() {
@@ -1641,18 +1735,34 @@ function renderShop() {
     return `<div class="card ${own ? 'own' : ''}"><div class="ic">${b.icon}</div><div class="tx"><b>${b.name}</b><br><small>${b.how}</small></div>
       <button data-buy="${b.id}" ${own || save.coins < b.cost ? 'disabled' : ''}>${own ? '✓ OWNED' : '🪙 ' + b.cost.toLocaleString()}</button></div>`;
   }).join('');
-  const starts = [1]; for (let w = 5; w <= world.best - 1; w += 5) starts.push(w);
+  const starts = [1]; for (let w = 5; w <= (save.lifeBest || 0) - 1; w += 5) starts.push(w);
   const pick = world.over || world.wave === 0 ? `<div class="starts">Start at wave: ${starts.map(w => `<button data-start="${w}" class="${(world.startAt || 1) === w ? 'sel' : ''}">${w}</button>`).join('')} <small>(later waves drop more coins)</small></div>` : '';
   el.innerHTML = `<div class="box">
     <div class="top"><h2>🛒 SHOP</h2><div class="bal">🪙 ${save.coins.toLocaleString()}</div></div>
     <h3>UPGRADES <small>(work everywhere)</small></h3><div class="grid">${up}</div>
     <h3>POWERS <small>(Monster World starts you with the basics: buy the rest)</small></h3><div class="grid">${pw}</div>
     ${pick}
+    ${rebirthHTML()}
     <button class="go" data-close="1">${world.over ? '⚔️ FIGHT AGAIN' : '▶ BACK TO THE FIGHT'}</button>
   </div>`;
 }
 function updateBook() { document.querySelectorAll('#book [data-sp]').forEach(e => e.classList.toggle('locked', !has('sp_' + e.dataset.sp))); }
+let rbConfirm = false;
+function rebirthHTML() {
+  const R = save.rebirths || 0, ready = (save.lifeBest || 0) >= rbReq();
+  const perks = PERKS.map(pk => {
+    const L = perk(pk.id), maxed = L >= pk.max;
+    return `<div class="card ${maxed ? 'own' : ''}"><div class="ic">${pk.icon}</div><div class="tx"><b>${pk.name}</b> <em>${pk.max > 1 ? `Lv ${L}/${pk.max}` : ''}</em><br><small>${pk.desc}</small></div>
+      <button data-perk="${pk.id}" ${maxed || (save.stars || 0) < pk.cost ? 'disabled' : ''}>${maxed ? '✓' : '★ ' + pk.cost}</button></div>`;
+  }).join('');
+  return `<h3>🌟 REBIRTH <small>Start over (coins, upgrades, level${perk('keep') ? '' : ', powers'}) for ★ stars and permanent bonuses</small></h3>
+    <div class="rb"><div>Rebirths <b>${R}</b> • now <b>×${(1 + 0.5 * R).toFixed(1)}</b> coins, <b>+${R * 10}%</b> damage • ★ stars: <b>${save.stars || 0}</b><br>
+      <small>${ready ? `Ready! You'd get <b>+${rbGain()} ★</b> (more for reaching later waves and higher levels)` : `Reach <b>wave ${rbReq()}</b> this life to rebirth (best so far: ${save.lifeBest || 0})`}</small></div>
+      <button data-rb="1" class="${rbConfirm ? 'warn' : ''}" ${ready ? '' : 'disabled'}>${rbConfirm ? 'Sure? Click again' : '🌟 REBIRTH'}</button></div>
+    <div class="grid">${perks}</div>`;
+}
 function openShop(on = !shop.open) {
+  rbConfirm = false;
   updateBook();
   shop.open = on; $('#shop').style.display = on ? 'flex' : 'none';
   if (on) renderShop();
@@ -1666,6 +1776,12 @@ function shopClick(e) {
   } else if (b.dataset.buy) {
     const p = BUY.find(q => q.id === b.dataset.buy);
     if (save.coins >= p.cost && !save.own[p.id]) { save.coins -= p.cost; save.own[p.id] = true; coinShown = save.coins; chime(); boom(0.4); saveGame(); toast('Unlocked ' + p.name + '! ' + p.how); }
+  } else if (b.dataset.perk) {
+    const pk = PERKS.find(q => q.id === b.dataset.perk);
+    if ((save.stars || 0) >= pk.cost && perk(pk.id) < pk.max) { save.stars -= pk.cost; save.perks ||= {}; save.perks[pk.id] = perk(pk.id) + 1; chime(); saveGame(); }
+  } else if (b.dataset.rb) {
+    if (!rbConfirm) { rbConfirm = true; renderShop(); return; }
+    rbConfirm = false; doRebirth();
   } else if (b.dataset.start) world.startAt = +b.dataset.start;
   else if (b.dataset.close) return openShop(false);
   renderShop(); updateBook();
@@ -1676,8 +1792,17 @@ const FOES = {
   slime: { coins: 4, hp: 2, speed: 0.075, r: 60, fly: 0, dmg: 10, pts: 100, c: [90, 230, 140] },
   bat: { coins: 5, hp: 1, speed: 0.12, r: 46, fly: 1, dmg: 6, pts: 120, c: [190, 110, 255] },
   golem: { coins: 12, hp: 7, speed: 0.045, r: 88, fly: 0, dmg: 22, pts: 300, c: [165, 140, 115] },
-  boss: { coins: 120, hp: 60, speed: 0.06, r: 170, fly: 0.9, dmg: 30, pts: 3000, c: [255, 70, 90] },
-  orb: { coins: 0, hp: 0.5, speed: 0.36, r: 34, fly: 0.5, dmg: 9, pts: 20, c: [255, 130, 40] },
+  jelly: { coins: 9, hp: 5, speed: 0.06, r: 80, fly: 0, dmg: 14, pts: 220, c: [220, 90, 255] },
+  wraith: { coins: 8, hp: 3, speed: 0.095, r: 54, fly: 0.7, dmg: 12, pts: 200, c: [170, 230, 255] },
+  imp: { coins: 9, hp: 3, speed: 0.07, r: 44, fly: 0.45, dmg: 8, pts: 220, c: [255, 110, 60] },
+  knight: { coins: 14, hp: 9, speed: 0.045, r: 74, fly: 0, dmg: 20, pts: 350, c: [150, 170, 200], armor: 0.5 },
+  bomber: { coins: 7, hp: 1.5, speed: 0.15, r: 50, fly: 0, dmg: 28, pts: 180, c: [70, 70, 84] },
+  titan: { coins: 220, hp: 140, speed: 0.04, r: 200, fly: 0, dmg: 35, pts: 6000, c: [150, 125, 100], boss: 1, name: 'STONE TITAN', armor: 0.6 },
+  lich: { coins: 320, hp: 160, speed: 0.06, r: 150, fly: 0.8, dmg: 30, pts: 9000, c: [120, 255, 200], boss: 1, name: 'STORM LICH' },
+  wyrm: { coins: 450, hp: 220, speed: 0.07, r: 170, fly: 1, dmg: 40, pts: 14000, c: [130, 80, 255], boss: 1, name: 'VOID WYRM' },
+  hex: { coins: 0, hp: 0.5, speed: 0.33, r: 34, fly: 0.5, dmg: 11, pts: 20, c: [200, 120, 255], proj: 1 },
+  boss: { boss: 1, name: 'ABYSS EYE', coins: 120, hp: 60, speed: 0.06, r: 170, fly: 0.9, dmg: 30, pts: 3000, c: [255, 70, 90] },
+  orb: { proj: 1, coins: 0, hp: 0.5, speed: 0.36, r: 34, fly: 0.5, dmg: 9, pts: 20, c: [255, 130, 40] },
 };
 const world = { on: false, wave: 0, hp: 100, maxHp: 100, foes: [], toSpawn: 0, spawnT: 0, nextT: 0, over: false, reviveT: 0,
   best: +(localStorage.getItem('ap_wave') || 0), hurtT: 0, introT: 0 };
@@ -1686,7 +1811,7 @@ let worldBG = null, worldStars = [];
 function startWorld() {
   world.on = true; world.foes.length = 0; world.maxHp = 100 + 20 * lvl('hp'); world.hp = world.maxHp; world.over = false; world.reviveT = 0;
   world.wave = (world.startAt || 1) - 1; world.toSpawn = 0; world.nextT = 2; world.introT = 0;
-  world.runCoins = 0; world.combo = 0; world.comboT = 9; world.overT = 0; world.shopShown = false;
+  world.windUsed = false; world.runCoins = 0; world.combo = 0; world.comboT = 9; world.overT = 0; world.shopShown = false;
   fillQuests(); $('#quests').style.display = 'block'; updateBook();
   showGuide = false; $('#guide').classList.add('hidden'); $('#book').classList.toggle('hidden', !sorc.on);
   toast('Kill monsters for 🪙 coins. Spend them in the 🛒 shop (B)');
@@ -1698,21 +1823,27 @@ function startWave(n) {
   world.toSpawn = Math.round((boss ? 1 + n : 3 + n * 2) * (coop() ? 1.5 : 1)); // and more of them
   world.spawnT = boss ? 0.5 : 1;
   world.bossQueued = boss;
-  callout(boss ? 'BOSS: ABYSS EYE' : 'WAVE ' + n, boss ? [255, 70, 90] : [255, 200, 90], true);
+  callout(boss ? 'BOSS: ' + FOES[bossFor(n)].name : 'WAVE ' + n, boss ? [255, 70, 90] : [255, 200, 90], true);
   if (boss) { impactT = 0.1; boom(1.2); }
 }
+// every 5th wave is a boss, in this order (then they come back stronger)
+const BOSSES = ['boss', 'titan', 'lich', 'wyrm'];
+const bossFor = n => BOSSES[(Math.max(1, Math.floor(n / 5)) - 1) % BOSSES.length];
+// which monsters can show up from which wave, and how often
+const ROSTER = [['slime', 1, 10], ['bat', 2, 7], ['golem', 3, 4], ['jelly', 4, 4], ['wraith', 5, 4], ['imp', 6, 3], ['knight', 7, 3], ['bomber', 8, 3]];
 function pickFoe(n) {
-  const r = Math.random();
-  if (n >= 3 && r < 0.18) return 'golem';
-  if (n >= 2 && r < 0.5) return 'bat';
+  const ok = ROSTER.filter(r => n >= r[1]), tot = ok.reduce((s, r) => s + r[2], 0);
+  let x = Math.random() * tot;
+  for (const r of ok) if ((x -= r[2]) < 0) return r[0];
   return 'slime';
 }
+const isProj = f => !!FOES[f.type].proj;
 function spawnFoe(type, from) {
-  const D = FOES[type], scale = 1 + (world.wave - 1) * 0.08;
-  const f = { id: rid(), type, z: 1, lane: rnd(-0.85, 0.85), hp: D.hp * (type === 'orb' ? 1 : scale), max: 0, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10 };
+  const D = FOES[type], scale = 1 + (world.wave - 1) * 0.08 + Math.max(0, world.wave - 15) * 0.06;
+  const f = { id: rid(), type, z: 1, lane: rnd(-0.85, 0.85), hp: D.hp * (D.proj ? 1 : scale), max: 0, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10 };
   if (from) { f.z = from.z - 0.02; f.lane = from.lane; }
-  if (type !== 'orb' && type !== 'boss' && world.wave >= 3 && Math.random() < 0.08) { f.elite = true; f.hp *= 3; } // golden: tough, 5x coins
-  if (type !== 'orb' && coop()) f.hp *= 1.3; // a team fights tougher monsters
+  if (!D.proj && !D.boss && world.wave >= 3 && Math.random() < 0.08 + 0.04 * perk('gold')) { f.elite = true; f.hp *= 3; } // golden: tough, 5x coins
+  if (!D.proj && coop()) f.hp *= 1.3; // a team fights tougher monsters
   f.max = f.hp;
   world.foes.push(f);
   return f;
@@ -1731,6 +1862,9 @@ function hurtPlayer(dmg) {
   if (world.over) return;
   if (coop()) netSend('hurt', { id: net.id });
   world.hp -= dmg; world.hurtT = 0.6; world.hitThisWave = true; shake = Math.max(shake, 18); boom(0.35);
+  if (world.hp <= 0 && perk('wind') && !world.windUsed) { // Second Wind
+    world.windUsed = true; world.hp = world.maxHp * 0.5; callout('SECOND WIND!', [150, 230, 255], true); flash = 0.6; ring(W / 2, H / 2, [150, 230, 255], Math.max(W, H) * 1.5, 20, 0.7); chime(); return;
+  }
   if (world.hp <= 0) {
     world.hp = 0; world.over = true; world.reviveT = 0;
     if (world.wave > world.best) { world.best = world.wave; localStorage.setItem('ap_wave', world.best); }
@@ -1740,25 +1874,62 @@ function hurtPlayer(dmg) {
 function killFoe(f) {
   if (coop() && amHost()) netSend('k', { id: net.id, i: f.id }); // everyone sees it die and gets the coins
   const D = FOES[f.type];
-  burst(f.x, f.y, f.type === 'boss' ? 300 : 50, D.c, f.type === 'boss' ? 1600 : 700, f.type === 'boss' ? 22 : 12, 0.8);
-  for (let i = 0; i < (f.type === 'orb' ? 4 : 12); i++) { const a = Math.random() * 6.283, s = rnd(300, 800); spawn({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, size: rnd(10, 18) * f.s, c: D.c, kind: 'shard', drag: 1.5, grav: 700 }); }
+  burst(f.x, f.y, D.boss ? 300 : 50, D.c, D.boss ? 1600 : 700, D.boss ? 22 : 12, 0.8);
+  if (f.type === 'bomber') { ring(f.x, f.y, [255, 150, 40], f.r * 14, 14, 0.5); burst(f.x, f.y, 90, [255, 140, 40], 1100, 16, 0.7); boom(0.8); if (!netGuest()) areaDamage(f.x, f.y, f.r * 4, 4); } // boom: hurts its friends
+  if (f.type === 'jelly' && !netGuest()) for (const k of [-0.15, 0.15]) { const s = spawnFoe('slime', f); s.z = f.z; s.lane = clamp(f.lane + k, -0.95, 0.95); } // splits in two
+  for (let i = 0; i < (D.proj ? 4 : 12); i++) { const a = Math.random() * 6.283, s = rnd(300, 800); spawn({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, size: rnd(10, 18) * f.s, c: D.c, kind: 'shard', drag: 1.5, grav: 700 }); }
   ring(f.x, f.y, D.c, f.r * 10, 8, 0.4);
   const pts = D.pts * world.wave;
-  if (f.type !== 'orb') {
-    world.combo = world.comboT < 2 ? world.combo + 1 : 1; world.comboT = 0;
+  if (!D.proj) {
+    world.combo = world.comboT < 2 + 0.5 * lvl('combo') ? world.combo + 1 : 1; world.comboT = 0;
     if (world.combo >= 3) callout(world.combo + ' KILL COMBO!', GOLD);
     const cm = 1 + Math.min(world.combo, 20) * 0.05; // chain kills for more coins
     giveCoins(D.coins * (1 + (world.wave - 1) * 0.15) * coinMul() * cm * (f.elite ? 5 : 1), f.x, f.y - f.r);
     questEvent('kill'); questEvent('kill_' + f.type); questEvent('combo', world.combo);
     if (f.elite) questEvent('elite');
     if (f.frozen > 0) questEvent('frozen');
-    if (f.type === 'boss') questEvent('boss');
+    if (D.boss) questEvent('boss');
+    giveXP(D.pts / 10 * (f.elite ? 3 : 1));
   }
-  addPower(pts * 10); shake = Math.max(shake, f.type === 'boss' ? 40 : 7); boom(f.type === 'boss' ? 2 : 0.3);
-  if (f.type === 'boss') {
+  addPower(pts * 10); shake = Math.max(shake, D.boss ? 40 : 7); boom(D.boss ? 2 : 0.3);
+  if (D.boss) {
+    save.bossKills ||= {};
+    if (!save.bossKills[f.type]) { save.bossKills[f.type] = 1; giveCoins(300 * coinMul(), f.x, f.y); toast('🏆 First ' + D.name + ' defeated: +bonus coins!'); }
     novas.push({ x: f.x, y: f.y, t: 0, max: 1.8, k: 1, c: D.c, c2: GOLD }); flash = 0.8; impactT = 0.2; speedT = 1.5; speedFocus = { x: f.x, y: f.y };
     callout('BOSS DEFEATED!', GOLD, true);
   }
+}
+// how each monster moves and fights
+function foeAI(f, D, dt, sp) {
+  const T = f.type;
+  if (T === 'boss') { // Abyss Eye: hovers back and spits fireballs
+    f.z = Math.max(0.55, f.z - D.speed * dt); f.lane = Math.sin(f.t * 0.45) * 0.55;
+    if (f.z <= 0.56 && (f.shootT -= dt) <= 0) { f.shootT = Math.max(0.9, 2 - world.wave * 0.05); spawnFoe('orb', f); boom(0.2); }
+  } else if (T === 'titan') { // Stone Titan: armored, stomps the ground (block it with your barrier)
+    f.z = Math.max(0.5, f.z - D.speed * dt); f.lane = Math.sin(f.t * 0.25) * 0.35;
+    if (f.z <= 0.52 && (f.shootT -= dt) <= 0) { f.shootT = 4.2; titanStomp(f); }
+  } else if (T === 'lich') { // Storm Lich: blinks around, hurls hexes, raises wraiths
+    f.z = Math.max(0.6, f.z - D.speed * dt);
+    if ((f.tpT = (f.tpT ?? 3) - dt) <= 0) { f.tpT = 3; burst(f.x, f.y, 40, D.c, 600, 12, 0.5); f.lane = rnd(-0.7, 0.7); zap(); }
+    if (f.z <= 0.62 && (f.shootT -= dt) <= 0) { f.shootT = Math.max(1, 1.8 - world.wave * 0.02); spawnFoe('hex', f); }
+    if ((f.sumT = (f.sumT ?? 5) - dt) <= 0) { f.sumT = 7; for (const k of [-0.3, 0.3]) { const w = spawnFoe('wraith', f); w.lane = clamp(f.lane + k, -0.9, 0.9); } callout('RISE, WRAITHS!', D.c); }
+  } else if (T === 'wyrm') { // Void Wyrm: weaves across the sky, fires volleys
+    f.z = Math.max(0.5, f.z - D.speed * dt); f.lane = Math.sin(f.t * 0.9) * 0.8;
+    if (f.z <= 0.52 && (f.shootT -= dt) <= 0) { f.shootT = 3.2; for (let k = -1; k <= 1; k++) { const o = spawnFoe('orb', f); o.lane = clamp(f.lane + k * 0.35, -0.95, 0.95); } boom(0.4); }
+  } else if (T === 'imp') { // stays back and throws fireballs: go get it
+    if (f.z > 0.45) f.z -= D.speed * sp * dt; else if ((f.shootT -= dt) <= 0) { f.shootT = 3; spawnFoe('orb', f); }
+    f.lane = clamp(f.lane + Math.sin(f.t * 1.7) * dt * 0.3, -0.9, 0.9);
+  } else {
+    f.z -= D.speed * sp * dt;
+    if (T === 'bat') f.lane = clamp(f.lane + Math.sin(f.t * 2.2) * dt * 0.5, -0.95, 0.95);
+    if (T === 'wraith') { f.lane = clamp(f.lane + Math.sin(f.t * 1.4) * dt * 0.6, -0.95, 0.95); f.phased = f.t % 3 > 1.9; } // fades out: attacks pass through
+  }
+}
+function titanStomp(f) {
+  ring(W / 2, H * 0.95, [200, 170, 120], Math.max(W, H) * 1.4, 30, 0.7); burst(f.x, f.gy, 80, [170, 140, 110], 900, 16, 0.8);
+  shake = Math.max(shake, 34); boom(1.1); callout('STOMP!', [220, 180, 120]);
+  if (!shieldBlock(12)) hurtPlayer(12);
+  if (Math.random() < 0.5) { const s = spawnFoe('slime', f); s.lane = clamp(f.lane + rnd(-0.5, 0.5), -0.9, 0.9); }
 }
 function updateWorld(active, dt) {
   if (!world.on) return;
@@ -1775,14 +1946,15 @@ function updateWorld(active, dt) {
     else {
       world.spawnT -= dt;
       if (world.toSpawn > 0 && world.spawnT <= 0) {
-        spawnFoe(world.bossQueued ? 'boss' : pickFoe(world.wave));
+        spawnFoe(world.bossQueued ? bossFor(world.wave) : pickFoe(world.wave));
         world.bossQueued = false; world.toSpawn--;
         world.spawnT = Math.max(0.55, 2.2 - world.wave * 0.15);
       }
-      if (world.toSpawn === 0 && !world.foes.some(f => f.type !== 'orb')) {
+      if (world.toSpawn === 0 && !world.foes.some(f => !isProj(f))) {
         world.hp = Math.min(world.maxHp, world.hp + 25); world.nextT = 4;
         giveCoins((10 + 6 * world.wave) * coinMul(), W / 2, H * 0.4);
         if (!world.hitThisWave) { questEvent('nohit'); callout('FLAWLESS!', GOLD); }
+        if (world.wave > (save.lifeBest || 0)) { save.lifeBest = world.wave; giveCoins(25 * world.wave * coinMul(), W / 2, H * 0.45); toast('🏅 New record: wave ' + world.wave + '!' + (world.wave >= rbReq() ? ' 🌟 Rebirth is ready in the shop' : '')); }
         toast('Wave clear! 🛒 Shop: press B');
         callout('WAVE ' + world.wave + ' CLEAR!', [120, 255, 160], true); chime();
       }
@@ -1798,18 +1970,11 @@ function updateWorld(active, dt) {
       if (f.hp <= 0) { killFoe(f); world.foes.splice(i, 1); }
       continue;
     }
-    if (f.type === 'boss') {
-      f.z = Math.max(0.55, f.z - D.speed * dt);
-      f.lane = Math.sin(f.t * 0.45) * 0.55;
-      f.shootT -= dt;
-      if (f.z <= 0.56 && f.shootT <= 0) { f.shootT = Math.max(0.9, 2 - world.wave * 0.05); spawnFoe('orb', f); boom(0.2); }
-    } else {
-      f.z -= D.speed * speedUp * dt;
-      if (f.type === 'bat') f.lane = clamp(f.lane + Math.sin(f.t * 2.2) * dt * 0.5, -0.95, 0.95);
-    }
+    foeAI(f, D, dt, speedUp);
     if (f.z <= 0) { // it reached you
       if (!shieldBlock(D.dmg)) hurtPlayer(D.dmg);
-      if (f.type === 'orb') { world.foes.splice(i, 1); continue; }
+      if (D.proj) { world.foes.splice(i, 1); continue; }
+      if (f.type === 'bomber') { burst(W / 2, H * 0.8, 120, [255, 140, 40], 1400, 18, 0.8); boom(1); flash = Math.max(flash, 0.4); world.foes.splice(i, 1); continue; } // it blew up in your face
       f.z = 0.4;
     }
     project(f);
@@ -1893,7 +2058,8 @@ function drawFoe(f) {
     const lx = (W / 2 - ex) / W * er * 0.8, ly = er * 0.25; // looking at you
     g.fillStyle = iris; g.beginPath(); g.arc(ex + lx, ey + ly, er * 0.5, 0, 6.283); g.fill();
   };
-  if (f.type === 'slime') {
+  if (f.phased) g.globalAlpha = 0.28; // a fading wraith: your attacks pass through it
+  if (f.type === 'slime' || f.type === 'jelly') {
     const hop = Math.abs(Math.sin(t * 4)), sq = 1 + 0.18 * Math.cos(t * 8), by = y + r * 0.15 - hop * r * 0.4;
     const gr = g.createRadialGradient(x - r * 0.3, by - r * 0.4, r * 0.1, x, by, r * 1.1);
     gr.addColorStop(0, rgba(light, 1)); gr.addColorStop(0.6, rgba(c, 1)); gr.addColorStop(1, rgba(dark, 1));
@@ -1903,6 +2069,11 @@ function drawFoe(f) {
     g.strokeStyle = rgba(dark, 1); g.lineWidth = Math.max(2, r * 0.08); g.lineCap = 'round';
     g.beginPath(); g.moveTo(x - r * 0.52, by - r * 0.38); g.lineTo(x - r * 0.16, by - r * 0.26); g.moveTo(x + r * 0.52, by - r * 0.38); g.lineTo(x + r * 0.16, by - r * 0.26); g.stroke();
     g.beginPath(); g.arc(x, by + r * 0.3, r * 0.18, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    if (f.type === 'jelly') { // King Jelly: a little crown
+      const cy = by - r * 0.82; g.fillStyle = '#ffd34d';
+      g.beginPath(); g.moveTo(x - r * 0.35, cy + r * 0.2); g.lineTo(x - r * 0.35, cy - r * 0.1); g.lineTo(x - r * 0.18, cy + r * 0.05); g.lineTo(x, cy - r * 0.2);
+      g.lineTo(x + r * 0.18, cy + r * 0.05); g.lineTo(x + r * 0.35, cy - r * 0.1); g.lineTo(x + r * 0.35, cy + r * 0.2); g.closePath(); g.fill();
+    }
   } else if (f.type === 'bat') {
     const flap = Math.sin(t * 14) * 0.7;
     g.fillStyle = rgba(dark, 1);
@@ -1954,13 +2125,95 @@ function drawFoe(f) {
     ig.addColorStop(0, '#ffd04a'); ig.addColorStop(0.5, '#ff3355'); ig.addColorStop(1, '#6a0018');
     g.fillStyle = ig; g.beginPath(); g.arc(x + lx, y + r * 0.1, r * 0.4, 0, 6.283); g.fill();
     g.fillStyle = '#000'; g.beginPath(); g.ellipse(x + lx, y + r * 0.1, r * 0.09, r * 0.3, 0, 0, 6.283); g.fill();
+  } else if (f.type === 'wraith') { // a hooded ghost with a ragged tail
+    const sway = Math.sin(t * 2) * r * 0.15;
+    const gr = g.createLinearGradient(x, y - r, x, y + r * 1.3);
+    gr.addColorStop(0, rgba(light, 0.95)); gr.addColorStop(1, rgba(c, 0));
+    g.fillStyle = gr; g.beginPath(); g.moveTo(x - r * 0.7, y);
+    g.quadraticCurveTo(x - r * 0.75, y - r * 1.1, x, y - r * 1.1); g.quadraticCurveTo(x + r * 0.75, y - r * 1.1, x + r * 0.7, y);
+    for (let i = 0; i <= 5; i++) g.lineTo(x + r * 0.7 - i * r * 0.28 + sway * (i % 2 ? 1 : -1), y + r * (i % 2 ? 0.9 : 1.3));
+    g.closePath(); g.fill();
+    g.fillStyle = '#0a1a2a'; g.beginPath(); g.ellipse(x, y - r * 0.45, r * 0.42, r * 0.38, 0, 0, 6.283); g.fill();
+    g.fillStyle = '#7ff9ff'; g.beginPath(); g.arc(x - r * 0.16, y - r * 0.48, r * 0.08, 0, 6.283); g.arc(x + r * 0.16, y - r * 0.48, r * 0.08, 0, 6.283); g.fill();
+  } else if (f.type === 'imp') { // a little winged devil holding a fireball
+    const flap = Math.sin(t * 16) * 0.5;
+    g.fillStyle = rgba(dark, 1);
+    for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x + sd * r * 0.3, y - r * 0.1); g.lineTo(x + sd * r * 1.3, y - r * (0.7 + flap)); g.lineTo(x + sd * r * 0.9, y + r * 0.2); g.closePath(); g.fill(); }
+    g.fillStyle = rgba(c, 1); g.beginPath(); g.arc(x, y, r * 0.55, 0, 6.283); g.fill();
+    g.fillStyle = rgba(dark, 1);
+    for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x + sd * r * 0.25, y - r * 0.45); g.lineTo(x + sd * r * 0.45, y - r * 0.95); g.lineTo(x + sd * r * 0.5, y - r * 0.35); g.fill(); } // horns
+    eye(x - r * 0.18, y - r * 0.08, r * 0.15, '#ffcc00'); eye(x + r * 0.18, y - r * 0.08, r * 0.15, '#ffcc00');
+    const fb = g.createRadialGradient(x + r * 0.7, y + r * 0.3, 0, x + r * 0.7, y + r * 0.3, r * 0.4);
+    fb.addColorStop(0, '#fff3c0'); fb.addColorStop(0.5, '#ff9a2a'); fb.addColorStop(1, 'rgba(255,60,20,0)');
+    g.fillStyle = fb; g.beginPath(); g.arc(x + r * 0.7, y + r * 0.3, r * 0.4 * (1 + 0.15 * Math.sin(t * 12)), 0, 6.283); g.fill();
+  } else if (f.type === 'knight') { // armored knight behind a big shield (takes half damage)
+    const st = Math.sin(t * 4) * r * 0.05;
+    g.fillStyle = '#3a4255'; g.beginPath(); g.roundRect(x - r * 0.5, y - r * 0.4 + st, r, r * 1.25, r * 0.15); g.fill(); // body
+    g.fillStyle = rgba(c, 1); g.beginPath(); g.roundRect(x - r * 0.42, y - r * 1.05 + st, r * 0.84, r * 0.75, [r * 0.4, r * 0.4, r * 0.1, r * 0.1]); g.fill(); // helmet
+    g.fillStyle = '#ff3a50'; g.fillRect(x - r * 0.3, y - r * 0.72 + st, r * 0.6, r * 0.08); // visor glow
+    g.fillStyle = '#ff3a50'; g.beginPath(); g.moveTo(x, y - r * 1.05 + st); g.lineTo(x - r * 0.1, y - r * 1.4 + st); g.lineTo(x + r * 0.15, y - r * 1.25 + st); g.fill(); // plume
+    const sg = g.createLinearGradient(x - r, 0, x, 0); sg.addColorStop(0, '#8d9ab3'); sg.addColorStop(1, '#d7deea');
+    g.fillStyle = sg; g.beginPath(); g.moveTo(x - r * 1.05, y - r * 0.55); g.lineTo(x - r * 0.15, y - r * 0.55); g.lineTo(x - r * 0.15, y + r * 0.35);
+    g.quadraticCurveTo(x - r * 0.6, y + r * 1.0, x - r * 1.05, y + r * 0.35); g.closePath(); g.fill(); // shield
+    g.strokeStyle = '#ffd34d'; g.lineWidth = Math.max(2, r * 0.06); g.beginPath(); g.moveTo(x - r * 0.6, y - r * 0.4); g.lineTo(x - r * 0.6, y + r * 0.5); g.moveTo(x - r * 0.9, y - r * 0.05); g.lineTo(x - r * 0.3, y - r * 0.05); g.stroke();
+    g.strokeStyle = '#e8edf5'; g.lineWidth = Math.max(2, r * 0.07); g.beginPath(); g.moveTo(x + r * 0.55, y + r * 0.4); g.lineTo(x + r * 0.75, y - r * 0.9); g.stroke(); // sword
+  } else if (f.type === 'bomber') { // a walking bomb with a lit fuse
+    const wob = Math.sin(t * 14) * r * 0.05;
+    for (const sd of [-1, 1]) { g.strokeStyle = '#222'; g.lineWidth = r * 0.12; g.beginPath(); g.moveTo(x + sd * r * 0.3, y + r * 0.6); g.lineTo(x + sd * r * 0.45 + wob * sd, y + r * 1.0); g.stroke(); }
+    const bg = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    bg.addColorStop(0, '#6a6a80'); bg.addColorStop(1, '#15151c');
+    g.fillStyle = bg; g.beginPath(); g.arc(x, y, r * 0.8, 0, 6.283); g.fill();
+    g.fillStyle = '#555'; g.fillRect(x - r * 0.15, y - r * 0.95, r * 0.3, r * 0.2);
+    g.strokeStyle = '#c9a36a'; g.lineWidth = Math.max(2, r * 0.06); g.beginPath(); g.moveTo(x, y - r * 0.95); g.quadraticCurveTo(x + r * 0.3, y - r * 1.3, x + r * 0.2, y - r * 1.45); g.stroke();
+    const sp = 0.6 + 0.4 * Math.sin(t * 30), k = cx; cx = g; g.globalCompositeOperation = 'lighter'; glow(x + r * 0.2, y - r * 1.45, r * 0.4 * sp, [255, 200, 60], 1); g.globalCompositeOperation = 'source-over'; cx = k;
+    g.fillStyle = '#ff3a30'; g.beginPath(); g.arc(x - r * 0.25, y - r * 0.05, r * 0.12, 0, 6.283); g.arc(x + r * 0.25, y - r * 0.05, r * 0.12, 0, 6.283); g.fill();
+  } else if (f.type === 'titan') { // a mountain of stone with a glowing core
+    const sw = Math.sin(t * 1.5) * r * 0.06, stone = (rx, ry, rw, rh, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(rx, ry, rw, rh, r * 0.08); g.fill(); };
+    stone(x - r * 1.25, y - r * 0.5 + sw, r * 0.5, r * 1.25, rgba(dark, 1)); stone(x + r * 0.75, y - r * 0.5 - sw, r * 0.5, r * 1.25, rgba(dark, 1));
+    stone(x - r * 1.35, y + r * 0.6 + sw, r * 0.7, r * 0.45, rgba(mixc(dark, WHITE, 0.1), 1)); stone(x + r * 0.65, y + r * 0.6 - sw, r * 0.7, r * 0.45, rgba(mixc(dark, WHITE, 0.1), 1)); // fists
+    stone(x - r * 0.8, y - r * 0.7, r * 1.6, r * 1.6, rgba(c, 1));
+    stone(x - r * 0.4, y - r * 1.15, r * 0.8, r * 0.5, rgba(mixc(c, WHITE, 0.15), 1));
+    const core = g.createRadialGradient(x, y, 0, x, y, r * 0.45);
+    core.addColorStop(0, '#fff2b0'); core.addColorStop(0.4, '#ff8a2a'); core.addColorStop(1, 'rgba(255,80,20,0)');
+    g.fillStyle = core; g.beginPath(); g.arc(x, y, r * 0.45 * (1 + 0.08 * Math.sin(t * 4)), 0, 6.283); g.fill();
+    g.strokeStyle = '#ff9a3c'; g.lineWidth = Math.max(2, r * 0.03);
+    g.beginPath(); g.moveTo(x - r * 0.6, y - r * 0.5); g.lineTo(x - r * 0.3, y - r * 0.1); g.moveTo(x + r * 0.55, y + r * 0.2); g.lineTo(x + r * 0.3, y + r * 0.7); g.stroke();
+    g.fillStyle = '#ffd36b'; g.fillRect(x - r * 0.28, y - r * 0.95, r * 0.18, r * 0.09); g.fillRect(x + r * 0.1, y - r * 0.95, r * 0.18, r * 0.09);
+  } else if (f.type === 'lich') { // a floating sorcerer in robes, crackling with storm magic
+    const bob = Math.sin(t * 2) * r * 0.05;
+    const rg = g.createLinearGradient(x, y - r, x, y + r * 1.2); rg.addColorStop(0, '#2a1840'); rg.addColorStop(1, 'rgba(20,10,40,0)');
+    g.fillStyle = rg; g.beginPath(); g.moveTo(x - r * 0.35, y - r * 0.6 + bob); g.lineTo(x - r * 0.85, y + r * 1.2); g.lineTo(x + r * 0.85, y + r * 1.2); g.lineTo(x + r * 0.35, y - r * 0.6 + bob); g.closePath(); g.fill();
+    g.fillStyle = '#1c0f2e'; g.beginPath(); g.moveTo(x - r * 0.45, y - r * 0.4 + bob); g.lineTo(x, y - r * 1.35 + bob); g.lineTo(x + r * 0.45, y - r * 0.4 + bob); g.closePath(); g.fill(); // hood
+    g.fillStyle = '#e8e2d0'; g.beginPath(); g.ellipse(x, y - r * 0.55 + bob, r * 0.24, r * 0.28, 0, 0, 6.283); g.fill(); // skull
+    g.fillStyle = rgba(c, 1); g.beginPath(); g.arc(x - r * 0.09, y - r * 0.58 + bob, r * 0.06, 0, 6.283); g.arc(x + r * 0.09, y - r * 0.58 + bob, r * 0.06, 0, 6.283); g.fill();
+    g.strokeStyle = '#a58a5a'; g.lineWidth = r * 0.05; g.beginPath(); g.moveTo(x + r * 0.7, y + r * 0.9); g.lineTo(x + r * 0.7, y - r * 0.9); g.stroke(); // staff
+    const k = cx; cx = g; g.globalCompositeOperation = 'lighter'; glow(x + r * 0.7, y - r * 0.95, r * 0.35 * (1 + 0.2 * Math.sin(t * 9)), c, 1); g.globalCompositeOperation = 'source-over'; cx = k;
+    if (Math.random() < 0.15) { const k2 = cx; cx = fx; addBolt(x + r * 0.7, y - r * 0.95, x + rnd(-r, r) * 1.5, y + rnd(-r, r), mixc(c, WHITE, 0.4), 0.8, 0.08); cx = k2; }
+  } else if (f.type === 'wyrm') { // a cosmic serpent coiling through the sky
+    g.lineCap = 'round';
+    for (let i = 14; i >= 0; i--) {
+      const sx = x - i * r * 0.14 * Math.cos(t * 0.9), sy = y + Math.sin(t * 3 - i * 0.6) * r * 0.25 + i * r * 0.05, sr = r * (0.42 - i * 0.02);
+      const gr = g.createRadialGradient(sx - sr * 0.3, sy - sr * 0.3, 0, sx, sy, sr);
+      gr.addColorStop(0, rgba(light, 1)); gr.addColorStop(1, rgba(dark, 1));
+      g.fillStyle = gr; g.beginPath(); g.arc(sx, sy, sr, 0, 6.283); g.fill();
+      if (i % 2 === 0) { g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(sx + rnd(-1, 1), sy - sr * 0.5, Math.max(1, sr * 0.08), 0, 6.283); g.fill(); } // stars on its scales
+    }
+    g.fillStyle = rgba(dark, 1);
+    for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x + sd * r * 0.2, y - r * 0.3); g.lineTo(x + sd * r * 0.55, y - r * 0.85); g.lineTo(x + sd * r * 0.4, y - r * 0.2); g.fill(); } // horns
+    eye(x - r * 0.16, y - r * 0.08, r * 0.11, '#ff2fd0'); eye(x + r * 0.16, y - r * 0.08, r * 0.11, '#ff2fd0');
+  } else if (f.type === 'hex') {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, '#f6e6ff'); gr.addColorStop(0.4, '#b46aff'); gr.addColorStop(1, 'rgba(120,40,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
   } else if (f.type === 'orb') {
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, '#fff6d0'); gr.addColorStop(0.4, '#ffb03a'); gr.addColorStop(1, 'rgba(255,60,20,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
   }
   if (f.hit > 0) { g.globalCompositeOperation = 'lighter'; const k = cx; cx = g; glow(x, y, r * 1.4, WHITE, f.hit * 0.7); cx = k; g.globalCompositeOperation = 'source-over'; }
-  if (f.hp < f.max && f.type !== 'orb' && f.type !== 'boss') {
+  g.globalAlpha = 1;
+  if (D.armor && !D.boss) { g.font = `${Math.max(10, r * 0.35)}px system-ui`; g.textAlign = 'center'; g.fillText('🛡️', x + r * 0.8, y - r * 0.9); }
+  if (f.hp < f.max && !D.proj && !D.boss) {
     const bw = r * 1.3, bx = x - bw / 2, byy = y - r * 1.3 - 10;
     g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(bx - 1, byy - 1, bw + 2, 7);
     g.fillStyle = '#ff4d6a'; g.fillRect(bx, byy, bw * Math.max(0, f.hp / f.max), 5);
@@ -1982,12 +2235,12 @@ function drawWorldHUD(now) {
   g.beginPath(); g.roundRect(bx, by, Math.max(0, bw * k), 10, 5); g.fill();
   g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
   g.fillText(`HP ${Math.ceil(world.hp)}  •  WAVE ${world.wave}  •  BEST ${world.best}`, W / 2, by + 28);
-  const boss = world.foes.find(f => f.type === 'boss');
+  const boss = world.foes.find(f => FOES[f.type].boss);
   if (boss) {
     const w2 = Math.min(520, W * 0.7), x2 = W / 2 - w2 / 2, y2 = 110;
     g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x2 - 3, y2 - 3, w2 + 6, 18);
     g.fillStyle = '#ff3355'; g.fillRect(x2, y2, w2 * Math.max(0, boss.hp / boss.max), 12);
-    g.font = 'italic 900 16px Impact, "Arial Black", sans-serif'; g.fillStyle = '#fff'; g.fillText('ABYSS EYE', W / 2, y2 + 32);
+    g.font = 'italic 900 16px Impact, "Arial Black", sans-serif'; g.fillStyle = '#fff'; g.fillText(FOES[boss.type].name + (FOES[boss.type].armor ? '  🛡️ ARMORED' : ''), W / 2, y2 + 32);
   }
   if (world.over) {
     g.fillStyle = 'rgba(10,0,10,.55)'; g.fillRect(0, 0, W, H);
@@ -2259,7 +2512,7 @@ function netTick(dt, active) {
   if (dragon.on) msg.dr = [q3(dragon.segs[0].x / W), q3(dragon.segs[0].y / H)];
   if (Object.keys(net.dmg).length) { msg.d = net.dmg; net.dmg = {}; }
   if (world.on && amHost()) msg.w = { wave: world.wave, hp: Math.round(world.hp * 10) / 10, mx: world.maxHp, over: world.over ? 1 : 0, ts: world.toSpawn, nt: q3(world.nextT), sp: q3(world.spawnT), bq: world.bossQueued ? 1 : 0,
-    f: world.foes.map(f => [f.id, f.type, q3(f.z), q3(f.lane), Math.round(f.hp * 10) / 10, Math.round(f.max * 10) / 10, Math.round((f.frozen || 0) * 10) / 10, f.elite ? 1 : 0]) };
+    f: world.foes.map(f => [f.id, f.type, q3(f.z), q3(f.lane), Math.round(f.hp * 10) / 10, Math.round(f.max * 10) / 10, Math.round((f.frozen || 0) * 10) / 10, f.elite ? 1 : 0, f.phased ? 1 : 0]) };
   else if (amHost()) msg.w = { off: 1 };
   netSend('p', msg);
 }
@@ -2282,7 +2535,7 @@ function onNet(ev, m) {
     });
     if (m.d && amHost() && world.on) for (const [id, amt] of Object.entries(m.d)) { // their hits land on the monsters I run
       const f = world.foes.find(q => q.id === id);
-      if (f) { f.hp -= amt; f.hit = 1; duoCheck(f, 'guestHitT'); }
+      if (f && !f.phased) { f.hp -= amt; f.hit = 1; duoCheck(f, 'guestHitT'); }
     }
     if (m.w && m.H && !amHost()) applyWorld(m.w);
   } else if (ev === 'k') { // the host says a monster died
@@ -2303,11 +2556,11 @@ function applyWorld(w) {
   world.over = !!w.over;
   world.wave = w.wave; world.hp = w.hp; world.maxHp = w.mx; world.toSpawn = w.ts; world.nextT = w.nt; world.spawnT = w.sp; world.bossQueued = !!w.bq;
   const seen = new Set();
-  for (const [id, type, z, lane, hp, max, fr, el] of w.f) {
+  for (const [id, type, z, lane, hp, max, fr, el, ph] of w.f) {
     seen.add(id);
     let f = world.foes.find(q => q.id === id);
     if (!f) { f = { id, type, z, lane, hp, max, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10, elite: !!el }; world.foes.push(f); }
-    f.tz = z; f.tl = lane; f.max = max; f.hp = Math.min(f.hp, hp); f.frozen = fr; f.elite = !!el;
+    f.tz = z; f.tl = lane; f.max = max; f.hp = Math.min(f.hp, hp); f.frozen = fr; f.elite = !!el; f.phased = !!ph;
   }
   for (let i = world.foes.length - 1; i >= 0; i--) if (!seen.has(world.foes[i].id)) world.foes.splice(i, 1);
 }
@@ -2838,7 +3091,7 @@ function frame(now) {
   const modes = [];
   if (boostT > 0) modes.push(`⚡ POWER MODE ${Math.ceil(boostT)}s`);
   if (zone.on) modes.push(`🌌 STARFALL ${Math.ceil(zone.len - zone.t)}s`);
-  if (world.on && !world.over) modes.push(`🌍 WAVE ${world.wave} • ${world.toSpawn + world.foes.filter(f => f.type !== 'orb').length} left${world.combo > 2 && world.comboT < 2 ? ` • 🔥${world.combo} combo` : ''}`);
+  if (world.on && !world.over) modes.push(`🌍 WAVE ${world.wave} • ${world.toSpawn + world.foes.filter(f => !isProj(f)).length} left${world.combo > 2 && world.comboT < 2 ? ` • 🔥${world.combo} combo` : ''}`);
   if (train.on) modes.push(`🎯 ${train.score.toLocaleString()} • best ${train.best.toLocaleString()}${train.combo > 1 && train.comboT < 2.5 ? ` • ${train.combo}x` : ''}`);
   const mt = modes.join('   ');
   if ($('#modes').textContent !== mt) $('#modes').textContent = mt;
@@ -2962,7 +3215,7 @@ addEventListener('keydown', e => {
   const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world', q: 'sorcery', k: 'camera', b: 'shop', p: 'net' }[e.key.toLowerCase()];
   if (m && $('#hud').style.display === 'block') actions[m]();
 });
-if (TEST) { window.__start = start; window.__dbg = { damage, net, netJoin, amHost, coop, MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
+if (TEST) { window.__start = start; window.__dbg = { startWorld, giveXP, doRebirth, FOES, spawnFoe, killFoe, finishInk, damage, net, netJoin, amHost, coop, MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
 </script>
 </body>
 </html>
