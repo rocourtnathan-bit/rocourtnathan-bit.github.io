@@ -8,7 +8,7 @@ Z1, Z2 = -46, 46
 TOP = 42
 
 LEAVES = {"cherry_leaves": ' ["persistent_bit"=true]',
-          "jungle_leaves": ' ["persistent_bit"=true]'}
+          "mangrove_leaves": ' ["persistent_bit"=true]'}
 
 
 def ground(w):
@@ -21,6 +21,7 @@ def ground(w):
     w.box(-8, -3, Z1, 8, -1, Z2, "water")
     for x in (-9, 9):
         w.box(x, -1, Z1, x, 0, Z2, "stone_bricks")
+    w.box(0, -4, Z1, 0, -4, Z2, "sea_lantern")  # glowing line along the riverbed
 
 
 def avenue(w):
@@ -79,8 +80,11 @@ def ruah(w, cx, cz):
     for a in range(0, 360, 45):  # glowing rim lights
         r = math.radians(a)
         w.set(cx + round(13 * math.cos(r)), 1, cz + round(13 * math.sin(r)), "sea_lantern")
-    # central spring of light
-    w.cyl(cx, -3, 0, cz, 1.2, "sea_lantern")
+    # central spring of light with a beacon: a light-blue beam of "breath" rising from the deep
+    w.cyl(cx, -3, -2, cz, 1.6, "sea_lantern")
+    w.box(cx - 1, -1, cz - 1, cx + 1, -1, cz + 1, "iron_block")
+    w.set(cx, 0, cz, "beacon")
+    w.set(cx, 1, cz, "light_blue_stained_glass")
     # three spiral arms of wind (white + light blue glass), widening as they rise
     arms = [("white_stained_glass", 0), ("light_blue_stained_glass", 120), ("white_stained_glass", 240)]
     for blk, a0 in arms:
@@ -94,10 +98,8 @@ def ruah(w, cx, cz):
             for dx, dz in ((0, 0), (1, 0), (0, 1)):
                 w.set(round(x) + dx, y, round(z) + dz, blk)
             t += 0.2
-    # a column of light at the centre: the breath of God rising from the deep
-    w.box(cx, 1, cz, cx, 8, cz, "end_rod")
     # clouds of breath crowning the vortex
-    for i, (dx, dz) in enumerate([(-6, -3), (5, -5), (7, 4), (-4, 6), (0, 0)]):
+    for i, (dx, dz) in enumerate([(-6, -3), (5, -5), (7, 4), (-4, 6), (-1, -8)]):
         w.blob(cx + dx, 29 + (i % 2), cz + dz, 2, "white_wool")
 
 
@@ -241,17 +243,19 @@ def truth(w, cx, cz):
     # gallery deck + railing
     w.disk(cx, 25, cz, 5, "smooth_quartz")
     w.ring(cx, 26, cz, 5, "iron_bars", 1)
-    # lantern room: glowing core inside glass
-    w.cyl(cx, 26, 29, cz, 1.2, "sea_lantern")
+    # lantern room: a beacon whose golden beam shoots out of the top of the lighthouse
+    w.box(cx - 1, 26, cz - 1, cx + 1, 26, cz + 1, "iron_block")
+    w.set(cx, 27, cz, "beacon")
     w.ring(cx, 26, cz, 2.3, "yellow_stained_glass", 1.1)
     w.ring(cx, 27, cz, 2.3, "yellow_stained_glass", 1.1)
     w.ring(cx, 28, cz, 2.3, "yellow_stained_glass", 1.1)
     w.ring(cx, 29, cz, 2.3, "yellow_stained_glass", 1.1)
-    # golden dome
+    # gold-rimmed glass dome (glass lets the beam through)
     w.disk(cx, 30, cz, 3, "gold_block")
+    w.disk(cx, 30, cz, 1.6, "yellow_stained_glass")
     w.disk(cx, 31, cz, 2, "gold_block")
-    w.disk(cx, 32, cz, 1, "gold_block")
-    w.set(cx, 33, cz, "lightning_rod")
+    w.disk(cx, 31, cz, 1, "yellow_stained_glass")
+    w.set(cx, 32, cz, "yellow_stained_glass")
     # little ship sailing toward the light
     bx, bz = cx + 8, cz + 5
     w.box(bx - 3, -1, bz, bx + 3, -1, bz, "oak_planks")
@@ -409,7 +413,25 @@ def build():
     for x, z in ((22, 12), (28, 38), (16, -36), (50, -14), (46, -40), (70, -24), (74, 38), (92, 26),
                  (96, -24), (24, -8), (84, 40), (100, 0), (62, -10)):
         try_tree(cherry, x, z)
+    remap(w)
     return w
+
+
+# Block names that changed between Minecraft versions -> names that work everywhere
+SAFE = {
+    "smooth_quartz": "quartz_block", "quartz_pillar": "quartz_block", "chiseled_quartz_block": "gold_block",
+    "prismarine_bricks": "prismarine", "dark_prismarine": "deepslate_tiles", "stone_bricks": "deepslate_bricks",
+    "polished_andesite": "polished_deepslate", "polished_diorite": "calcite",
+    "jungle_leaves": "mangrove_leaves", "jungle_log": "bamboo_block",
+    "oak_planks": "bamboo_planks", "spruce_planks": "mangrove_planks", "dark_oak_planks": "mangrove_planks",
+    "dark_oak_log": "mangrove_log", "oak_fence": "mangrove_fence", "dark_oak_fence": "mangrove_fence",
+}
+
+
+def remap(w):
+    for p, b in w.v.items():
+        w.v[p] = SAFE.get(b, b)
+    w.pre = [(*bx[:6], SAFE.get(bx[6], bx[6])) for bx in w.pre]
 
 
 if __name__ == "__main__":

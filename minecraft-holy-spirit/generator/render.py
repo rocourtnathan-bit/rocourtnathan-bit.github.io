@@ -20,10 +20,14 @@ COL = {
     "deepslate_tiles": (54, 54, 55), "shroomlight": (240, 146, 70), "cake": (240, 230, 225),
     "cherry_log": (54, 33, 44), "cherry_leaves": (229, 172, 194), "black_concrete": (8, 10, 15),
     "brown_concrete": (96, 59, 31), "jungle_log": (85, 67, 25), "jungle_leaves": (48, 140, 30),
+    "iron_block": (220, 220, 220), "prismarine": (99, 156, 151), "deepslate_bricks": (70, 70, 72),
+    "polished_deepslate": (72, 72, 73), "calcite": (223, 224, 220), "mangrove_leaves": (60, 140, 40),
+    "bamboo_block": (180, 170, 60), "bamboo_planks": (195, 173, 80), "mangrove_planks": (117, 54, 48),
+    "mangrove_log": (84, 66, 36), "mangrove_fence": (117, 54, 48), "cherry_planks": (227, 179, 173), "beam_blue": (150, 210, 255), "beam_gold": (255, 230, 120),
 }
 SEE_THROUGH = {"water", "white_stained_glass", "light_blue_stained_glass", "yellow_stained_glass", "torch",
                "lantern", "red_carpet", "campfire", "iron_bars", "oak_fence", "dark_oak_fence", "end_rod",
-               "lightning_rod", "cake", "beacon", "cherry_leaves", "jungle_leaves"}
+               "lightning_rod", "cake", "beacon", "cherry_leaves", "jungle_leaves", "mangrove_leaves", "mangrove_fence", "beam_blue", "beam_gold"}
 
 
 def render(v, path, view=0, s=5, crop=None):
