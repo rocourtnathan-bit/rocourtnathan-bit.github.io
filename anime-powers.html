@@ -132,7 +132,7 @@
   <div class="moves">
     <div>✋ <b>Spirit Orb</b></div><div>☝️ <b>Piercing Ray</b></div><div>✌️ <b>Flame Fang</b></div>
     <div>🤏 <b>Storm Spark</b></div><div>✊→✋ <b>Shockwave</b></div><div>🤘 <b>Glacier Spikes</b></div>
-    <div>🖖 <b>Mirage Step</b></div><div>👍 <b>Aegis Barrier</b></div><div>✌️⏳ <b>Fire Dragon</b></div><div>🔵🔴 <b>Violet Erasure</b></div><div>✊✊ <b>Limit Break</b></div>
+    <div>🖖 <b>Mirage Step</b></div><div>👍 <b>Aegis Barrier</b></div><div>👉 <b>Spirit Bullet</b></div><div>🤙 <b>Tidal Wave</b></div><div>✊💥✋ <b>Mountain Breaker</b></div><div>🤙🤙 <b>Maelstrom</b></div><div>✌️⏳ <b>Fire Dragon</b></div><div>🔵🔴 <b>Violet Erasure</b></div><div>✊✊ <b>Limit Break</b></div>
     <div>✌️✌️ <b>Zone: Starfall</b></div><div>☝️☝️ <b>Beam Clash</b></div><div>🌍 <b>Monster World</b></div><div>🔮 <b>Sorcery</b></div><div>👥 <b>Co-op</b></div>
   </div>
   <button id="go">AWAKEN ⚡</button>
@@ -167,16 +167,20 @@
     🤏 Pinch: <b>Storm Spark</b><br>
     🤘 Rock sign: <b>Glacier Spikes</b><br>
     🖖 Three fingers up: <b>Mirage Step</b> clones<br>
-    👍 Thumbs up: <b>Aegis Barrier</b> (blocks monsters)
+    👍 Thumbs up: <b>Aegis Barrier</b> (blocks monsters)<br>
+    👉 Finger gun (point, thumb up), then drop your thumb: <b>SPIRIT BULLET</b> (homes in, pierces armor)<br>
+    🤙 Hold thumb + pinky out: <b>TIDAL WAVE</b> (washes monsters back, puts out fire)
     <h4>TWO HANDS</h4>
     🔵🔴 Both palms: blue + red. Push together → 🟣. It waits for you. <b>Flick</b> to fire: <b>VIOLET ERASURE</b><br>
     ✊✊ Hold both fists, then open both: <b>LIMIT BREAK</b>. Then pull your palms apart a bit and push them together → 🟣<br>
     ✌️✌️ Hold two peace signs: <b>ZONE: STARFALL</b><br>
     🤏🤏 Pinch both, pull apart, let go with one: <b>SPIRIT BOW</b><br>
     🤘🤘 Hold: <b>BLIZZARD</b> • 👍👍 Hold: <b>GUARDIAN DOME</b> • 🖖🖖 Hold: <b>SHADOW CLONES</b><br>
+    ✊ + ✋ Slam a fist into your open palm: <b>MOUNTAIN BREAKER</b> (stuns everything, breaks ultimates)<br>
+    🤙🤙 Hold: <b>MAELSTROM</b> (a whirlpool that drags them in)<br>
     ☝️☝️ Cross your rays: <b>Beam Clash</b>
     <h4>MODES</h4>
-    🌍 <b>Monster World</b>: stop the monsters before they reach you • 🎯 <b>Training</b><br>
+    🌍 <b>Monster World</b>: stop the monsters before they reach you. Bosses every 5 waves, 👑 at 30, ⭐ the true final boss at 40 • 🎯 <b>Training</b><br>
     🔮 <b>Sorcery</b>: draw glyphs in the air with your finger to cast spells<br>
     🔋 <b>Mana</b>: unlimited in free play. In Monster World every power uses some: run out and you're exhausted until it refills<br>
     ⭐ <b>Progress</b>: kill monsters for XP and levels. Reach far enough to <b>REBIRTH</b> for permanent bonuses<br>
@@ -441,10 +445,14 @@ function classify(P, st) {
   const was = st.g === 'pinch';
   if (F.pinch < (was ? T.pinchStay : T.pinchIn) && F.pinchTip < (was ? 0.95 : 0.65) && F.idx > (was ? T.pinchIdxStay : T.pinchIdx)) return 'pinch';
   const [I, M, R, Pk] = ext;
-  if (!I && !M && !R && !Pk) { st.thumb = F.thumbOut > (st.thumb ? T.thumbStay : T.thumbIn); return st.thumb ? 'thumb' : 'fist'; }
-  st.thumb = false;
+  st.tOut = F.thumbOut;
+  const thumbOut = () => F.thumbOut > (st.thumb ? T.thumbStay : T.thumbIn);
+  if (!I && !M && !R && !Pk) { st.thumb = thumbOut(); st.gun = false; return st.thumb ? 'thumb' : 'fist'; }
+  if (!I && !M && !R && Pk) { st.thumb = thumbOut(); st.gun = false; return st.thumb ? 'shaka' : 'none'; } // 🤙 thumb + pinky
+  // 👉 finger gun: pointing with the thumb up. Still a point (the ray keeps going); dropping the thumb fires.
+  if (I && !M && !R && !Pk) { st.thumb = thumbOut(); st.gun = st.thumb; return 'point'; }
+  st.thumb = false; st.gun = false;
   if (I && M && R && Pk) return 'palm';
-  if (I && !M && !R && !Pk) return 'point';
   if (I && M && !R && !Pk) return 'peace';
   if (I && !M && !R && Pk) return 'rock';
   if (I && M && R && !Pk) return 'three';
@@ -460,7 +468,7 @@ function commitGesture(st, g, shapeRate, dt) {
   if (shapeRate > 2.5) need += 0.06;
   if (st.candN >= 2 && st.candT >= need - 1e-4) st.g = g;
 }
-const LABEL = { palm: '✋ ORB', fist: '✊ CHARGE', point: '☝️ RAY', peace: '✌️ FLAME', pinch: '🤏 SPARK', rock: '🤘 FROST', three: '🖖 MIRAGE', thumb: '👍 BARRIER', none: '' };
+const LABEL = { shaka: '🤙 TIDE', palm: '✋ ORB', fist: '✊ CHARGE', point: '☝️ RAY', peace: '✌️ FLAME', pinch: '🤏 SPARK', rock: '🤘 FROST', three: '🖖 MIRAGE', thumb: '👍 BARRIER', none: '' };
 
 const hands = new Map();
 function palmCenter(p) {
@@ -689,7 +697,14 @@ function updateHand(st, dt, now) {
     act = Math.max(act, 0.5);
     const tip = p[8], base = p[5];
     let dx = tip.x - base.x, dy = tip.y - base.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
-    if (st.gT < 0.28) { // charge-up
+    // 👉 finger gun: thumb up = aim (a laser sight, no ray), drop the thumb = BANG
+    if (gunTrigger(st, dt)) { if (st.cool <= 0 && spend(5)) { fireBullet(tip.x, tip.y, dx, dy); st.cool = 0.3; gunShots++; } st.gT = 0; st.beamOn = false; st.beamLv = 1; }
+    if (st.gunT > 0.12) {
+      st.gT = 0; st.beamOn = false; st.beamLv = 1; st.beam = null;
+      cx.strokeStyle = rgba(BULLETC, 0.35); cx.lineWidth = 2; cx.setLineDash([10, 12]); cx.beginPath(); cx.moveTo(tip.x, tip.y); cx.lineTo(tip.x + dx * Math.max(W, H), tip.y + dy * Math.max(W, H)); cx.stroke(); cx.setLineDash([]);
+      glow(tip.x, tip.y, hs * 0.3, BULLETC, 0.8);
+      if (st.gunT > 0.3 && gunShots < 3) callout('👉 DROP YOUR THUMB TO FIRE', BULLETC);
+    } else if (st.gT < 0.28) { // charge-up
       const k = st.gT / 0.28;
       glow(tip.x, tip.y, hs * (0.2 + k * 0.6), c, 0.9);
       if (Math.random() < 0.7) spawn({ x: tip.x + rnd(-1, 1) * hs, y: tip.y + rnd(-1, 1) * hs, vx: 0, vy: 0, life: 0.2, size: 5, c });
@@ -705,7 +720,7 @@ function updateHand(st, dt, now) {
       act = 0.8 + lv * 0.06; addPower(dt * 900 * lv); cost += [16, 22, 28][lv - 1];
       st.beam = { x: tip.x, y: tip.y, dx, dy, lv };
     }
-  } else st.beam = null;
+  } else { st.beam = null; st.gunT = 0; st.dropT = 0; }
 
   if (g === 'peace') {
     act = Math.max(act, 0.6); addPower(dt * 600);
@@ -722,6 +737,14 @@ function updateHand(st, dt, now) {
     // keep the peace sign up (one hand only; two hands is the Starfall zone) and the flames become a dragon
     if (st.gT > 1.5 && !dragon.on && zone.charge === 0 && !zone.on && need('dragon')) summonDragon(st);
   }
+
+  if (g === 'shaka') { // 🤙 water pours off your thumb and pinky. Hold it: TIDAL WAVE (two hands: Maelstrom)
+    act = Math.max(act, 0.6); addPower(dt * 700);
+    for (const t of [4, 20]) for (let i = 0; i < 2; i++) spawn({ x: p[t].x + rnd(-6, 6), y: p[t].y + rnd(-6, 6), vx: rnd(-120, 120), vy: -rnd(100, 320), life: rnd(0.4, 0.8), size: rnd(6, 12) * (hs / 110), c: Math.random() < 0.3 ? WHITE : WATER, drag: 0.8, grav: 700 });
+    glow(st.pc.x, st.pc.y, hs * (0.6 + Math.min(1, st.gT / 0.5) * 0.6), WATER, 0.7);
+    if (shakaN < 2 && st.gT > 0.15 && !st.tideDone) callout('TIDAL WAVE...', WATER);
+    if (shakaN < 2 && st.gT > 0.5 && !st.tideDone) { st.tideDone = true; if (tideCool <= 0 && need('tide') && spend(30)) { tideCool = 2.5; startTide(st.pc.x); } }
+  } else st.tideDone = false;
 
   if (g === 'thumb') { // Aegis Barrier: a hex shield in front of you (blocks monsters in Monster World)
     act = Math.max(act, 0.5);
@@ -773,7 +796,7 @@ function updateHand(st, dt, now) {
 
   // mana per second for whatever this hand is doing
   if (g === 'palm' && !twin.on) cost += st.orb < 1 ? 4 : 2;
-  cost += { fist: 5, peace: 18, pinch: bow.on ? 0 : 14, rock: 18, three: 10, thumb: 10 }[g] || 0;
+  cost += { shaka: 8, fist: 5, peace: 18, pinch: bow.on ? 0 : 14, rock: 18, three: 10, thumb: 10 }[g] || 0;
   if (cost) drain(cost * dt);
   return act;
 }
@@ -981,7 +1004,7 @@ function drawBones(st) {
 }
 
 function drawLabel(st) {
-  let txt = LABEL[st.g];
+  let txt = st.g === 'point' && st.gunT > 0.12 ? '👉 SPIRIT GUN' : LABEL[st.g];
   if (st.g === 'palm') {
     if (twin.on) txt = !twin.fused ? '🔵🔴 FUSING...' : '🟣 FLICK TO FIRE!';
     else if (dual) txt = st.side === 0 ? '🔵 BLUE • push together' : '🔴 RED • push together';
@@ -1195,7 +1218,7 @@ function spawnTarget() {
 function damage(t, amt) {
   if (COSMETIC || t.phased) return; // a fading wraith can't be hit
   if (t.rival) { if (pvp.state === 'fight' && pvp.hp > 0 && !t.dead) { pvp.out[t.id] = (pvp.out[t.id] || 0) + amt * PVP_MUL; t.hit = 1; } return; } // a player in a duel
-  if (t.warded) { if (!(t.wardPopT > 0)) { t.wardPopT = 0.6; pops.push({ x: t.x, y: t.y - t.r, text: 'WARDED: kill the guards!', t: 0, c: [120, 220, 255] }); } return; }
+  if (t.warded) { if (!(t.wardPopT > 0)) { t.wardPopT = 0.6; pops.push({ x: t.x, y: t.y - t.r, text: t.type === 'oblivion' ? 'SHIELDED: break the Star Cores!' : 'WARDED: kill the guards!', t: 0, c: [120, 220, 255] }); } return; }
   if (t.stun > 0) amt *= 1.5; // staggered: wide open
   if (t.type && FOES[t.type].armor) amt *= FOES[t.type].armor; // armor halves it
   if (t.type && world.on) { // monsters: your upgrades apply
@@ -1205,6 +1228,7 @@ function damage(t, amt) {
   if (t.ult) t.ult.dmg += amt; // hitting a boss while it charges breaks its attack
   if (t.type && world.on && netGuest()) { net.dmg[t.id] = Math.round(((net.dmg[t.id] || 0) + amt) * 100) / 100; } // the host applies it
   else if (t.type && world.on && coop()) duoCheck(t, 'hostHitT');
+  if (t.type && world.on) t.dAcc = (t.dAcc || 0) + amt; // shown as floating damage numbers
   t.hp -= amt; t.hit = 1;
 }
 function areaDamage(x, y, R, amt, speed = 1800) {
@@ -1669,6 +1693,9 @@ const BUY = [
   { id: 'blizzard', icon: '🌨️', name: 'Blizzard', how: 'hold two 🤘', cost: 600 },
   { id: 'clones', icon: '👥', name: 'Shadow Clones', how: 'hold two 🖖', cost: 700 },
   { id: 'sp_hole', icon: '🕳️', name: 'Black Hole', how: 'draw an upside-down V (Λ)', cost: 750 },
+  { id: 'tide', icon: '🌊', name: 'Tidal Wave', how: 'hold 🤙', cost: 400 },
+  { id: 'breaker', icon: '⛰️', name: 'Mountain Breaker', how: 'slam ✊ into ✋', cost: 550 },
+  { id: 'maelstrom', icon: '🌀', name: 'Maelstrom', how: 'hold two 🤙', cost: 750 },
   { id: 'erasure', icon: '🟣', name: 'Violet Erasure', how: 'blue + red palms, flick', cost: 800 },
   { id: 'sp_star', icon: '⭐', name: 'Celestial Judgment', how: 'draw a star', cost: 1200 },
 ];
@@ -1697,12 +1724,13 @@ const QUESTS = [
   { k: 'kill_phoenix', n: 4, txt: 'Put out 4 phoenixes (they come back once!)', r: 120 },
   { k: 'kill_mimic', n: 1, txt: 'Catch a mimic', r: 150 },
   { k: 'kill_ogre', n: 3, txt: 'Topple 3 ogres', r: 120 },
+  { k: 'bullet', n: 12, txt: 'Land 12 Spirit Bullets 👉 (finger gun, drop your thumb)', r: 100 },
 ];
 const save = Object.assign({ coins: 0, up: {}, own: {}, quests: [], qDone: 0, earned: 0 }, JSON.parse(localStorage.getItem('ap_save') || '{}'));
 const saveGame = () => { try { localStorage.setItem('ap_save', JSON.stringify(save)); } catch {} };
 const lvl = id => save.up[id] || 0;
 const upCost = u => Math.round(u.base * Math.pow(u.grow, lvl(u.id)));
-const dmgMul = () => (1 + 0.15 * lvl('dmg')) * (1 + 0.02 * ((save.level || 1) - 1)) * (1 + 0.1 * (save.rebirths || 0)); // upgrades x hero level x rebirths
+const dmgMul = () => (1 + 0.15 * lvl('dmg')) * (1 + 0.02 * ((save.level || 1) - 1)) * (1 + 0.1 * (save.rebirths || 0)) * (save.oblivionKills ? 1.25 : 1); // upgrades x hero level x rebirths
 const manaMax = () => 100 + 20 * lvl('mana') + 40 * perk('heart');
 const coinMul = () => (1 + 0.2 * lvl('greed')) * (1 + 0.5 * (save.rebirths || 0));
 const perk = id => (save.perks || {})[id] || 0;
@@ -1779,7 +1807,7 @@ function updateCoins(dt) { // coins pop out, then zip to the counter (top right)
   const el = $('#coins'), t = '🪙 ' + Math.floor(coinShown).toLocaleString();
   if (el.textContent !== t) el.textContent = t;
   const L = save.level || 1, k = Math.min(1, (save.xp || 0) / xpNeed(L)), bar = '▰'.repeat(Math.round(k * 8)) + '▱'.repeat(8 - Math.round(k * 8));
-  const lt = `${save.kingKills ? '👑 ' : ''}LV ${L} ${bar}${save.rebirths ? '  ★' + save.rebirths : ''}`, le = $('#lvl');
+  const lt = `${save.oblivionKills ? '⭐' : ''}${save.kingKills ? '👑 ' : ''}LV ${L} ${bar}${save.rebirths ? '  ★' + save.rebirths : ''}`, le = $('#lvl');
   if (le.textContent !== lt) le.textContent = lt;
 }
 
@@ -1897,7 +1925,12 @@ const FOES = {
   hex: { coins: 0, hp: 0.5, speed: 0.33, r: 34, fly: 0.5, dmg: 11, pts: 20, c: [200, 120, 255], proj: 1 },
   boss: { boss: 1, name: 'ABYSS EYE', coins: 180, hp: 60, speed: 0.06, r: 170, fly: 0.9, dmg: 30, pts: 3000, c: [255, 70, 90] },
   orb: { proj: 1, coins: 0, hp: 0.5, speed: 0.36, r: 34, fly: 0.5, dmg: 9, pts: 20, c: [255, 130, 40] },
+  oblivion: { boss: 1, name: 'OBLIVION, THE HOLLOW STAR', coins: 6000, hp: 300, speed: 0.035, r: 230, fly: 0.75, dmg: 45, pts: 150000, c: [255, 214, 140] },
+  core: { minion: 1, coins: 25, hp: 9, speed: 0, r: 46, fly: 1, dmg: 0, pts: 900, c: [255, 236, 170] },
+  shade: { minion: 1, coins: 12, hp: 5, speed: 0.05, r: 150, fly: 0.75, dmg: 18, pts: 1200, c: [150, 110, 230] },
+  star: { proj: 1, coins: 0, hp: 0.5, speed: 0.34, r: 36, fly: 0.5, dmg: 10, pts: 30, c: [255, 230, 150] },
 };
+const BOSS_SUB = { boss: 'it sees everything', titan: 'the mountain walks', lich: 'master of the storm', wyrm: 'devourer of skies', king: 'ruler of the abyss', oblivion: 'the star that ate the sky' };
 const world = { on: false, wave: 0, hp: 100, maxHp: 100, foes: [], toSpawn: 0, spawnT: 0, nextT: 0, over: false, reviveT: 0,
   best: +(localStorage.getItem('ap_wave') || 0), hurtT: 0, introT: 0 };
 let worldBG = null, worldStars = [];
@@ -1913,17 +1946,18 @@ function startWorld() {
 }
 function startWave(n) {
   world.wave = n; world.hitThisWave = false; questEvent('wave', n);
-  const boss = n % 5 === 0;
-  world.toSpawn = Math.round((boss ? 1 + (n % 30 === 0 ? n / 2 : n) : 3 + n * 2) * (coop() ? 1.5 : 1)); // and more of them
+  const boss = n % 5 === 0, fin = n % 40 === 0, king = !fin && n % 30 === 0;
+  world.toSpawn = Math.round((boss ? 1 + (fin ? 8 : king ? n / 2 : n) : 3 + n * 2) * (coop() ? 1.5 : 1)); // and more of them
   world.spawnT = boss ? 0.5 : 1;
   world.bossQueued = boss;
-  if (n % 30 === 0) toast('👑 FINAL BOSS: everything you\'ve learned, all at once. Block 👍, break its ultimates, kill its guards.');
-  callout(boss ? (n % 30 === 0 ? 'FINAL BOSS: ' : 'BOSS: ') + FOES[bossFor(n)].name : 'WAVE ' + n, boss ? [255, 70, 90] : [255, 200, 90], true);
+  if (king) toast('👑 FINAL BOSS: everything you\'ve learned, all at once. Block 👍, break its ultimates, kill its guards.');
+  if (fin) toast('⭐ TRUE FINAL BOSS: break its Star Cores, copy the signs of its Seal, and survive the Eclipse.');
+  callout(boss ? (fin ? 'TRUE FINAL BOSS: ' : king ? 'FINAL BOSS: ' : 'BOSS: ') + FOES[bossFor(n)].name : 'WAVE ' + n, boss ? [255, 70, 90] : [255, 200, 90], true);
   if (boss) { impactT = 0.1; boom(1.2); }
 }
 // every 5th wave is a boss, in this order (then they come back stronger)
 const BOSSES = ['boss', 'titan', 'lich', 'wyrm'];
-const bossFor = n => n % 30 === 0 ? 'king' : BOSSES[(Math.max(1, Math.floor(n / 5)) - 1) % BOSSES.length];
+const bossFor = n => n % 40 === 0 ? 'oblivion' : n % 30 === 0 ? 'king' : BOSSES[(Math.max(1, Math.floor(n / 5)) - 1) % BOSSES.length];
 // which monsters can show up from which wave, and how often
 const ROSTER = [['slime', 1, 10], ['bat', 2, 7], ['golem', 3, 4], ['jelly', 4, 4], ['wraith', 5, 4], ['imp', 6, 3], ['knight', 7, 3], ['bomber', 8, 3], ['spider', 9, 6], ['shaman', 10, 3], ['ogre', 11, 3], ['mimic', 12, 1], ['phoenix', 13, 3]];
 function pickFoe(n) {
@@ -1937,12 +1971,14 @@ function spawnFoe(type, from) {
   const D = FOES[type], scale = 1 + (world.wave - 1) * 0.08 + Math.max(0, world.wave - 15) * 0.06;
   const f = { id: rid(), type, z: 1, lane: rnd(-0.85, 0.85), hp: D.hp * (D.proj ? 1 : scale), max: 0, t: rnd(0, 9), hit: 0, queue: [], shootT: 2.5, x: 0, y: 0, r: 10 };
   if (from) { f.z = from.z - 0.02; f.lane = from.lane; }
-  if (!D.proj && !D.boss && world.wave >= 3 && Math.random() < 0.08 + 0.04 * perk('gold')) { f.elite = true; f.hp *= 3; } // golden: tough, 5x coins
+  if (!D.proj && !D.boss && !D.minion && world.wave >= 3 && Math.random() < 0.08 + 0.04 * perk('gold')) { f.elite = true; f.hp *= 3; } // golden: tough, 5x coins
   if (!D.proj && coop()) f.hp *= 1.3; // a team fights tougher monsters
   if (D.boss) { f.hp *= 1.6 * (1 + 0.5 * Math.floor(Math.max(0, world.wave - 5) / 20)); f.phase = 1; f.ultT = 7; } // and every lap of the boss rotation, +50%
   f.dm = from?.dm || 1 + Math.max(0, world.wave - 5) * 0.03; // later monsters hit harder
   f.max = f.hp;
   world.foes.push(f);
+  if (D.boss && !from) world.intro = { name: D.name, sub: BOSS_SUB[type] || '', t0: performance.now(), fin: type === 'oblivion' || type === 'king' };
+  if (type === 'oblivion') oblivionSpawned(f);
   return f;
 }
 function project(f) {
@@ -1979,6 +2015,7 @@ function killFoe(f) {
     ring(f.x, f.y, [120, 200, 255], f.r * 14, 14, 0.6); callout('THE PHOENIX RISES AGAIN!', [255, 160, 60]);
   }
   if (f.type === 'king') kingDefeated(f);
+  if (f.type === 'oblivion') oblivionDefeated(f);
   if (f.type === 'jelly' && !netGuest()) for (const k of [-0.15, 0.15]) { const s = spawnFoe('slime', f); s.z = f.z; s.lane = clamp(f.lane + k, -0.95, 0.95); } // splits in two
   for (let i = 0; i < (D.proj ? 4 : 12); i++) { const a = Math.random() * 6.283, s = rnd(300, 800); spawn({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6, size: rnd(10, 18) * f.s, c: D.c, kind: 'shard', drag: 1.5, grav: 700 }); }
   ring(f.x, f.y, D.c, f.r * 10, 8, 0.4);
@@ -2008,8 +2045,8 @@ function kingDefeated(f) {
   for (let i = 0; i < 6; i++) { const x = rnd(W * 0.15, W * 0.85), y = rnd(H * 0.15, H * 0.6), c = [GOLD, WHITE, [255, 120, 220], STAR][i % 4]; ring(x, y, c, M * rnd(0.6, 1.2), 18, 0.8 + i * 0.15); burst(x, y, 120, c, 1200, 16, 1.2); }
   novas.push({ x: f.x, y: f.y, t: 0, max: 2.5, k: 1, c: GOLD, c2: [255, 120, 220] });
   flash = 1; shake = 50; impactT = 0.3; boom(2.5); chime();
-  setTimeout(() => callout('👑 YOU BEAT THE GAME!', GOLD, true), 1400);
-  toast('🏆 You defeated THE ABYSS KING! You are a KING SLAYER. The waves keep coming: how far can you go?');
+  setTimeout(() => callout('👑 KING SLAYER!', GOLD, true), 1400);
+  toast('🏆 You defeated THE ABYSS KING! But something older waits at wave 40: the TRUE final boss.');
 }
 // how each monster moves and fights
 function foeAI(f, D, dt, sp) {
@@ -2038,7 +2075,9 @@ function foeAI(f, D, dt, sp) {
       else if (f.phase >= 2) { for (const k of [-0.35, 0.35]) { const w = spawnFoe('wraith', f); w.lane = clamp(f.lane + k, -0.9, 0.9); } callout('RISE!', D.c); }
       else spawnFoe('orb', f);
     }
-  } else if (T === 'shaman') { // hangs back and heals the others: take it out first
+  } else if (T === 'oblivion') oblivionAI(f, D, dt);
+  else if (T === 'core') coreAI(f, D, dt);
+  else if (T === 'shaman') { // hangs back and heals the others: take it out first
     if (f.z > 0.55) f.z -= D.speed * sp * dt;
     else if ((f.shootT -= dt) <= 0) {
       f.shootT = 3.5; f.castT = 0.6; let n = 0;
@@ -2069,10 +2108,11 @@ function titanStomp(f) {
 // 30% HP: LAST STAND, more guards. Every few seconds it winds up an ULTIMATE (big red warning):
 // block it with 👍 (or a Guardian Dome), or hit it hard enough while it charges to STAGGER it
 // (stunned 3s, takes +50% damage).
-const BOSS_GUARD = { boss: 'imp', titan: 'knight', lich: 'wraith', wyrm: 'bomber', king: ['knight', 'shaman', 'wraith'] };
-const ULT_NAME = { boss: 'ABYSS BEAM', titan: 'EARTHQUAKE', lich: 'DOOM HEX', wyrm: 'VOID BREATH', king: 'ABYSS JUDGMENT' };
+const BOSS_GUARD = { boss: 'imp', titan: 'knight', lich: 'wraith', wyrm: 'bomber', king: ['knight', 'shaman', 'wraith'], oblivion: 'shade' };
+const ULT_NAME = { boss: 'ABYSS BEAM', titan: 'EARTHQUAKE', lich: 'DOOM HEX', wyrm: 'VOID BREATH', king: 'ABYSS JUDGMENT', oblivion: 'BIG CRUNCH' };
 const STAGGER = 0.07; // fraction of its max HP you must deal during the wind-up
 function bossPhase(f, D, n) {
+  if (f.type === 'oblivion') return oblivionPhase(f, D, n);
   f.phase = n; f.rage = true; f.warded = true; f.wardT = n === 2 ? 10 : 7;
   callout(D.name + (n === 2 ? ' IS ENRAGED!' : ': LAST STAND!'), [255, 60, 60], true);
   const ks = n === 2 ? [-0.35, 0.35] : [-0.45, 0, 0.45];
@@ -2089,6 +2129,11 @@ function bossUlt(f, D) {
   else if (f.type === 'titan') { for (let i = 0; i < 3; i++) ring(W / 2, H * 0.95, [200, 170, 120], M * (1 + i * 0.3), 30, 0.6 + i * 0.15); for (const k of [-0.5, 0.5]) { const s = spawnFoe('slime', f); s.lane = clamp(f.lane + k, -0.9, 0.9); } }
   else if (f.type === 'lich') for (let i = 0; i < 8; i++) addBolt(rnd(0, W), -20, rnd(W * 0.1, W * 0.9), H * rnd(0.6, 1), mixc(c, WHITE, 0.3), 2.4, 0.4);
   else if (f.type === 'king') { for (let i = 0; i < 10; i++) addBolt(rnd(0, W), -20, rnd(W * 0.1, W * 0.9), H * rnd(0.6, 1), mixc(i % 2 ? c : [255, 60, 80], WHITE, 0.3), 2.8, 0.5); for (let i = 0; i < 3; i++) ring(W / 2, H * 0.9, c, M * (1 + i * 0.3), 30, 0.6 + i * 0.15); }
+  else if (f.type === 'oblivion') { // BIG CRUNCH: the whole sky collapses onto you
+    for (let i = 0; i < 6; i++) ring(W / 2, H / 2, i % 2 ? WHITE : c, M * (0.3 + i * 0.25), 30, 0.5 + i * 0.12);
+    for (let k = -2; k <= 2; k++) { const o = spawnFoe('star', f); o.lane = clamp(f.lane + k * 0.3, -0.95, 0.95); }
+    novas.push({ x: f.x, y: f.y, t: 0, max: 1.4, k: 1, c, c2: [200, 150, 255] });
+  }
   else if (f.type === 'wyrm') { for (let k = -2; k <= 2; k++) { const o = spawnFoe('orb', f); o.lane = clamp(f.lane + k * 0.3, -0.95, 0.95); } ring(f.x, f.y, c, M * 1.4, 26, 0.7); }
   flash = Math.max(flash, 0.7); shake = Math.max(shake, 42); boom(1.6); impactT = Math.max(impactT, 0.12);
   if (!shieldBlock(dmg)) hurtPlayer(dmg);
@@ -2101,6 +2146,7 @@ function bossUpdate(f, D, dt) { // true = busy (stunned or charging), so it does
   if (f.warded && ((f.wardT -= dt) <= 0 || !world.foes.some(q => q.guard === f.id && q.hp > 0))) {
     f.warded = false; ring(f.x, f.y, [120, 220, 255], f.r * 12, 14, 0.5); burst(f.x, f.y, 90, [120, 220, 255], 900, 12, 0.6); boom(0.6); callout('WARD BROKEN!', [120, 220, 255], true);
   }
+  if (f.type === 'oblivion' && world.seal) return true; // frozen while its seal is up
   if (f.stun > 0) { f.stun -= dt; return true; }
   if (f.rage) f.shootT -= dt * (f.phase === 3 ? 0.8 : 0.5); // enraged: shoots 1.5-1.8x as often
   if (f.ult) {
@@ -2134,6 +2180,152 @@ function drawBossFx(f) {
   }
   if (f.stun > 0) { g.font = `${Math.round(f.r * 0.3)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let j = 0; j < 3; j++) { const an = f.t * 4 + j * 2.09; g.fillText('💫', f.x + Math.cos(an) * f.r * 0.7, f.y - f.r * 1.1 + Math.sin(an) * f.r * 0.2); } }
 }
+// ---------- THE TRUE FINAL BOSS: OBLIVION, THE HOLLOW STAR (wave 40) ----------
+// Phase 1: three Star Cores circle it and shield it. Break them.
+// Phase 2 (66%): the SEAL OF OBLIVION. It shows you hand signs; make them, in order, before time runs out.
+//   Break the seal and it's stunned and takes a huge hit. Fail and it crushes you.
+// Phase 3 (33%): ECLIPSE. The sky goes dark, shadow copies of it close in, it blinks between them,
+//   and its ultimate, BIG CRUNCH, has to be blocked or broken.
+const OBLC = [255, 214, 140];
+const SEAL_SIGNS = ['palm', 'fist', 'point', 'peace', 'rock', 'thumb', 'three', 'shaka'];
+const SIGN_ICON = { palm: '✋', fist: '✊', point: '☝️', peace: '✌️', rock: '🤘', thumb: '👍', three: '🖖', shaka: '🤙', pinch: '🤏' };
+function oblivionSpawned(f) {
+  f.warded = true; f.wardT = 30; f.sealT = 99;
+  for (let i = 0; i < 3; i++) { const q = spawnFoe('core', f); q.guard = f.id; q.oa = i * 2.094; q.z = f.z; }
+}
+function oblivionPhase(f, D, n) {
+  f.phase = n; f.rage = true;
+  ring(f.x, f.y, OBLC, Math.max(W, H) * 1.3, 26, 0.8); burst(f.x, f.y, 200, OBLC, 1400, 18, 1);
+  flash = Math.max(flash, 0.5); shake = Math.max(shake, 34); boom(1.5); impactT = Math.max(impactT, 0.12);
+  if (n === 2) {
+    callout('OBLIVION AWAKENS', [255, 90, 90], true); f.sealT = 2;
+    toast('🔯 THE SEAL: when it shows you hand signs, make them in order, fast. Break it to stun it!');
+  } else {
+    callout('ECLIPSE', [200, 160, 255], true); f.sealT = Math.min(f.sealT, 7); f.shadeT = 0; f.blinkT = 5;
+    toast('🌑 ECLIPSE: shadow copies close in, and only one of them is real. Hit them all!');
+  }
+  f.ultT = Math.min(f.ultT ?? 9, 4);
+}
+function startSeal(f) {
+  const seq = [], n = f.phase === 3 ? 4 : 3;
+  while (seq.length < n) { const g = SEAL_SIGNS[Math.floor(Math.random() * SEAL_SIGNS.length)]; if (g !== seq[seq.length - 1]) seq.push(g); }
+  world.seal = { f, seq, i: 0, hold: 0, t: 0, len: n === 4 ? 8 : 7, flash: 0 };
+  callout('SEAL OF OBLIVION!', OBLC, true); boom(0.8); flash = Math.max(flash, 0.3); shake = Math.max(shake, 14);
+  ring(f.x, f.y, OBLC, Math.max(W, H), 16, 0.7);
+}
+function updateSeal(active, dt) {
+  const S = world.seal; if (!S) return;
+  if (!world.foes.includes(S.f) || S.f.hp <= 0 || world.over) { world.seal = null; return; }
+  S.t += dt; S.flash = Math.max(0, S.flash - dt * 3);
+  const want = S.seq[S.i];
+  // the raw sign counts even when you're out of mana (being exhausted mutes your powers, not your hands)
+  if (active.some(h => (h.rg || h.g) === want)) {
+    S.hold += dt;
+    if (S.hold >= 0.25) { S.i++; S.hold = 0; S.flash = 1; chime(); ring(W / 2, H * 0.7, GOLD, 700, 10, 0.4); burst(W / 2, H * 0.7, 40, GOLD, 600, 10, 0.5); }
+  } else S.hold = Math.max(0, S.hold - dt * 2);
+  const f = S.f, D = FOES[f.type];
+  if (S.i >= S.seq.length) { // broken!
+    world.seal = null; f.sealT = f.phase === 3 ? 11 : 14; f.stun = 4; f.ult = null;
+    f.hp -= f.max * 0.07; f.hit = 1; pops.push({ x: f.x, y: f.y - f.r, text: 'SEAL BROKEN: -7%', t: 0, c: GOLD });
+    callout('SEAL BROKEN!!', GOLD, true); questEvent('stagger'); addPower(90000);
+    ring(f.x, f.y, GOLD, Math.max(W, H) * 1.4, 24, 0.7); burst(f.x, f.y, 220, GOLD, 1500, 18, 1);
+    flash = Math.max(flash, 0.6); shake = Math.max(shake, 36); impactT = Math.max(impactT, 0.18); boom(1.6);
+  } else if (S.t >= S.len) { // too slow
+    world.seal = null; f.sealT = 12;
+    callout('OBLIVION!!', [255, 60, 60], true);
+    for (let i = 0; i < 4; i++) ring(W / 2, H / 2, i % 2 ? WHITE : OBLC, Math.max(W, H) * (1.4 - i * 0.25), 28, 0.5 + i * 0.1);
+    flash = Math.max(flash, 0.8); shake = Math.max(shake, 44); boom(1.8); impactT = Math.max(impactT, 0.12);
+    const dmg = D.dmg * 0.8 * (f.dm || 1); if (!shieldBlock(dmg)) hurtPlayer(dmg);
+  }
+}
+function oblivionAI(f, D, dt) {
+  f.z = Math.max(0.56, f.z - D.speed * dt); f.lane = Math.sin(f.t * (f.phase === 3 ? 0.7 : 0.35)) * 0.55;
+  if ((f.phase || 1) >= 2 && !world.seal && (f.sealT -= dt) <= 0) return startSeal(f);
+  if (f.phase === 3) {
+    if ((f.shadeT -= dt) <= 0) { // top up its shadow copies
+      f.shadeT = 9;
+      const have = world.foes.filter(q => q.type === 'shade' && q.hp > 0).length;
+      for (let i = have; i < 2; i++) { const q = spawnFoe('shade', f); q.lane = clamp(f.lane + (i ? 0.5 : -0.5), -0.9, 0.9); q.z = f.z + 0.05; burst(q.x, q.y, 60, [140, 100, 220], 700, 14, 0.6); }
+    }
+    if ((f.blinkT -= dt) <= 0) { // blink: swap places with one of its shadows
+      f.blinkT = 6; const sh = world.foes.find(q => q.type === 'shade' && q.hp > 0);
+      if (sh) { burst(f.x, f.y, 70, OBLC, 800, 14, 0.6); burst(sh.x, sh.y, 70, [140, 100, 220], 800, 14, 0.6); [f.lane, sh.lane] = [sh.lane, f.lane]; [f.z, sh.z] = [Math.max(0.56, sh.z), f.z]; zap(); }
+    }
+  }
+  if (f.z <= 0.58 && (f.shootT -= dt) <= 0) {
+    f.shootT = 2.6; const m = f.atk = ((f.atk || 0) + 1) % 3;
+    if (m === 0) { for (let k = -2; k <= 2; k++) { const o = spawnFoe('star', f); o.lane = clamp(f.lane + k * 0.3, -0.95, 0.95); } callout('STAR RAIN!', OBLC); boom(0.5); }
+    else if (m === 1) { // supernova pulse: block it
+      ring(f.x, f.y, OBLC, Math.max(W, H) * 1.5, 22, 0.7); ring(W / 2, H * 0.9, WHITE, Math.max(W, H), 10, 0.5);
+      shake = Math.max(shake, 24); boom(1); callout('SUPERNOVA!', OBLC);
+      const dmg = 10 * (f.dm || 1); if (!shieldBlock(dmg)) hurtPlayer(dmg);
+    } else { for (const k of [-0.25, 0.25]) { const o = spawnFoe('hex', f); o.lane = clamp(f.lane + k, -0.95, 0.95); } if (f.phase >= 2) for (const k of [-0.5, 0.5]) { const q = spawnFoe('bat', f); q.lane = clamp(f.lane + k, -0.9, 0.9); } }
+  }
+}
+function coreAI(f, D, dt) { // Star Cores circle Oblivion, shield it, and spit stars
+  const B = world.foes.find(q => q.id === f.guard);
+  if (!B) { f.hp = 0; return; }
+  f.oa = (f.oa || 0) + dt * 0.9;
+  f.lane = clamp(B.lane + Math.cos(f.oa) * 0.5, -0.95, 0.95); f.z = clamp(B.z - 0.03 + Math.sin(f.oa) * 0.06, 0.3, 1);
+  if ((f.shootT -= dt) <= 0) { f.shootT = rnd(4.5, 6.5); spawnFoe('star', f); }
+}
+function oblivionDefeated(f) {
+  save.oblivionKills = (save.oblivionKills || 0) + 1;
+  const first = save.oblivionKills === 1; saveGame();
+  world.seal = null;
+  for (const q of world.foes) if (q !== f && (q.type === 'shade' || q.type === 'core' || isProj(q))) q.hp = 0;
+  const M = Math.max(W, H);
+  for (let i = 0; i < 9; i++) { const x = rnd(W * 0.1, W * 0.9), y = rnd(H * 0.1, H * 0.6), c = [GOLD, WHITE, OBLC, STAR, [255, 120, 220]][i % 5]; ring(x, y, c, M * rnd(0.6, 1.4), 20, 0.8 + i * 0.15); burst(x, y, 140, c, 1300, 16, 1.3); }
+  novas.push({ x: f.x, y: f.y, t: 0, max: 3, k: 1, c: OBLC, c2: WHITE });
+  flash = 1; shake = 60; impactT = 0.35; boom(3); chime();
+  giveCoins(5000 * coinMul(), f.x, f.y);
+  const lines = ['THE HOLLOW STAR FALLS', 'THE SKY IS YOURS', '⭐ STARBREAKER ⭐'];
+  lines.forEach((t, i) => setTimeout(() => { callout(t, i === 2 ? GOLD : WHITE, true); chime(); }, 1300 + i * 1500));
+  toast(first ? '⭐ You beat OBLIVION, the true final boss! STARBREAKER: +25% damage forever.' : '⭐ Oblivion falls again. How far can you go?');
+}
+function drawHollowStar(g, x, y, r, t, al, rage) { // a black sun with a burning corona and one eye
+  const k = cx; cx = g;
+  g.globalAlpha = al; g.globalCompositeOperation = 'lighter';
+  glow(x, y, r * 2.2, rage ? [200, 150, 255] : OBLC, 0.55);
+  g.strokeStyle = rgba(rage ? [220, 190, 255] : OBLC, 0.75); g.lineCap = 'round';
+  for (let i = 0; i < 18; i++) { // corona flares
+    const an = i / 18 * 6.283 + t * 0.25, L = r * (1.25 + 0.25 * Math.sin(t * 3 + i * 1.7));
+    g.lineWidth = r * 0.05; g.beginPath(); g.moveTo(x + Math.cos(an) * r * 0.95, y + Math.sin(an) * r * 0.95); g.lineTo(x + Math.cos(an) * L, y + Math.sin(an) * L); g.stroke();
+  }
+  g.globalCompositeOperation = 'source-over';
+  const body = g.createRadialGradient(x, y, r * 0.2, x, y, r);
+  body.addColorStop(0, '#05030a'); body.addColorStop(0.85, '#0c0716'); body.addColorStop(1, rgba(rage ? [200, 160, 255] : OBLC, 1));
+  g.fillStyle = body; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  g.strokeStyle = 'rgba(255,240,210,.5)'; g.lineWidth = 2; // cracked halo
+  g.beginPath(); for (let i = 0; i < 6; i++) { const a0 = i * 1.047 + t * 0.4; g.arc(x, y, r * 1.12, a0, a0 + 0.7); g.moveTo(x + Math.cos(a0 + 1.047) * r * 1.12, y + Math.sin(a0 + 1.047) * r * 1.12); } g.stroke();
+  const ew = r * 0.42, eh = r * 0.2 * (0.6 + 0.4 * Math.abs(Math.sin(t * 0.7))); // the eye
+  g.fillStyle = '#fff7e0'; g.beginPath(); g.ellipse(x, y, ew, eh, 0, 0, 6.283); g.fill();
+  const lx = (W / 2 - x) / W * ew * 0.6;
+  g.fillStyle = rage ? '#b07cff' : '#ffb020'; g.beginPath(); g.arc(x + lx, y + eh * 0.15, eh * 0.85, 0, 6.283); g.fill();
+  g.fillStyle = '#000'; g.beginPath(); g.ellipse(x + lx, y + eh * 0.15, eh * 0.18, eh * 0.7, 0, 0, 6.283); g.fill();
+  g.globalAlpha = 1; cx = k;
+}
+function drawSeal() {
+  const S = world.seal; if (!S) return;
+  const g = main, n = S.seq.length, sz = Math.min(92, W / (n + 3)), y = H * 0.7, w = n * sz * 1.25;
+  g.fillStyle = 'rgba(10,5,20,.72)'; g.beginPath(); g.roundRect(W / 2 - w / 2 - 24, y - sz * 0.95, w + 48, sz * 2.1, 18); g.fill();
+  g.strokeStyle = rgba(OBLC, 0.6 + 0.4 * S.flash); g.lineWidth = 3; g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 18px system-ui, sans-serif'; g.fillStyle = '#ffe9b8';
+  g.fillText('🔯 BREAK THE SEAL: MAKE THESE SIGNS IN ORDER', W / 2, y - sz * 0.62);
+  S.seq.forEach((s, i) => {
+    const x = W / 2 - w / 2 + sz * 1.25 * (i + 0.5), cur = i === S.i, done = i < S.i;
+    g.globalAlpha = done ? 0.45 : cur ? 1 : 0.6;
+    g.font = `${Math.round(sz * (cur ? 0.78 + 0.06 * Math.sin(S.t * 10) : 0.62))}px system-ui`; g.fillText(SIGN_ICON[s], x, y + sz * 0.12);
+    if (cur && S.hold > 0) { g.strokeStyle = '#ffd34d'; g.lineWidth = 5; g.beginPath(); g.arc(x, y + sz * 0.12, sz * 0.5, -Math.PI / 2, -Math.PI / 2 + 6.283 * S.hold / 0.25); g.stroke(); }
+    if (done) { g.globalAlpha = 1; g.font = `900 ${Math.round(sz * 0.4)}px system-ui`; g.fillStyle = '#4dff8a'; g.fillText('✓', x + sz * 0.3, y - sz * 0.2); g.fillStyle = '#ffe9b8'; }
+  });
+  g.globalAlpha = 1;
+  const k = 1 - S.t / S.len;
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(W / 2 - w / 2, y + sz * 0.78, w, 8);
+  g.fillStyle = k > 0.35 ? '#ffd34d' : '#ff4d5e'; g.fillRect(W / 2 - w / 2, y + sz * 0.78, w * k, 8);
+  g.textBaseline = 'alphabetic';
+}
+
 function updateWorld(active, dt) {
   if (!world.on) return;
   if (netGuest()) return updateWorldGuest(active, dt);
@@ -2144,6 +2336,7 @@ function updateWorld(active, dt) {
     if (active.some(h => h.g === 'fist')) { world.reviveT += dt; if (world.reviveT > 1) startWorld(); } else world.reviveT = 0;
     if ((world.overT += dt) > 1.8 && !world.shopShown) { world.shopShown = true; openShop(true); } // spend your coins, then go again
   } else {
+    updateSeal(active, dt);
     world.hp = Math.min(world.maxHp, world.hp + dt * (1.2 + 0.8 * lvl('regen')));
     if (world.nextT > 0) { world.nextT -= dt; if (world.nextT <= 0) startWave(world.wave + 1); }
     else {
@@ -2184,6 +2377,10 @@ function updateWorld(active, dt) {
     }
     project(f);
     hitCheck(f, active, dt);
+    if ((f.dT = (f.dT || 0) - dt) <= 0 && f.dAcc > 0.05 && !D.proj) { // damage numbers, bundled so they don't spam
+      if (pops.length < 60) pops.push({ x: f.x + rnd(-0.4, 0.4) * f.r, y: f.y - f.r * 0.5, text: String(Math.max(1, Math.round(f.dAcc * 10))), t: 0.15, c: f.dAcc > 4 ? GOLD : WHITE, dmg: f.dAcc > 4 ? 2 : 1 });
+      f.dAcc = 0; f.dT = 0.25;
+    }
     if (f.hp <= 0) { killFoe(f); world.foes.splice(i, 1); }
   }
 }
@@ -2251,6 +2448,16 @@ function drawWorld(now) {
   const fog = g.createLinearGradient(0, hz - 30, 0, hz + 40);
   fog.addColorStop(0, 'rgba(255,120,140,0)'); fog.addColorStop(0.5, 'rgba(255,120,160,.45)'); fog.addColorStop(1, 'rgba(255,120,160,0)');
   g.fillStyle = fog; g.fillRect(-40, hz - 30, W + 80, 70);
+  // ECLIPSE (Oblivion's last phase): the sun goes black and the world goes dark
+  const ob = world.foes.find(q => q.type === 'oblivion');
+  world.ecl = lerp(world.ecl || 0, ob && ob.phase === 3 ? 1 : 0, 0.03);
+  if (world.ecl > 0.01) {
+    const e = world.ecl;
+    g.fillStyle = `rgba(4,0,14,${0.62 * e})`; g.fillRect(-40, -40, W + 80, H + 80);
+    const k = cx; cx = g; g.globalCompositeOperation = 'lighter'; glow(sx, sy, sr * 2, [190, 150, 255], 0.6 * e); g.globalCompositeOperation = 'source-over'; cx = k;
+    g.globalAlpha = e; g.fillStyle = '#000'; g.beginPath(); g.arc(sx, sy, sr * 1.02, 0, 6.283); g.fill();
+    g.strokeStyle = 'rgba(230,210,255,.9)'; g.lineWidth = 3; g.stroke(); g.globalAlpha = 1;
+  }
 }
 
 // --- monsters (drawn solid on the camera/world layer) ---
@@ -2470,6 +2677,18 @@ function drawFoe(f) {
     g.globalCompositeOperation = 'source-over'; cx = k;
     g.fillStyle = ec; g.beginPath(); g.arc(x - r * 0.1, y - r * 0.74 + bob, r * 0.04, 0, 6.283); g.arc(x + r * 0.1, y - r * 0.74 + bob, r * 0.04, 0, 6.283); g.fill();
     for (let i = 0; i < 2; i++) { const an = t * 1.8 + i * Math.PI, ox = x + Math.cos(an) * r * 0.95, oy = y - r * 0.1 + Math.sin(an) * r * 0.3; g.fillStyle = '#0a0010'; g.beginPath(); g.arc(ox, oy, r * 0.12, 0, 6.283); g.fill(); }
+  } else if (f.type === 'oblivion' || f.type === 'shade') {
+    drawHollowStar(g, x, y + Math.sin(t * 1.2) * r * 0.04, r, t, f.type === 'shade' ? 0.82 : 1, f.type === 'shade' || f.phase === 3);
+  } else if (f.type === 'core') { // a small burning star with spinning spikes
+    const k = cx; cx = g; g.globalCompositeOperation = 'lighter'; glow(x, y, r * 2.2, c, 0.9); g.globalCompositeOperation = 'source-over'; cx = k;
+    g.fillStyle = '#fff4d6'; g.beginPath();
+    for (let i = 0; i < 16; i++) { const an = i / 16 * 6.283 + t * 2, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); }
+    g.closePath(); g.fill(); g.fillStyle = '#ffb020'; g.beginPath(); g.arc(x, y, r * 0.3, 0, 6.283); g.fill();
+  } else if (f.type === 'star') {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#ffe08a'); gr.addColorStop(1, 'rgba(255,190,60,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - r * 1.2, y); g.lineTo(x + r * 1.2, y); g.moveTo(x, y - r * 1.2); g.lineTo(x, y + r * 1.2); g.stroke();
   } else if (f.type === 'hex') {
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, '#f6e6ff'); gr.addColorStop(0.4, '#b46aff'); gr.addColorStop(1, 'rgba(120,40,255,0)');
@@ -2497,6 +2716,29 @@ function drawWorldHUD(now) {
     v.addColorStop(0, 'rgba(255,0,30,0)'); v.addColorStop(1, `rgba(255,0,30,${world.hurtT * 0.9})`);
     g.fillStyle = v; g.fillRect(0, 0, W, H);
   }
+  if (world.hp / world.maxHp < 0.25 && !world.over) { // low HP: the edges pulse like a heartbeat
+    const beat = Math.pow(Math.max(0, Math.sin(now / 1000 * 7.5)), 6);
+    const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+    v.addColorStop(0, 'rgba(255,0,30,0)'); v.addColorStop(1, `rgba(255,0,30,${0.25 + 0.35 * beat})`);
+    g.fillStyle = v; g.fillRect(0, 0, W, H);
+  }
+  drawSeal();
+  if (world.intro) { // boss title card
+    const it = world.intro, k = (now - it.t0) / 1000, dur = it.fin ? 3.4 : 2.6;
+    if (k > dur) world.intro = null;
+    else {
+      const ink = Math.min(1, k / 0.35, (dur - k) / 0.4), bar = H * 0.12 * ink;
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar);
+      g.globalAlpha = ink; g.textAlign = 'center';
+      const fs = Math.min(it.fin ? 84 : 70, W / Math.max(8, it.name.length * 0.62));
+      g.font = `italic 900 ${Math.round(fs)}px Impact, "Arial Black", sans-serif`;
+      const yy = H * 0.42, slide = (1 - Math.min(1, k / 0.5)) * W * 0.15;
+      g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText(it.name, W / 2 + slide, yy);
+      g.fillStyle = it.fin ? '#ffd34d' : '#ff4d6a'; g.fillText(it.name, W / 2 + slide, yy);
+      g.font = 'italic 700 22px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText('— ' + it.sub + ' —', W / 2 - slide, yy + 42);
+      g.globalAlpha = 1;
+    }
+  }
   const bw = Math.min(360, W * 0.5), bx = W / 2 - bw / 2, by = 48;
   g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(bx - 3, by - 3, bw + 6, 16, 8); g.fill();
   const k = world.hp / world.maxHp;
@@ -2512,7 +2754,7 @@ function drawWorldHUD(now) {
     g.font = 'italic 900 16px Impact, "Arial Black", sans-serif'; g.fillStyle = '#fff'; g.fillText(FOES[boss.type].name + (FOES[boss.type].armor ? '  🛡️ ARMORED' : ''), W / 2, y2 + 32);
     g.fillStyle = 'rgba(255,255,255,.8)'; for (const q of [0.6, 0.3]) g.fillRect(x2 + w2 * q - 1, y2 - 3, 2, 18); // phase marks
     const uk = boss.ult ? boss.ult.t / boss.ult.len : boss.ultK || 0;
-    const st = boss.stun > 0 ? ['💫 STAGGERED: +50% damage!', '#ffd34d'] : uk > 0 ? ['⚠️ ULTIMATE INCOMING: block 👍 or hit it hard!', '#ff5a6a'] : boss.warded ? ['🛡️ WARDED: kill its guards', '#9be8ff'] : boss.rage ? ['😡 ENRAGED', '#ff8a8a'] : null;
+    const st = boss.stun > 0 ? ['💫 STAGGERED: +50% damage!', '#ffd34d'] : uk > 0 ? ['⚠️ ULTIMATE INCOMING: block 👍 or hit it hard!', '#ff5a6a'] : boss.warded ? [boss.type === 'oblivion' ? '🛡️ SHIELDED: break the 3 Star Cores circling it' : '🛡️ WARDED: kill its guards', '#9be8ff'] : boss.rage ? ['😡 ENRAGED', '#ff8a8a'] : null;
     if (st) { g.font = '800 14px system-ui, sans-serif'; g.fillStyle = st[1]; g.fillText(st[0], W / 2, y2 + 52); }
     if (boss.ult) { // break meter
       const bk = Math.min(1, boss.ult.dmg / (boss.max * STAGGER));
@@ -2535,7 +2777,7 @@ const bow = { on: false, t: 0, a: null, b: null, k: 0 };
 const arrows = [], clones = [], holes = [];
 const blizzard = { on: false, t: 0, len: 6, tickT: 0, remote: false };
 const dome = { on: false, t: 0, len: 5, remote: false };
-const combo2 = { rock: 0, thumb: 0, three: 0 };
+const combo2 = { rock: 0, thumb: 0, three: 0, shaka: 0 };
 const pinchPt = h => ({ x: (h.pts[4].x + h.pts[8].x) / 2, y: (h.pts[4].y + h.pts[8].y) / 2, key: h.key });
 // both hands making the same sign for T seconds: fires once, then you have to let go
 function twoHold(active, g, dt, T, label, c) {
@@ -2704,6 +2946,194 @@ function updateMorePowers(active, dt) {
       flash = Math.max(flash, 0.4); shake = Math.max(shake, 22); boom(1.1); impactT = Math.max(impactT, 0.08);
       if (!h.remote) areaDamage(h.x, h.y, R * 1.6, 6);
       holes.splice(i, 1);
+    }
+  }
+}
+
+// ---------- NEW POWERS: Spirit Bullet 👉, Tidal Wave 🤙, Mountain Breaker ✊+✋, Maelstrom 🤙🤙 ----------
+const WATER = [70, 190, 255], BULLETC = [255, 236, 160], ROCKC = [255, 160, 70];
+const bullets = [], tides = [], cracks = [];
+const mael = { on: false, t: 0, len: 6, x: 0, y: 0, remote: false };
+const brk = { t: 0, done: false, cool: 0, lockT: 0 };
+let tideCool = 0, shakaN = 0, gunShots = 0;
+// 👉 → ☝️: drop your thumb like a gun's hammer. It needs a steady finger-gun first, then a real drop
+// (two or more frames), so a thumb that flickers for a single frame never fires.
+function gunTrigger(st, dt) {
+  if (st.g !== 'point') { st.gunT = 0; st.dropT = 0; return false; }
+  if (st.gun) { st.gunT = (st.gunT || 0) + dt; st.dropT = 0; st.gunPeak = Math.max(st.gunPeak || 0, st.tOut || 0); return false; }
+  st.dropT = (st.dropT || 0) + dt;
+  if (st.dropT < 0.08) return false;
+  // ...and the thumb must have been clearly up at some point, not hovering on the line
+  const fire = (st.gunT || 0) > 0.3 && st.gunPeak > GEST_T.thumbIn + 0.12; st.gunT = 0; st.gunPeak = 0; return fire;
+}
+const FIRE_FOES = new Set(['phoenix', 'imp', 'orb', 'bomber', 'star']);
+function fireBullet(x, y, dx, dy) {
+  netFx('bullet', [q3(x / W), q3(y / H), q3(dx), q3(dy)]);
+  let tg = null, best = 0.92; // locks on to whatever is closest to your aim (within ~23°)
+  if (!COSMETIC) for (const t of spellTargets()) {
+    if (t.phased || t.hp <= 0) continue;
+    const vx = t.x - x, vy = t.y - y, L = Math.hypot(vx, vy) || 1, cs = (vx * dx + vy * dy) / L;
+    if (cs > best) { best = cs; tg = t; }
+  }
+  bullets.push({ x, y, dx, dy, v: 3600, t: 0, tg, trail: [{ x, y }], remote: COSMETIC });
+  ring(x, y, BULLETC, 520, 7, 0.25); burst(x, y, 26, BULLETC, 700, 8, 0.3);
+  glow(x, y, 90, WHITE, 1); pops.push({ x, y: y - 30, text: 'BANG!', t: 0.25, c: BULLETC });
+  zap(); boom(0.35); shake = Math.max(shake, 8); impactT = Math.max(impactT, 0.025); addPower(3000);
+}
+function startTide(x) {
+  netFx('tide', [q3(x / W)]);
+  tides.push({ t: 0, len: 1.25, x, hit: new Set(), remote: COSMETIC });
+  callout('TIDAL WAVE!', WATER, true); whoosh(); boom(0.9); shake = Math.max(shake, 16); flash = Math.max(flash, 0.2); addPower(20000);
+}
+function mountainBreaker(x, y, hs) {
+  netFx('breaker', [q3(x / W), q3(y / H), q3(hs / Math.min(W, H))]);
+  const M = Math.max(W, H);
+  ring(x, y, ROCKC, M * 1.1, 26, 0.6); ring(x, y, WHITE, M * 0.7, 10, 0.4); ring(W / 2, H, ROCKC, M * 1.4, 30, 0.8);
+  burst(x, y, 160, ROCKC, M * 0.8, 18, 0.9);
+  for (let i = 0; i < 40; i++) spawn({ x: rnd(0, W), y: H + 10, vx: rnd(-200, 200), vy: -rnd(700, 1500), life: rnd(0.8, 1.4), size: rnd(8, 20), c: Math.random() < 0.3 ? [140, 110, 90] : ROCKC, kind: 'shard', drag: 0.4, grav: 1800 });
+  for (let i = 0; i < 9; i++) { // the ground splits open
+    const pts = [{ x: W * (0.1 + 0.8 * Math.random()), y: H }]; let a = -Math.PI / 2 + rnd(-0.7, 0.7);
+    for (let k = 0; k < 7; k++) { const q = pts[pts.length - 1]; a += rnd(-0.5, 0.5); pts.push({ x: q.x + Math.cos(a) * H * 0.07, y: q.y + Math.sin(a) * H * 0.07 }); }
+    cracks.push({ pts, t: 0, life: 1.4 });
+  }
+  flash = Math.max(flash, 0.35); shake = Math.max(shake, 38); impactT = Math.max(impactT, 0.14); speedT = 0.8; speedFocus = { x, y };
+  boom(1.5); callout('MOUNTAIN BREAKER!!', ROCKC, true); addPower(45000);
+  if (COSMETIC) return;
+  for (const t of spellTargets()) {
+    const boss = t.type && FOES[t.type].boss;
+    if (boss && t.ult) t.ult.dmg += t.max * 0.05; // a dedicated ultimate-breaker
+    damage(t, boss ? 6 : 7);
+    if (t.type && !boss && !isProj(t)) { t.held = Math.max(t.held || 0, 1.6); t.z = Math.min(1, t.z + 0.12); }
+  }
+}
+function maelStart(x) {
+  netFx('mael', [q3(x / W)]);
+  Object.assign(mael, { on: true, t: 0, x, y: H * 0.6, remote: COSMETIC });
+  ring(x, H * 0.6, WATER, Math.max(W, H) * 1.2, 22, 0.7); flash = Math.max(flash, 0.3); shake = Math.max(shake, 18);
+  callout('MAELSTROM!', WATER, true); whoosh(); boom(1); chime(); addPower(40000);
+}
+function updateNewPowers(active, dt) {
+  const [a, b] = active;
+  tideCool = Math.max(0, tideCool - dt); brk.cool = Math.max(0, brk.cool - dt);
+  shakaN = active.filter(h => h.g === 'shaka').length;
+
+  // --- Maelstrom: two 🤙 held ---
+  if (!mael.on && twoHold(active, 'shaka', dt, 1, 'MAELSTROM', WATER) && need('maelstrom') && spend(45)) maelStart((a.pc.x + b.pc.x) / 2);
+
+  // --- Mountain Breaker: a fist in one hand, an open palm in the other. Slam them together ---
+  if (limit.on || limit.armT > 0) brk.lockT = 0.8; // that's Limit Break's fists opening, not a slam
+  brk.lockT = Math.max(0, brk.lockT - dt);
+  const fp = a && b && ((a.g === 'fist' && b.g === 'palm') || (a.g === 'palm' && b.g === 'fist'));
+  if (fp && brk.lockT <= 0 && !twin.on) {
+    const fh = a.g === 'fist' ? a : b, ph = fh === a ? b : a, hs = (a.hs0 + b.hs0) / 2, d = dist(fh.pc, ph.pc);
+    brk.t += dt;
+    if (d > hs * 2.3) brk.done = false; // pull apart to slam again
+    if (!brk.done && brk.t > 0.25 && d < hs * 1.5) {
+      brk.done = true;
+      if (brk.cool <= 0 && need('breaker') && spend(35)) { brk.cool = 2.5; mountainBreaker((fh.pc.x + ph.pc.x) / 2, (fh.pc.y + ph.pc.y) / 2, hs); }
+    } else if (!brk.done && brk.t > 0.25 && d < hs * 3.2) { // winding up: the air between your hands cracks
+      const k = clamp(1 - (d - hs * 1.5) / (hs * 1.7), 0, 1);
+      addBolt(fh.pc.x, fh.pc.y, ph.pc.x, ph.pc.y, mixc(ROCKC, WHITE, 0.3 + 0.4 * k), 0.8 + k, 0.05);
+      glow(fh.pc.x, fh.pc.y, hs * (0.8 + k), ROCKC, 0.5 + 0.4 * k);
+      callout(k > 0.6 ? 'SLAM IT!' : 'MOUNTAIN BREAKER...', ROCKC);
+    }
+  } else { brk.t = 0; brk.done = false; }
+
+  // --- Spirit Bullets ---
+  const pool = COSMETIC ? [] : spellTargets();
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const u = bullets[i]; u.t += dt;
+    if (u.tg && (u.tg.hp <= 0 || !pool.includes(u.tg))) u.tg = null;
+    if (u.tg) { // homes in, hard
+      const vx = u.tg.x - u.x, vy = u.tg.y - u.y, L = Math.hypot(vx, vy) || 1, k = Math.min(1, dt * 14);
+      u.dx += (vx / L - u.dx) * k; u.dy += (vy / L - u.dy) * k; const n = Math.hypot(u.dx, u.dy) || 1; u.dx /= n; u.dy /= n;
+    }
+    u.x += u.dx * u.v * dt; u.y += u.dy * u.v * dt;
+    u.trail.push({ x: u.x, y: u.y }); if (u.trail.length > 8) u.trail.shift();
+    let done = u.t > 1.2 || u.x < -200 || u.x > W + 200 || u.y < -200 || u.y > H + 200;
+    if (!u.remote && !done) for (const t of pool) {
+      if (t.phased || dist(t, u) > t.r + 18) continue;
+      const head = Math.random() < 0.25, arm = t.type ? FOES[t.type].armor || 1 : 1;
+      damage(t, 7 * (head ? 2 : 1) / arm); // pierces armor
+      if (head) pops.push({ x: t.x, y: t.y - t.r - 20, text: 'HEADSHOT!', t: 0, c: BULLETC });
+      if (t.type) questEvent('bullet');
+      burst(u.x, u.y, 40, BULLETC, 900, 10, 0.4); ring(u.x, u.y, BULLETC, 400, 6, 0.25); boom(0.3);
+      done = true; break;
+    }
+    cx.lineCap = 'round';
+    for (const [w, c, al] of [[14, BULLETC, 0.3], [5, BULLETC, 0.9], [2, WHITE, 1]]) {
+      cx.strokeStyle = rgba(c, al); cx.lineWidth = w; cx.beginPath(); u.trail.forEach((q, j) => j ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); cx.stroke();
+    }
+    glow(u.x, u.y, 40, BULLETC, 1);
+    if (done) bullets.splice(i, 1);
+  }
+
+  // --- Tidal Wave: a wall of water rises from the bottom and sweeps the whole field ---
+  for (let i = tides.length - 1; i >= 0; i--) {
+    const w = tides[i]; w.t += dt;
+    const k = Math.min(1, w.t / w.len), e = 1 - Math.pow(1 - k, 2), crest = H + 80 - (H * 1.25) * e, al = Math.min(1, (w.len + 0.35 - w.t) / 0.35);
+    if (!w.remote) for (const t of pool) {
+      if (w.hit.has(t) || t.y < crest) continue;
+      w.hit.add(t);
+      const fire = t.type && FIRE_FOES.has(t.type), boss = t.type && FOES[t.type].boss;
+      if (t.type === 'bomber' && t.hp > 0) { t.hp = 0; pops.push({ x: t.x, y: t.y - t.r, text: 'FUSE OUT!', t: 0, c: WATER }); continue; }
+      damage(t, fire ? 10 : 5);
+      if (t.type && !isProj(t)) t.z = Math.min(1, t.z + (boss ? 0.05 : 0.22)); // washed back
+      burst(t.x, t.y, 24, WATER, 600, 10, 0.5);
+    }
+    // the wave: a churning band of water with foam on the crest
+    const wav = x => crest + Math.sin(x / W * 9 + w.t * 7) * 18 + Math.sin(x / W * 23 - w.t * 11) * 8;
+    cx.beginPath(); cx.moveTo(-20, H + 20);
+    for (let x = -20; x <= W + 20; x += 24) cx.lineTo(x, wav(x));
+    cx.lineTo(W + 20, H + 20); cx.closePath();
+    const gr = cx.createLinearGradient(0, crest - 20, 0, Math.min(H + 20, crest + H * 0.5));
+    gr.addColorStop(0, rgba(mixc(WATER, WHITE, 0.4), 0.5 * al)); gr.addColorStop(1, rgba(WATER, 0));
+    cx.fillStyle = gr; cx.fill();
+    cx.strokeStyle = rgba(WHITE, 0.85 * al); cx.lineWidth = 6; cx.beginPath();
+    for (let x = -20; x <= W + 20; x += 24) x < 0 ? cx.moveTo(x, wav(x)) : cx.lineTo(x, wav(x));
+    cx.stroke();
+    for (let j = 0; j < 10; j++) { const x = rnd(0, W); spawn({ x, y: wav(x), vx: rnd(-120, 120), vy: -rnd(200, 600), life: rnd(0.4, 0.8), size: rnd(6, 14), c: Math.random() < 0.5 ? WHITE : WATER, drag: 1, grav: 900 }); }
+    if (w.t > w.len + 0.35) tides.splice(i, 1);
+  }
+
+  // --- Maelstrom: a whirlpool that drags everything in and grinds it down ---
+  if (mael.on) {
+    mael.t += dt;
+    const al = Math.min(1, mael.t / 0.4, (mael.len - mael.t) / 0.5), R = Math.min(W, H) * 0.32, x = mael.x, y = mael.y;
+    for (let j = 0; j < 5; j++) { // spiral arms
+      cx.strokeStyle = rgba(mixc(WATER, WHITE, j * 0.12), (0.75 - j * 0.1) * al); cx.lineWidth = 9 - j;
+      cx.beginPath();
+      for (let s = 0; s <= 40; s++) { const q = s / 40, an = -mael.t * 4 + j * 1.2566 + q * 5, rr = R * (1.25 - q); const px = x + Math.cos(an) * rr, py = y + Math.sin(an) * rr * 0.45; s ? cx.lineTo(px, py) : cx.moveTo(px, py); }
+      cx.stroke();
+    }
+    glow(x, y, R * 0.7, WATER, 0.6 * al);
+    for (let j = 0; j < 6; j++) { const an = Math.random() * 6.283, d = R * rnd(0.9, 1.5); spawn({ x: x + Math.cos(an) * d, y: y + Math.sin(an) * d * 0.45, vx: (-Math.cos(an) - Math.sin(an)) * d * 1.6, vy: (-Math.sin(an) + Math.cos(an)) * d * 0.7, life: 0.5, size: rnd(5, 11), c: Math.random() < 0.4 ? WHITE : WATER, drag: 1 }); }
+    if (!mael.remote) for (const t of pool) {
+      if (dist(t, mael) > R * 1.7 + t.r) continue;
+      const boss = t.type && FOES[t.type].boss;
+      if (t.type && isProj(t)) { t.hp = 0; continue; } // swallowed
+      damage(t, dt * (boss ? 1.2 : 2.2));
+      if (t.type && !boss) { // dragged toward the eye of the storm
+        t.held = Math.max(t.held || 0, 0.12); const p = 1 - t.z, kk = p * p, ln = (x - W / 2) / (W * 0.07 + kk * W * 0.42);
+        t.lane += (clamp(ln, -0.95, 0.95) - t.lane) * Math.min(1, dt * 2);
+      }
+    }
+    if (mael.t > mael.len) {
+      mael.on = false; ring(x, y, WATER, Math.max(W, H), 22, 0.6); burst(x, y, 160, WATER, Math.max(W, H) * 0.6, 14, 0.9);
+      for (let i = 0; i < 40; i++) spawn({ x: x + rnd(-R, R) * 0.4, y, vx: rnd(-200, 200), vy: -rnd(900, 1700), life: rnd(0.7, 1.2), size: rnd(8, 16), c: Math.random() < 0.4 ? WHITE : WATER, drag: 0.3, grav: 1600 });
+      shake = Math.max(shake, 20); boom(1.1); callout('GEYSER!', WATER, true);
+      if (!mael.remote) areaDamage(x, y, R * 1.8, 5);
+    }
+  }
+
+  // --- ground cracks from the Mountain Breaker ---
+  for (let i = cracks.length - 1; i >= 0; i--) {
+    const c = cracks[i]; c.t += dt; if (c.t > c.life) { cracks.splice(i, 1); continue; }
+    const al = 1 - c.t / c.life, n = Math.min(c.pts.length, 1 + Math.floor(c.t * 40));
+    for (const [w, col, aa] of [[14, ROCKC, 0.35], [4, mixc(ROCKC, WHITE, 0.6), 1]]) {
+      cx.strokeStyle = rgba(col, aa * al); cx.lineWidth = w; cx.beginPath();
+      for (let j = 0; j < n; j++) j ? cx.lineTo(c.pts[j].x, c.pts[j].y) : cx.moveTo(c.pts[j].x, c.pts[j].y);
+      cx.stroke();
     }
   }
 }
@@ -3070,6 +3500,10 @@ function replayFx(k, a, p) {
   else if (k === 'clones') summonClones();
   else if (k === 'blizz') blizzardStart();
   else if (k === 'dome') domeStart();
+  else if (k === 'bullet') fireBullet(X(a[0]), Y(a[1]), a[2], a[3]);
+  else if (k === 'tide') startTide(X(a[0]));
+  else if (k === 'breaker') mountainBreaker(X(a[0]), Y(a[1]), S(a[2]));
+  else if (k === 'mael') maelStart(X(a[0]));
 }
 
 // draw the other players: their hands, their powers, their name
@@ -3402,6 +3836,7 @@ function frame(now) {
   updateTwin(active, dt);
   updateSorcery(active, dt);
   updateMorePowers(active, dt);
+  updateNewPowers(active, dt);
   updatePvp(active, dt);
   const acts = active.map(h => updateHand(h, dt, now)); // may draw charge glows
   act = Math.max(0, ...acts, twin.on ? 0.7 + twin.charge * 0.1 : 0, limit.on ? 0.8 : 0, zone.on ? 0.6 : 0);
@@ -3665,7 +4100,7 @@ function frame(now) {
   drawCallouts(dt);
   for (let i = pops.length - 1; i >= 0; i--) {
     const p = pops[i]; p.t += dt; if (p.t > 1) { pops.splice(i, 1); continue; }
-    main.globalAlpha = 1 - p.t; main.font = 'italic 900 26px Impact, "Arial Black", sans-serif'; main.textAlign = 'center';
+    main.globalAlpha = 1 - p.t; main.font = `italic 900 ${p.dmg === 1 ? 20 : p.dmg === 2 ? 32 : 26}px Impact, "Arial Black", sans-serif`; main.textAlign = 'center';
     main.lineWidth = 5; main.strokeStyle = '#000'; main.strokeText(p.text, p.x, p.y - p.t * 60);
     main.fillStyle = rgba(mixc(p.c, WHITE, 0.4), 1); main.fillText(p.text, p.x, p.y - p.t * 60); main.globalAlpha = 1;
   }
@@ -3807,7 +4242,7 @@ addEventListener('keydown', e => {
   const m = { h: 'guide', c: 'theme', v: 'bones', m: 'sound', s: 'snap', t: 'train', g: 'glow', r: 'rec', w: 'world', q: 'sorcery', k: 'camera', b: 'shop', p: 'net', x: 'duel' }[e.key.toLowerCase()];
   if (m && $('#hud').style.display === 'block') actions[m]();
 });
-if (TEST) { window.__start = start; window.__dbg = { pvp, rivals, duelStart, livePeers, bow, arrows, clones, blizzard, dome, holes, spellTargets, castSpell, startWorld, giveXP, doRebirth, FOES, spawnFoe, killFoe, finishInk, damage, net, netJoin, amHost, coop, MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, get shieldE() { return shieldE; }, get power() { return power; } }; }
+if (TEST) { window.__start = start; window.__dbg = { pvp, rivals, duelStart, livePeers, bow, arrows, clones, blizzard, dome, holes, spellTargets, castSpell, startWorld, giveXP, doRebirth, FOES, spawnFoe, killFoe, finishInk, damage, net, netJoin, amHost, coop, MP, save, shop, openShop, giveCoins, sorc, recognize, train, zone, limit, actions, world, startWave, twin, hands, hurtPlayer, dragon, bullets, tides, mael, brk, cracks, startSeal, get seal() { return world.seal; }, mountainBreaker, startTide, maelStart, fireBullet, get shieldE() { return shieldE; }, get power() { return power; } }; }
 </script>
 </body>
 </html>
