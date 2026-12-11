@@ -180,12 +180,12 @@
     🤙🤙 Hold: <b>MAELSTROM</b> (a whirlpool that drags them in)<br>
     ☝️☝️ Cross your rays: <b>Beam Clash</b>
     <h4>MODES</h4>
-    🌍 <b>Monster World</b>: stop the monsters before they reach you. Bosses every 5 waves, 👑 at 30, ⭐ the true final boss at 40 • 🎯 <b>Training</b><br>
+    🌍 <b>Monster World</b>: stop the monsters before they reach you. Bosses every 5 waves, 👑 at 30, ⭐ the true final boss at 40 (practice it any time: 🛒 shop) • 🎯 <b>Training</b><br>
     🔮 <b>Sorcery</b>: draw glyphs in the air with your finger to cast spells<br>
     🔋 <b>Mana</b>: unlimited in free play. In Monster World every power uses some: run out and you're exhausted until it refills<br>
     ⭐ <b>Progress</b>: kill monsters for XP and levels. Reach far enough to <b>REBIRTH</b> for permanent bonuses<br>
     👥 <b>Multiplayer</b>: make a room, send your friend the link, fight together. Hit the same monster at once: <b>DUO STRIKE</b><br>
-    ⚔️ <b>Duel</b> (X): fight your friends! They appear across the arena. Hit them with anything, block with 👍<br>
+    ⚔️ <b>Duel</b> (X): fight your friends! You're both little fighters on opposite ends of an arena. Aim anything at their fighter (it locks on if you're close), slide your hands sideways to dodge, block with 👍<br>
     🛒 <b>Shop</b>: earn 🪙 in Monster World. Buy upgrades and new powers. Finish 📜 quests for bonus coins
   </div>
   <div id="buttons">
@@ -669,8 +669,9 @@ function updateHand(st, dt, now) {
     const speed = Math.hypot(st.vx, st.vy);
     if (!dual && st.orb > 0.45 && st.cool <= 0 && st.gT > 0.25 && speed > Math.max(1100, hs * 9) && spend(10)) {
       const v = Math.max(speed * 1.3, 1700);
-      comets.push({ x: st.pc.x, y: st.pc.y, vx: st.vx / speed * v, vy: st.vy / speed * v, r, c, life: 3 });
-      netFx('comet', [q3(st.pc.x / W), q3(st.pc.y / H), q3(st.vx / speed * v / W), q3(st.vy / speed * v / H), q3(r / Math.min(W, H))]);
+      const [cvx, cvy] = duelAim(st.pc.x, st.pc.y, st.vx / speed * v, st.vy / speed * v);
+      comets.push({ x: st.pc.x, y: st.pc.y, vx: cvx, vy: cvy, r, c, life: 3 });
+      netFx('comet', [q3(st.pc.x / W), q3(st.pc.y / H), q3(cvx / W), q3(cvy / H), q3(r / Math.min(W, H))]);
       st.orb = 0; st.cool = 0.7; whoosh(); callout('COMET ORB!', c);
       addPower(1200);
     }
@@ -698,7 +699,7 @@ function updateHand(st, dt, now) {
     const tip = p[8], base = p[5];
     let dx = tip.x - base.x, dy = tip.y - base.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
     // 👉 finger gun: thumb up = aim (a laser sight, no ray), drop the thumb = BANG
-    if (gunTrigger(st, dt)) { if (st.cool <= 0 && spend(5)) { fireBullet(tip.x, tip.y, dx, dy); st.cool = 0.3; gunShots++; } st.gT = 0; st.beamOn = false; st.beamLv = 1; }
+    if (gunTrigger(st, dt)) { if (st.cool <= 0 && spend(5)) { fireBullet(tip.x, tip.y, ...duelAim(tip.x, tip.y, dx, dy)); st.cool = 0.3; gunShots++; } st.gT = 0; st.beamOn = false; st.beamLv = 1; }
     if (st.gunT > 0.12) {
       st.gT = 0; st.beamOn = false; st.beamLv = 1; st.beam = null;
       cx.strokeStyle = rgba(BULLETC, 0.35); cx.lineWidth = 2; cx.setLineDash([10, 12]); cx.beginPath(); cx.moveTo(tip.x, tip.y); cx.lineTo(tip.x + dx * Math.max(W, H), tip.y + dy * Math.max(W, H)); cx.stroke(); cx.setLineDash([]);
@@ -718,7 +719,8 @@ function updateHand(st, dt, now) {
         if (lv === 3) impactT = Math.max(impactT, 0.06);
       }
       act = 0.8 + lv * 0.06; addPower(dt * 900 * lv); cost += [16, 22, 28][lv - 1];
-      st.beam = { x: tip.x, y: tip.y, dx, dy, lv };
+      const [bx, by] = duelAim(tip.x, tip.y, dx, dy);
+      st.beam = { x: tip.x, y: tip.y, dx: bx, dy: by, lv };
     }
   } else { st.beam = null; st.gunT = 0; st.dropT = 0; }
 
@@ -1738,7 +1740,7 @@ const perk = id => (save.perks || {})[id] || 0;
 // ---- hero level: XP from every kill. Each level = +2% damage and a coin reward ----
 const xpNeed = L => Math.round(120 * Math.pow(1.22, L - 1));
 function giveXP(n) {
-  if (!world.on) return;
+  if (!world.on || world.practice) return;
   save.level ||= 1; save.xp = (save.xp || 0) + n * (1 + 0.2 * lvl('xpup')) * (1 + 0.1 * (save.rebirths || 0));
   while (save.xp >= xpNeed(save.level)) {
     save.xp -= xpNeed(save.level); save.level++;
@@ -1789,6 +1791,7 @@ function need(id) {
 const coinFx = [];
 let coinShown = save.coins;
 function giveCoins(n, x, y) {
+  if (world.on && world.practice) return; // practice is for learning, not farming
   n = Math.max(1, Math.round(n)); save.coins += n; save.earned += n; world.runCoins = (world.runCoins || 0) + n; saveGame();
   for (let i = 0; i < Math.min(14, 2 + n / 6); i++) coinFx.push({ x: x + rnd(-20, 20), y: y + rnd(-20, 20), vx: rnd(-260, 260), vy: rnd(-420, -120), t: -i * 0.03, v: n / Math.min(14, 2 + n / 6) });
   pops.push({ x, y: y - 30, text: '+' + n + ' 🪙', t: 0, c: GOLD });
@@ -1819,7 +1822,7 @@ function newQuest() {
 }
 function fillQuests() { while (save.quests.length < 3) save.quests.push(newQuest()); saveGame(); renderQuests(); }
 function questEvent(k, v = 1) {
-  if (!world.on) return;
+  if (!world.on || world.practice) return;
   let changed = false;
   save.quests.forEach((q, i) => {
     if (q.k !== k) return;
@@ -1855,6 +1858,8 @@ function renderShop() {
   const pick = world.over || world.wave === 0 ? `<div class="starts">Start at wave: ${starts.map(w => `<button data-start="${w}" class="${(world.startAt || 1) === w ? 'sel' : ''}">${w}</button>`).join('')} <small>(later waves drop more coins)</small></div>` : '';
   el.innerHTML = `<div class="box">
     <div class="top"><h2>🛒 SHOP</h2><div class="bal">🪙 ${save.coins.toLocaleString()}</div></div>
+    <h3>⭐ PRACTICE THE FINAL BOSS <small>(no coins, no deaths: just learn it)</small></h3>
+    <div class="starts">${[['1', 'Phase 1: Star Cores'], ['2', 'Phase 2: The Seal'], ['3', 'Phase 3: Eclipse']].map(([k, t]) => `<button data-practice="${k}">${t}</button>`).join('')}</div>
     <h3>UPGRADES <small>(work everywhere)</small></h3><div class="grid">${up}</div>
     <h3>POWERS <small>(Monster World starts you with the basics: buy the rest)</small></h3><div class="grid">${pw}</div>
     ${pick}
@@ -1899,6 +1904,7 @@ function shopClick(e) {
     if (!rbConfirm) { rbConfirm = true; renderShop(); return; }
     rbConfirm = false; doRebirth();
   } else if (b.dataset.start) world.startAt = +b.dataset.start;
+  else if (b.dataset.practice) return startPractice(+b.dataset.practice);
   else if (b.dataset.close) return openShop(false);
   renderShop(); updateBook();
 }
@@ -1936,6 +1942,7 @@ const world = { on: false, wave: 0, hp: 100, maxHp: 100, foes: [], toSpawn: 0, s
 let worldBG = null, worldStars = [];
 
 function startWorld() {
+  world.practice = null;
   world.on = true; world.foes.length = 0; world.maxHp = 100 + 20 * lvl('hp'); world.hp = world.maxHp; world.over = false; world.reviveT = 0;
   world.wave = (world.startAt || 1) - 1; world.toSpawn = 0; world.nextT = 2; world.introT = 0;
   world.windUsed = false; world.runCoins = 0; world.combo = 0; world.comboT = 9; world.overT = 0; world.shopShown = false;
@@ -1996,6 +2003,9 @@ function hurtPlayer(dmg) {
   if (dome.on) { ring(W / 2, H * 0.8, DOMEC, Math.max(W, H) * 0.8, 12, 0.4); callout('DOME BLOCK!', DOMEC); boom(0.3); return; } // the Guardian Dome takes it
   if (coop()) netSend('hurt', { id: net.id });
   world.hp -= dmg; world.hurtT = 0.6; world.hitThisWave = true; shake = Math.max(shake, 18); boom(0.35);
+  if (world.hp <= 0 && world.practice) { // practice: you can't die, but it counts
+    world.hp = world.maxHp; world.practice.falls++; callout('YOU WOULD HAVE FALLEN', [255, 90, 90], true); flash = 0.5; return;
+  }
   if (world.hp <= 0 && perk('wind') && !world.windUsed) { // Second Wind
     world.windUsed = true; world.hp = world.maxHp * 0.5; callout('SECOND WIND!', [150, 230, 255], true); flash = 0.6; ring(W / 2, H / 2, [150, 230, 255], Math.max(W, H) * 1.5, 20, 0.7); chime(); return;
   }
@@ -2034,7 +2044,7 @@ function killFoe(f) {
   addPower(pts * 10); shake = Math.max(shake, D.boss ? 40 : 7); boom(D.boss ? 2 : 0.3);
   if (D.boss) {
     save.bossKills ||= {};
-    if (!save.bossKills[f.type]) { save.bossKills[f.type] = 1; giveCoins(300 * coinMul(), f.x, f.y); toast('🏆 First ' + D.name + ' defeated: +bonus coins!'); }
+    if (!save.bossKills[f.type] && !world.practice) { save.bossKills[f.type] = 1; giveCoins(300 * coinMul(), f.x, f.y); toast('🏆 First ' + D.name + ' defeated: +bonus coins!'); }
     novas.push({ x: f.x, y: f.y, t: 0, max: 1.8, k: 1, c: D.c, c2: GOLD }); flash = 0.8; impactT = 0.2; speedT = 1.5; speedFocus = { x: f.x, y: f.y };
     callout('BOSS DEFEATED!', GOLD, true);
   }
@@ -2270,6 +2280,11 @@ function coreAI(f, D, dt) { // Star Cores circle Oblivion, shield it, and spit s
   if ((f.shootT -= dt) <= 0) { f.shootT = rnd(4.5, 6.5); spawnFoe('star', f); }
 }
 function oblivionDefeated(f) {
+  if (world.practice) {
+    world.seal = null; for (const q of world.foes) if (q !== f && (q.type === 'shade' || q.type === 'core' || isProj(q))) q.hp = 0;
+    novas.push({ x: f.x, y: f.y, t: 0, max: 2, k: 1, c: OBLC, c2: WHITE }); flash = 0.8; shake = 40; impactT = 0.25; boom(2.5); chime();
+    return;
+  }
   save.oblivionKills = (save.oblivionKills || 0) + 1;
   const first = save.oblivionKills === 1; saveGame();
   world.seal = null;
@@ -2326,6 +2341,28 @@ function drawSeal() {
   g.textBaseline = 'alphabetic';
 }
 
+// ---------- ⭐ boss practice: fight Oblivion any time, from any phase. No coins, no deaths, no rewards ----------
+function startPractice(phase) {
+  if (pvp.on) duelEnd();
+  if (netGuest()) { toast('👥 Only ' + (hostPeer()?.n || 'the host') + ' can start a practice fight'); return; }
+  train.on = false; $('#bTrain').classList.add('off');
+  if (shop.open) { shop.open = false; $('#shop').style.display = 'none'; }
+  startWorld();
+  world.practice = { phase, falls: 0, doneT: 0 };
+  world.wave = 12; world.nextT = 0; world.toSpawn = 0; world.spawnT = 99; // tough, but sized for practice
+  $('#quests').style.display = 'none'; $('#bWorld').classList.remove('off');
+  const f = spawnFoe('oblivion');
+  f.max = f.hp = 140 * dmgMul(); // scales with how strong you are, so a fight takes about a minute
+  for (const q of world.foes) if (q.type === 'core') q.max = q.hp = 6 * dmgMul();
+  if (phase >= 2) { for (const q of world.foes) if (q.type === 'core') q.hp = 0; f.warded = false; f.hp = f.max * (phase === 2 ? 0.59 : 0.29); world.intro = null; }
+  if (phase === 3) { f.phase = 2; f.rage = true; f.sealT = 7; } // straight into the Eclipse, without replaying phase 2's opening seal
+  toast(['', '⭐ PRACTICE (phase 1): break the 3 Star Cores. No coins, and you can\'t die.', '⭐ PRACTICE (phase 2): the Seal. Copy its signs in order, fast.', '⭐ PRACTICE (phase 3): the Eclipse. Hit every shadow, block BIG CRUNCH with 👍.'][phase]);
+}
+function practiceDone(dt) {
+  const P = world.practice;
+  if (!P.doneT) { callout('PRACTICE CLEAR!', GOLD, true); toast(`⭐ Practice clear! You would have fallen ${P.falls} time${P.falls === 1 ? '' : 's'}. The real one waits at wave 40.`); chime(); }
+  if ((P.doneT += dt) > 4) { world.practice = null; actions.world(); openShop(true); } // back out, with the practice buttons right there
+}
 function updateWorld(active, dt) {
   if (!world.on) return;
   if (netGuest()) return updateWorldGuest(active, dt);
@@ -2346,7 +2383,8 @@ function updateWorld(active, dt) {
         world.bossQueued = false; world.toSpawn--;
         world.spawnT = Math.max(0.55, 2.2 - world.wave * 0.15);
       }
-      if (world.toSpawn === 0 && !world.foes.some(f => !isProj(f))) {
+      if (world.practice && !world.foes.some(f => !isProj(f))) practiceDone(dt);
+      else if (world.toSpawn === 0 && !world.foes.some(f => !isProj(f))) {
         world.hp = Math.min(world.maxHp, world.hp + 25); world.nextT = 4;
         giveCoins((10 + 6 * world.wave) * coinMul(), W / 2, H * 0.4);
         if (!world.hitThisWave) { questEvent('nohit'); callout('FLAWLESS!', GOLD); }
@@ -2745,7 +2783,7 @@ function drawWorldHUD(now) {
   g.fillStyle = k > 0.5 ? '#4dff8a' : k > 0.25 ? '#ffd34d' : '#ff4d5e';
   g.beginPath(); g.roundRect(bx, by, Math.max(0, bw * k), 10, 5); g.fill();
   g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
-  g.fillText(`HP ${Math.ceil(world.hp)}  •  WAVE ${world.wave}  •  BEST ${world.best}`, W / 2, by + 28);
+  g.fillText(world.practice ? `HP ${Math.ceil(world.hp)}  •  ⭐ BOSS PRACTICE  •  falls ${world.practice.falls}` : `HP ${Math.ceil(world.hp)}  •  WAVE ${world.wave}  •  BEST ${world.best}`, W / 2, by + 28);
   const boss = world.foes.find(f => FOES[f.type].boss);
   if (boss) {
     const w2 = Math.min(520, W * 0.7), x2 = W / 2 - w2 / 2, y2 = 124;
@@ -2833,7 +2871,7 @@ function updateMorePowers(active, dt) {
       const keep = active.find(h => h.g === 'pinch' && (h.key === bow.a.key || h.key === bow.b.key));
       if (keep && bow.k > 0.12) {
         const from = keep.key === bow.a.key ? bow.a : bow.b, str = from === bow.a ? bow.b : bow.a, L = dist(from, str) || 1;
-        if (spend(8 + 14 * bow.k)) fireArrow(from.x, from.y, (from.x - str.x) / L, (from.y - str.y) / L, bow.k);
+        if (spend(8 + 14 * bow.k)) fireArrow(from.x, from.y, ...duelAim(from.x, from.y, (from.x - str.x) / L, (from.y - str.y) / L), bow.k);
       }
     }
     bow.on = false; bow.t = 0;
@@ -3565,6 +3603,17 @@ const PVP_MUL = 4, PVP_CAP = 30; // monster-sized hits x4 against a player, but 
 const pvp = { on: false, hp: 100, max: 100, round: 0, state: 'off', t: 0, out: {}, wins: {}, hurtT: 0, winner: null, lastN: 0 };
 const fighting = () => world.on || pvp.on;
 const rivals = () => pvp.on ? livePeers().map(p => p.rv).filter(Boolean) : [];
+// duel aim assist: their fighter is small and far away, so anything aimed roughly at it (within ~28°) locks on
+function duelAim(x, y, dx, dy) {
+  if (!pvp.on || pvp.state !== 'fight') return [dx, dy];
+  const L0 = Math.hypot(dx, dy) || 1; let best = Math.cos(0.49), out = [dx, dy];
+  for (const r of rivals()) {
+    if (r.dead) continue;
+    const vx = r.x - x, vy = r.y - y, L = Math.hypot(vx, vy) || 1, k = (vx * dx + vy * dy) / (L * L0);
+    if (k > best) { best = k; out = [vx / L * L0, vy / L * L0]; }
+  }
+  return out;
+}
 const rivalXY = (x, y) => ({ x: W / 2 - (x - W / 2) * 0.75, y: y * 0.55 }); // across the arena: mirrored and farther away
 function duelStart(round, send = true) {
   if (send) netSend('duel', { id: net.id, on: 1, r: round });
@@ -3587,12 +3636,14 @@ function pvpHurt(amt, p) {
   if (shieldBlock(amt)) return;
   pvp.hp = Math.max(0, pvp.hp - amt); pvp.hurtT = 0.6; shake = Math.max(shake, 6 + amt * 0.6); boom(0.2 + amt / 40);
   if ((pvp.acc = (pvp.acc || 0) + amt) >= 5) { pops.push({ x: W / 2 + rnd(-80, 80), y: H * 0.72, text: '-' + Math.round(pvp.acc), t: 0, c: [255, 80, 90] }); pvp.acc = 0; } // add up small hits
-  if (p.rv) addBolt(p.rv.x, p.rv.y, W / 2 + rnd(-W * 0.25, W * 0.25), H * 0.95, mixc(p.c, WHITE, 0.3), 1 + amt / 15, 0.15);
+  if (p.rv) { const A = arenaGeo(); addBolt(p.rv.x, p.rv.top, (pvp.meX ?? W / 2) + rnd(-20, 20), A.nearY - A.nearH * 0.5, mixc(p.c, WHITE, 0.3), 1 + amt / 15, 0.15); }
   if (pvp.hp <= 0) { netSend('ko', { id: net.id, by: p.id }); callout('K.O.!', [255, 60, 60], true); flash = 0.6; impactT = 0.2; boom(1.5); }
 }
 function updatePvp(active, dt) {
   if (!pvp.on) return;
   pvp.hurtT = Math.max(0, pvp.hurtT - dt);
+  if (active.length) pvp.meTx = clamp(active.reduce((s, h) => s + h.pc.x, 0) / active.length, W * 0.18, W * 0.82); // your fighter follows your hands
+  pvp.meX = lerp(pvp.meX ?? W / 2, pvp.meTx ?? W / 2, 1 - Math.pow(0.002, dt));
   if (pvp.state === 'count') {
     pvp.t -= dt; const n = Math.ceil(pvp.t);
     if (n !== pvp.lastN && n > 0 && n <= 3) { pvp.lastN = n; callout(String(n), WHITE, true); boom(0.3); }
@@ -3600,9 +3651,12 @@ function updatePvp(active, dt) {
   }
   for (const p of livePeers()) { // each opponent: a target that follows their real hands
     const rv = p.rv ||= { rival: true, id: p.id, x: W / 2, y: H * 0.3, r: 80, queue: [], hit: 0 };
-    const pcs = p.hands.map(h => rivalXY(...Object.values(palmCenter(h.pts))));
-    if (pcs.length) { rv.x = lerp(rv.x, pcs.reduce((s, q) => s + q.x, 0) / pcs.length, 0.5); rv.y = lerp(rv.y, pcs.reduce((s, q) => s + q.y, 0) / pcs.length, 0.5); }
-    rv.r = 90; rv.hit = Math.max(0, rv.hit - dt * 4);
+    // their fighter: far side of the arena, sliding left/right with their hands (mirrored: they face you)
+    const pcs = p.hands.map(h => palmCenter(h.pts)), A = arenaGeo();
+    if (pcs.length) rv.tx = clamp(rivalXY(pcs.reduce((s, q) => s + q.x, 0) / pcs.length, 0).x, W * 0.22, W * 0.78);
+    rv.x = lerp(rv.x, rv.tx ?? W / 2, 1 - Math.pow(0.002, dt));
+    rv.feet = A.farY; rv.h = A.farH; rv.y = rv.feet - rv.h * 0.5; rv.top = rv.feet - rv.h; rv.r = rv.h * 0.45;
+    rv.hit = Math.max(0, rv.hit - dt * 4);
     rv.dead = p.ko || (p.php ?? pvp.max) <= 0;
     if (pvp.state === 'fight' && !rv.dead) hitCheck(rv, active, dt); else rv.queue.length = 0;
   }
@@ -3619,12 +3673,115 @@ function updatePvp(active, dt) {
   }
   if (pvp.state === 'over' && (pvp.t -= dt) <= 0) { pvp.state = 'wait'; if (amHost()) duelStart(pvp.round + 1); }
 }
+// ---------- ⚔️ DUEL ARENA: you and your friend as little fighters on opposite ends of a stone arena ----------
+// Your fighter stands on the near side and follows your hands left/right; theirs stands on the far side.
+// Hit THEIR fighter with your powers. Move your hands sideways to dodge (on their screen, your fighter moves too).
+function arenaGeo() {
+  return { hz: H * 0.34, cy: H * 0.68, rx: W * 0.62, ry: H * 0.33, mid: H * 0.6,
+    farY: H * 0.5, farH: Math.min(H * 0.17, W * 0.12), nearY: H * 0.985, nearH: Math.min(H * 0.27, W * 0.19) };
+}
+function drawArena(now) {
+  const g = main, t = now / 1000, A = arenaGeo(), riv = livePeers()[0], rc = riv ? riv.c : [255, 90, 200], mc = theme.a;
+  const sky = g.createLinearGradient(0, 0, 0, A.hz); sky.addColorStop(0, '#0b0420'); sky.addColorStop(1, '#5a1030');
+  g.fillStyle = sky; g.fillRect(-40, -40, W + 80, A.hz + 40);
+  // the coliseum wall, with the crowd and banners in both fighters' colors
+  const wt = A.hz - H * 0.13;
+  g.fillStyle = '#1c0b24'; g.fillRect(-40, wt, W + 80, A.hz - wt + 2);
+  for (let i = 0; i < 70; i++) { // the crowd
+    const x = (i / 70) * (W + 40) - 20, y = wt + 6 + (i % 3) * 7 + Math.abs(Math.sin(t * 6 + i)) * 3;
+    g.fillStyle = `rgba(${i % 2 ? '255,200,160' : '200,170,255'},${0.25 + 0.2 * Math.sin(t * 3 + i * 1.7)})`; g.beginPath(); g.arc(x, y, 3.2, 0, 6.283); g.fill();
+  }
+  const n = Math.max(6, Math.round(W / 140));
+  for (let i = 0; i < n; i++) { // arches with warm light, banners between them
+    const x = (i + 0.5) / n * W, aw = W / n * 0.42, ah = (A.hz - wt) * 0.55;
+    g.fillStyle = '#0a0410'; g.beginPath(); g.moveTo(x - aw / 2, A.hz); g.lineTo(x - aw / 2, A.hz - ah * 0.6); g.quadraticCurveTo(x, A.hz - ah * 1.15, x + aw / 2, A.hz - ah * 0.6); g.lineTo(x + aw / 2, A.hz); g.fill();
+    g.fillStyle = `rgba(255,150,70,${0.12 + 0.06 * Math.sin(t * 5 + i)})`; g.fill();
+    const bc = i % 2 ? rc : mc, bx = x + W / n / 2;
+    g.fillStyle = rgba(bc, 0.8); g.beginPath(); g.moveTo(bx - 9, wt - 4); g.lineTo(bx + 9, wt - 4); g.lineTo(bx + 9, wt + 26); g.lineTo(bx, wt + 20 + Math.sin(t * 2 + i) * 2); g.lineTo(bx - 9, wt + 26); g.fill();
+  }
+  g.fillStyle = '#160a1a'; g.fillRect(-40, A.hz, W + 80, H - A.hz + 40);
+  // the arena floor: a big stone circle, each half glowing in its fighter's color
+  g.save();
+  g.beginPath(); g.ellipse(W / 2, A.cy, A.rx, A.ry, 0, 0, 6.283);
+  const fl = g.createRadialGradient(W / 2, A.cy, A.ry * 0.2, W / 2, A.cy, A.rx); fl.addColorStop(0, '#5a4a5e'); fl.addColorStop(1, '#221829');
+  g.fillStyle = fl; g.fill(); g.clip();
+  g.fillStyle = rgba(rc, 0.13); g.fillRect(0, A.cy - A.ry, W, A.mid - (A.cy - A.ry));
+  g.fillStyle = rgba(mc, 0.13); g.fillRect(0, A.mid, W, H);
+  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1.5; // flagstones
+  for (let k = 1; k < 9; k++) { g.beginPath(); g.ellipse(W / 2, A.cy, A.rx * k / 9, A.ry * k / 9, 0, 0, 6.283); g.stroke(); }
+  for (let k = 0; k < 16; k++) { const an = k / 16 * 6.283; g.beginPath(); g.moveTo(W / 2, A.cy); g.lineTo(W / 2 + Math.cos(an) * A.rx, A.cy + Math.sin(an) * A.ry); g.stroke(); }
+  g.restore();
+  g.strokeStyle = 'rgba(255,220,180,.35)'; g.lineWidth = 4; g.beginPath(); g.ellipse(W / 2, A.cy, A.rx, A.ry, 0, 0, 6.283); g.stroke();
+  // the line down the middle
+  const k0 = cx; cx = g; g.globalCompositeOperation = 'lighter';
+  const half = A.rx * Math.sqrt(Math.max(0, 1 - Math.pow((A.mid - A.cy) / A.ry, 2)));
+  g.strokeStyle = 'rgba(255,240,220,.55)'; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2 - half, A.mid); g.lineTo(W / 2 + half, A.mid); g.stroke();
+  for (const sd of [-1, 1]) { // torches on both sides
+    const x = W / 2 + sd * half * 1.02, y = A.mid;
+    glow(x, y - 70, 60 + 8 * Math.sin(t * 13 + sd), [255, 150, 60], 0.75);
+  }
+  g.globalCompositeOperation = 'source-over'; cx = k0;
+  for (const sd of [-1, 1]) { const x = W / 2 + sd * half * 1.02; g.fillStyle = '#2a1a22'; g.fillRect(x - 7, A.mid - 64, 14, 64); g.fillStyle = '#ffcf70'; g.beginPath(); g.ellipse(x, A.mid - 72, 7, 12 + 3 * Math.sin(t * 15 + sd), 0, 0, 6.283); g.fill(); }
+}
+// a little chibi fighter. back = seen from behind (that's you), front = facing you (that's them)
+function drawFighter(x, feet, h, c, o) {
+  const g = main, u = h / 100, t = o.t, skin = '#ffd9b3', dark = mixc(c, [0, 0, 0], 0.6), lite = mixc(c, WHITE, 0.45);
+  g.save();
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, feet, 30 * u, 8 * u, 0, 0, 6.283); g.fill();
+  g.translate(x, feet);
+  if (o.dead) { g.rotate(o.back ? -1.35 : 1.35); g.globalAlpha = 0.55; }
+  const jump = o.win ? -Math.abs(Math.sin(t * 7)) * 22 * u : 0, bob = Math.sin(t * 6) * 1.5 * u + jump, kb = o.hit ? Math.sin(t * 60) * 4 * u : 0;
+  g.translate(kb, bob);
+  g.lineCap = 'round';
+  // legs (fighting stance)
+  g.strokeStyle = dark; g.lineWidth = 10 * u;
+  g.beginPath(); g.moveTo(-8 * u, -38 * u); g.lineTo(-15 * u, -2 * u); g.moveTo(8 * u, -38 * u); g.lineTo(15 * u, -2 * u); g.stroke();
+  // body: a gi in their color with a dark belt
+  g.fillStyle = c; g.beginPath(); g.roundRect(-17 * u, -74 * u, 34 * u, 40 * u, 9 * u); g.fill();
+  g.fillStyle = dark; g.fillRect(-17 * u, -43 * u, 34 * u, 6 * u);
+  if (!o.back) { g.strokeStyle = lite; g.lineWidth = 2.5 * u; g.beginPath(); g.moveTo(-9 * u, -73 * u); g.lineTo(0, -55 * u); g.lineTo(9 * u, -73 * u); g.stroke(); }
+  // arms: up and forward when they're using a power, guard up otherwise
+  const up = o.act || o.win, hy = up ? -98 * u : -60 * u, hx = up ? 22 * u : 19 * u;
+  g.strokeStyle = c; g.lineWidth = 9 * u;
+  g.beginPath(); g.moveTo(-15 * u, -68 * u); g.lineTo(-hx, hy); g.moveTo(15 * u, -68 * u); g.lineTo(hx, hy); g.stroke();
+  g.fillStyle = skin; for (const sd of [-1, 1]) { g.beginPath(); g.arc(sd * hx, hy, 6 * u, 0, 6.283); g.fill(); }
+  // head
+  g.fillStyle = skin; g.beginPath(); g.arc(0, -86 * u, 15 * u, 0, 6.283); g.fill();
+  g.fillStyle = '#1c1426'; g.beginPath(); // spiky hair
+  for (let i = 0; i <= 8; i++) { const an = Math.PI + i / 8 * Math.PI, rr = (i % 2 ? 21 : 15) * u; g.lineTo(Math.cos(an) * rr, -90 * u + Math.sin(an) * rr); }
+  g.closePath(); g.fill();
+  if (o.back) { g.beginPath(); g.arc(0, -86 * u, 15.5 * u, 0, 6.283); g.fill(); }
+  else {
+    g.fillStyle = '#1c1426';
+    if (o.dead) { g.font = `900 ${Math.round(9 * u)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('x  x', 0, -84 * u); }
+    else for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 5.5 * u, -84 * u, 2.4 * u, 3.6 * u, 0, 0, 6.283); g.fill(); g.lineWidth = 2 * u; g.strokeStyle = '#1c1426'; g.beginPath(); g.moveTo(sd * 9 * u, -91 * u); g.lineTo(sd * 2.5 * u, -89 * u); g.stroke(); }
+  }
+  // headband with tails that flutter
+  g.fillStyle = lite; g.fillRect(-15.5 * u, -95 * u, 31 * u, 5 * u);
+  g.strokeStyle = lite; g.lineWidth = 3.5 * u;
+  for (const k of [0, 1]) { const w = Math.sin(t * 9 + k * 2) * 5 * u; g.beginPath(); g.moveTo(o.back ? 0 : 14 * u, -93 * u); g.quadraticCurveTo((o.back ? 8 : 26) * u, (-88 + k * 6) * u + w, (o.back ? 4 + k * 10 : 34) * u, (-80 + k * 8) * u + w); g.stroke(); }
+  g.restore();
+  if (o.hit > 0) { const k = cx; cx = g; g.globalCompositeOperation = 'lighter'; glow(x, feet - h * 0.5, h * 0.6, WHITE, o.hit); g.globalCompositeOperation = 'source-over'; cx = k; }
+  if (o.label) { g.font = '800 13px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(o.label, x, feet - h * 1.1); }
+}
+function drawFighters(now, active) {
+  const A = arenaGeo(), t = now / 1000;
+  for (const p of livePeers()) { // theirs, far side
+    const rv = p.rv; if (!rv) continue;
+    drawFighter(rv.x, rv.feet, rv.h, p.c, { t: t + 1.3, back: false, hit: rv.hit, dead: rv.dead, act: p.hands.some(h => h.g && h.g !== 'none'), win: pvp.state === 'over' && pvp.winner === p.n });
+  }
+  const meDead = pvp.hp <= 0; // yours, near side, seen from behind
+  drawFighter(pvp.meX ?? W / 2, A.nearY, A.nearH, theme.a, { t, back: true, hit: pvp.hurtT, dead: meDead, act: active.some(h => h.g !== 'none'), win: pvp.state === 'over' && pvp.winner === 'YOU', label: 'YOU' });
+}
 function drawRival(p, now) {
   const rv = p.rv; if (!rv) return;
   const c = p.c, al = rv.dead ? 0.25 : 1;
-  glow(rv.x, rv.y, 170, c, 0.3 * al);
+  glow(rv.x, rv.y, rv.h * 1.3, c, 0.3 * al);
+  // their hands float above their fighter like spirit hands (mirrored, since they face you)
+  const pcs = p.hands.map(h => palmCenter(h.pts)), c0 = pcs.length ? { x: pcs.reduce((s, q) => s + q.x, 0) / pcs.length, y: pcs.reduce((s, q) => s + q.y, 0) / pcs.length } : { x: 0, y: 0 };
+  const S = 0.42, M = q => ({ x: rv.x - (q.x - c0.x) * S, y: rv.top - rv.h * 0.25 + (q.y - c0.y) * S });
   for (const h of p.hands) {
-    const P = h.pts.map(q => rivalXY(q.x, q.y)), hs = Math.max(20, dist(P[0], P[9])), pc = palmCenter(P);
+    const P = h.pts.map(M), hs = Math.max(14, dist(P[0], P[9])), pc = palmCenter(P);
     cx.lineCap = 'round'; cx.lineJoin = 'round';
     for (const [w, a] of [[hs * 0.22, 0.25], [hs * 0.07, 0.9]]) { cx.strokeStyle = rgba(c, a * al); cx.lineWidth = w; for (const chain of BONES) { cx.beginPath(); chain.forEach((j, n) => n ? cx.lineTo(P[j].x, P[j].y) : cx.moveTo(P[j].x, P[j].y)); cx.stroke(); } }
     for (const t of [4, 8, 12, 16, 20]) glow(P[t].x, P[t].y, hs * 0.2, c, 0.8 * al);
@@ -3633,8 +3790,10 @@ function drawRival(p, now) {
     if (h.g === 'fist') glow(pc.x, pc.y, hs * (1.6 + h.f * 1.2), c, 0.35 + h.f * 0.4);
     if (h.g === 'thumb') drawShield({ x: pc.x, y: pc.y + hs * 0.4, r: hs * 2.8 }, c, now);
     if (h.g === 'point' && h.lv) { // their ray, coming at you: pointing up on their screen = down on yours
-      const dx = -(P[8].x - P[5].x), dy = -(P[8].y - P[5].y), L = Math.hypot(dx, dy) || 1;
-      drawBeam({ x: P[8].x, y: P[8].y, dx: -dx / L, dy: -dy / L, lv: h.lv }, c, hs, false);
+      let dx = P[8].x - P[5].x, dy = -(P[8].y - P[5].y), L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+      const A = arenaGeo(), mx = pvp.meX ?? W / 2, my = A.nearY - A.nearH * 0.55, vx = mx - P[8].x, vy = my - P[8].y, VL = Math.hypot(vx, vy) || 1;
+      if ((vx * dx + vy * dy) / VL > Math.cos(0.49)) { dx = vx / VL; dy = vy / VL; } // same lock-on their side uses
+      drawBeam({ x: P[8].x, y: P[8].y, dx, dy, lv: h.lv }, c, hs, false);
     }
   }
   if (rv.hit > 0) glow(rv.x, rv.y, 120, WHITE, rv.hit * 0.8);
@@ -3653,7 +3812,7 @@ function drawPvpHUD() {
   const score = [`You ${pvp.wins[net.id] || 0}`, ...livePeers().map(p => `${p.n} ${pvp.wins[p.id] || 0}`)].join('  •  ');
   g.fillText(`⚔️ DUEL • ROUND ${pvp.round} • HP ${Math.ceil(pvp.hp)}  •  ${score}`, W / 2, 76);
   for (const p of livePeers()) { // their name + HP over their spirit
-    const rv = p.rv; if (!rv) continue; const hk = Math.max(0, (p.php ?? pvp.max) / pvp.max), y = Math.max(150, rv.y - 130);
+    const rv = p.rv; if (!rv) continue; const hk = Math.max(0, (p.php ?? pvp.max) / pvp.max), y = Math.max(110, rv.top - rv.h * 0.75);
     bar(rv.x, y, 160, hk, rgba(p.c, 1));
     g.font = '800 14px system-ui, sans-serif'; g.fillStyle = rv.dead ? '#ff6a7a' : '#fff'; g.fillText((rv.dead ? '💀 ' : '') + p.n, rv.x, y - 8);
   }
@@ -3662,7 +3821,7 @@ function drawPvpHUD() {
     g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText(txt, W / 2, H * 0.5); g.fillStyle = col; g.fillText(txt, W / 2, H * 0.5);
     if (sub) { g.font = '700 20px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText(sub, W / 2, H * 0.5 + 46); }
   };
-  if (pvp.state === 'count') big(String(Math.max(1, Math.ceil(pvp.t))), '#fff', 'Get ready! Hit them with your powers. Block with 👍');
+  if (pvp.state === 'count') big(String(Math.max(1, Math.ceil(pvp.t))), '#fff', 'Hit their fighter across the arena • slide your hands sideways to dodge • block with 👍');
   else if (pvp.state === 'over' || pvp.state === 'wait') big(pvp.winner === 'YOU' ? 'YOU WIN!' : pvp.winner + ' WINS', pvp.winner === 'YOU' ? '#ffd34d' : '#ff6a7a', 'Next round starting…');
   else if (pvp.hp <= 0) big('K.O.', '#ff4d5e', 'Watch the others finish it…');
 }
@@ -3770,12 +3929,13 @@ function frame(now) {
   main.translate(sx, sy);
   if (TEST && !CAMTEST) {
     const g = main.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#334'); g.addColorStop(1, '#556'); main.fillStyle = g; main.fillRect(-40, -40, W + 80, H + 80);
-  } else if (!world.on && video.readyState >= 2) {
+  } else if (!world.on && !pvp.on && video.readyState >= 2) {
     main.save(); main.translate(fit.ox + fit.dw, fit.oy); main.scale(-1, 1);
     if (BLOOM && enhance > 1.08) main.filter = `brightness(${(1 + (enhance - 1) * 0.6).toFixed(2)})`;
     main.drawImage(video, 0, 0, fit.dw, fit.dh); main.restore();
   }
   if (world.on) { const k = cx; cx = main; drawWorld(now); cx = k; }
+  else if (pvp.on) { const k = cx; cx = main; drawArena(now); cx = k; }
   else drawMirage();
 
   // the Starfall zone swallows the room: a growing circle of deep space
@@ -3816,6 +3976,7 @@ function frame(now) {
   }
 
   // monsters, far ones first
+  if (pvp.on) { cx = main; drawFighters(now, active); }
   if (world.on) { cx = main; [...world.foes].sort((p, q) => q.z - p.z).forEach(f => { if (f.elite) glow(f.x, f.y, f.r * 2.4, GOLD, 0.55 + 0.25 * Math.sin(f.t * 6)); drawFoe(f); drawIce(f); if (FOES[f.type].boss) drawBossFx(f); }); }
 
   // ===== effects layer (added on top, then bloomed) =====
@@ -3875,7 +4036,7 @@ function frame(now) {
     }
   }
 
-  if (showBones || world.on) for (const h of active) drawBones(h);
+  if (showBones || world.on || pvp.on) for (const h of active) drawBones(h);
 
   // hand-anchored effects
   const beamers = active.filter(h => h.beam);
@@ -4112,7 +4273,8 @@ function frame(now) {
   const modes = [];
   if (boostT > 0) modes.push(`⚡ POWER MODE ${Math.ceil(boostT)}s`);
   if (zone.on) modes.push(`🌌 STARFALL ${Math.ceil(zone.len - zone.t)}s`);
-  if (world.on && !world.over) modes.push(`🌍 WAVE ${world.wave} • ${world.toSpawn + world.foes.filter(f => !isProj(f)).length} left${world.combo > 2 && world.comboT < 2 ? ` • 🔥${world.combo} combo` : ''}`);
+  if (world.on && !world.over && world.practice) modes.push('⭐ PRACTICE: OBLIVION');
+  else if (world.on && !world.over) modes.push(`🌍 WAVE ${world.wave} • ${world.toSpawn + world.foes.filter(f => !isProj(f)).length} left${world.combo > 2 && world.comboT < 2 ? ` • 🔥${world.combo} combo` : ''}`);
   if (train.on) modes.push(`🎯 ${train.score.toLocaleString()} • best ${train.best.toLocaleString()}${train.combo > 1 && train.comboT < 2.5 ? ` • ${train.combo}x` : ''}`);
   const mt = modes.join('   ');
   if ($('#modes').textContent !== mt) $('#modes').textContent = mt;
@@ -4202,7 +4364,7 @@ const actions = {
   world: () => {
     if (pvp.on) duelEnd();
     if (netGuest()) { netSend('req', { id: net.id, k: 'world' }); toast('👥 Asked ' + (hostPeer()?.n || 'the host') + ' to ' + (world.on ? 'leave' : 'start') + ' Monster World'); return; }
-    if (world.on) { world.on = false; world.foes.length = 0; $('#quests').style.display = 'none'; updateBook(); if (shop.open) { shop.open = false; $('#shop').style.display = 'none'; } toast('Back to the real world'); }
+    if (world.on) { world.on = false; world.practice = null; world.foes.length = 0; $('#quests').style.display = 'none'; updateBook(); if (shop.open) { shop.open = false; $('#shop').style.display = 'none'; } toast('Back to the real world'); }
     else { train.on = false; $('#bTrain').classList.add('off'); startWorld(); $('#guide').classList.add('hidden'); showGuide = false; }
     $('#bWorld').classList.toggle('off', !world.on);
   },
