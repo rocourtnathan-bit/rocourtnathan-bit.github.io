@@ -170,7 +170,7 @@
     👍 Thumbs up: <b>Aegis Barrier</b> (blocks monsters)
     <h4>TWO HANDS</h4>
     🔵🔴 Both palms: blue + red. Push together → 🟣. It waits for you. <b>Flick</b> to fire: <b>VIOLET ERASURE</b><br>
-    ✊✊ Hold both fists, then open both: <b>LIMIT BREAK</b><br>
+    ✊✊ Hold both fists, then open both: <b>LIMIT BREAK</b>. Then pull your palms apart a bit and push them together → 🟣<br>
     ✌️✌️ Hold two peace signs: <b>ZONE: STARFALL</b><br>
     🤏🤏 Pinch both, pull apart, let go with one: <b>SPIRIT BOW</b><br>
     🤘🤘 Hold: <b>BLIZZARD</b> • 👍👍 Hold: <b>GUARDIAN DOME</b> • 🖖🖖 Hold: <b>SHADOW CLONES</b><br>
@@ -402,35 +402,63 @@ function whoosh() {
 
 // ---------- gestures ----------
 const TIPS = [8, 12, 16, 20], PIPS = [6, 10, 14, 18];
-// Gestures are read from MediaPipe's 3D hand model (in meters), using the bend at each finger joint.
-// Joint angles don't change when your hand turns, tilts or moves nearer/farther, unlike flat 2D distances.
-// Hysteresis: a finger has to clearly straighten to count as "out" and clearly curl to count as "in",
+// Gestures are read from MediaPipe's 3D hand model (in meters), so turning, tilting or moving your hand
+// nearer/farther doesn't change the reading the way flat 2D distances would.
+// A finger counts as "out" by how far its tip reaches along the hand (wrist -> middle knuckle), as a
+// fraction of the finger's own length: ~+0.85 when straight, ~-0.3 when curled into a fist. That one number
+// separates out/in far more cleanly than joint bends, which blur together on a relaxed or loose hand.
+// Hysteresis: a finger has to clearly reach out to count as "out" and clearly fold to count as "in",
 // so a finger sitting on the line doesn't flicker between gestures.
-const FINGERS = [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]]; // knuckle, middle joint, tip
-function classify(P, st) {
+const FINGERS = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]]; // knuckle, two middle joints, tip
+const GEST_T = { outIn: 0.4, outStay: 0.22, thumbIn: 0.34, thumbStay: 0.26, pinchIn: 0.34, pinchStay: 0.46, pinchIdx: 0.9, pinchIdxStay: 0.84 };
+function fingerFeatures(P) {
   const v = (a, b) => [P[b].x - P[a].x, P[b].y - P[a].y, (P[b].z || 0) - (P[a].z || 0)];
   const len = u => Math.hypot(u[0], u[1], u[2]) || 1e-6;
   const d3 = (a, b) => len(v(a, b));
-  const bend = (a, b, c) => { const u = v(a, b), w = v(b, c); return Math.acos(clamp((u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (len(u) * len(w)), -1, 1)) * 57.3; };
-  const prev = st.ext;
-  const ext = FINGERS.map(([m, j, t], i) => {
-    const bn = bend(m, j, t), r = d3(0, t) / d3(0, j);
-    if (prev) return prev[i] ? bn < 65 && r > 0.98 : bn < 40 && r > 1.08;
-    return bn < 50 && r > 1.03;
+  const ax = v(0, 9), scale = len(ax);
+  // a finger also counts as out when it's straight but bent forward at the knuckle (pointing at the camera):
+  // its tip is then almost a full finger-length from the knuckle, which a curled finger never is
+  const reach = FINGERS.map(([m, a, b, t]) => {
+    const u = v(m, t), fl = d3(m, a) + d3(a, b) + d3(b, t);
+    return Math.max((u[0] * ax[0] + u[1] * ax[1] + u[2] * ax[2]) / scale / fl, 3 * (len(u) / fl - 0.75));
   });
+  // thumb: how far its tip is from the folded fingers (tucked over them in a fist, clear of them in a
+  // thumbs-up), plus how far it sticks out past the index side of the hand
+  let near = 9; for (const j of [6, 7, 10, 11, 14, 15]) near = Math.min(near, d3(4, j) / scale);
+  const side = v(17, 5), k = (side[0] * ax[0] + side[1] * ax[1] + side[2] * ax[2]) / (scale * scale);
+  const sd = [side[0] - ax[0] * k, side[1] - ax[1] * k, side[2] - ax[2] * k], sl = len(sd), t = v(5, 4);
+  const past = (t[0] * sd[0] + t[1] * sd[1] + t[2] * sd[2]) / sl / scale;
+  // pinch: thumb tip on the index TIP, closer to it than to the index's base (pointing at the camera
+  // over a tucked thumb puts the thumb near the index's base instead)
+  return { reach, thumbOut: near + 0.5 * past, pinch: d3(4, 8) / scale, pinchTip: d3(4, 8) / Math.min(d3(4, 6), d3(4, 5)), idx: d3(0, 8) / d3(0, 6) };
+}
+function classify(P, st) {
+  const F = fingerFeatures(P), T = GEST_T, prev = st.ext, mid = (T.outIn + T.outStay) / 2;
+  const ext = F.reach.map((e, i) => e > (prev && prev[i] ? T.outStay : T.outIn));
   st.ext = ext;
-  const scale = d3(0, 9);
-  const tb = bend(2, 3, 4), tr = d3(4, 5) / scale; // thumb: straight, and its tip well away from the index knuckle
-  st.thumb = st.thumb ? tb < 45 && tr > 0.7 : tb < 30 && tr > 0.85;
+  st.margin = Math.min(...F.reach.map(e => Math.abs(e - mid))); // how close the most doubtful finger is to the line
+  // pinch first: thumb tip on index tip, with the index bent forward (not folded into a fist)
+  const was = st.g === 'pinch';
+  if (F.pinch < (was ? T.pinchStay : T.pinchIn) && F.pinchTip < (was ? 0.95 : 0.65) && F.idx > (was ? T.pinchIdxStay : T.pinchIdx)) return 'pinch';
   const [I, M, R, Pk] = ext;
-  if (!I && !M && !R && !Pk) return st.thumb ? 'thumb' : 'fist';
-  if (d3(4, 8) / scale < (st.g === 'pinch' ? 0.38 : 0.27)) return 'pinch';
+  if (!I && !M && !R && !Pk) { st.thumb = F.thumbOut > (st.thumb ? T.thumbStay : T.thumbIn); return st.thumb ? 'thumb' : 'fist'; }
+  st.thumb = false;
   if (I && M && R && Pk) return 'palm';
   if (I && !M && !R && !Pk) return 'point';
   if (I && M && !R && !Pk) return 'peace';
   if (I && !M && !R && Pk) return 'rock';
   if (I && M && R && !Pk) return 'three';
   return 'none';
+}
+// A new reading has to hold for a moment before it counts. Quick when the hand is clearly in a shape;
+// longer while the fingers are still moving or one sits right on the line, which is a hand mid-change
+// (going fist -> palm passes through point, peace and three for a split second; those must never fire).
+function commitGesture(st, g, shapeRate, dt) {
+  if (g === st.cand) { st.candN++; st.candT = (st.candT || 0) + dt; } else { st.cand = g; st.candN = 1; st.candT = dt; }
+  let need = g === 'none' ? 0.12 : 0.05;
+  if (st.margin < 0.08) need += 0.05;
+  if (shapeRate > 2.5) need += 0.06;
+  if (st.candN >= 2 && st.candT >= need - 1e-4) st.g = g;
 }
 const LABEL = { palm: '✋ ORB', fist: '✊ CHARGE', point: '☝️ RAY', peace: '✌️ FLAME', pinch: '🤏 SPARK', rock: '🤘 FROST', three: '🖖 MIRAGE', thumb: '👍 BARRIER', none: '' };
 
@@ -477,12 +505,24 @@ function ingest(result, now, tc = now) {
     const score = result.handedness?.[i]?.[0]?.score ?? 1;
     return { raw, w3, edge, pc: palmCenter(raw), hs: Math.max(30, dist(raw[0], raw[9])), score, track: null };
   });
-  // ghost hands: sometimes the tracker reports one real hand twice. Keep the more confident copy.
-  if (dets.length === 2 && dist(dets[0].pc, dets[1].pc) < Math.min(dets[0].hs, dets[1].hs) * 0.6) dets = [dets[0].score >= dets[1].score ? dets[0] : dets[1]];
+  // ghost hands: sometimes the tracker reports one real hand twice. A ghost lies on top of the real one
+  // joint for joint; two real hands pushed palm to palm (the purple!) never do, so they stay two hands.
+  if (dets.length === 2) {
+    let md = 0; for (let j = 0; j < 21; j++) md += dist(dets[0].raw[j], dets[1].raw[j]) / 21;
+    if (md < Math.min(dets[0].hs, dets[1].hs) * 0.3) dets = [dets[0].score >= dets[1].score ? dets[0] : dets[1]];
+  }
   const tracks = [...hands.values()].filter(h => now - h.seen < 400);
+  // match each hand to where its track is heading (not just where it was), so two hands passing close
+  // together or a fast-moving hand don't swap identities
   const pairs = [];
-  for (const d of dets) for (const t of tracks) pairs.push({ d, t, c: dist(d.pc, t.pc) });
-  pairs.sort((a, b) => a.c - b.c);
+  const aim = t => { const p = palmCenter(t.fpts), k = Math.min(0.1, (now - t.seen) / 1000); return { x: p.x + (t.vx || 0) * k, y: p.y + (t.vy || 0) * k }; };
+  for (const d of dets) for (const t of tracks) pairs.push({ d, t, c: dist(d.pc, aim(t)) });
+  // two hands, two tracks: pick the pairing that fits best overall (closest-first can swap crossing hands)
+  if (dets.length === 2 && tracks.length === 2) {
+    const c = (i, j) => pairs[i * 2 + j].c;
+    for (const i of c(0, 1) + c(1, 0) < c(0, 0) + c(1, 1) ? [1, 2] : [0, 3]) pairs[i].first = true;
+  }
+  pairs.sort((a, b) => (b.first ? 1 : 0) - (a.first ? 1 : 0) || a.c - b.c);
   const usedT = new Set();
   for (const pr of pairs) {
     if (pr.d.track || usedT.has(pr.t) || pr.c > Math.max(W, H) * 0.45) continue;
@@ -507,6 +547,7 @@ function updateTrack(st, d, now, tc = now) {
   // time between camera frames: use the camera's own capture clock when we have it (steadier speeds)
   const dt = fresh ? 1 / 30 : Math.max(0.005, Math.min(0.2, (tc - (st.tc || tc - 33)) / 1000));
   st.tc = tc;
+  if (!fresh) st.fi = st.fi ? lerp(st.fi, dt, 0.2) : dt; // typical time between camera frames
   if (fresh) {
     st.f = d.raw.map((_, j) => [jointFilter(j), jointFilter(j)]); st.fpts = d.raw.map(q => ({ x: q.x, y: q.y }));
     st.pts = d.raw.map(q => ({ x: q.x, y: q.y })); st.pv = d.raw.map(() => ({ x: 0, y: 0 })); st.hist = []; st.ext = null; st.thumb = false;
@@ -555,9 +596,7 @@ function updateTrack(st, d, now, tc = now) {
     st.flickRel = st.age > 4 ? rel : 0;
   }
   st.pc = palmCenter(st.pts); st.seen = now;
-  const g = classify(d.w3, st);
-  if (g === st.cand) st.candN++; else { st.cand = g; st.candN = 1; }
-  if (st.candN >= (g === 'none' ? 4 : 2)) st.g = g;
+  commitGesture(st, classify(d.w3, st), st.shapeRate || 0, dt);
 }
 function newHand(key) {
   return { key, pts: null, hs: 100, pc: null, vx: 0, vy: 0, seen: 0, g: 'none', cand: 'none', candN: 0, side: 0,
@@ -775,6 +814,7 @@ function violetBlast(x, y) {
   impactT = Math.max(impactT, 0.2); areaDamage(x, y, M * 2, 40, M * 2.5);
 }
 
+function blockTwin() { twin.block = true; twin.blockOff = 0; twin.blockMax = 0; }
 function resetTwin() { twin.on = false; twin.charge = 0; twin.fused = false; twin.held = 0; twin.lost = 0; twin.meter = 0; }
 
 function updateTwin(active, dt) {
@@ -798,6 +838,13 @@ function updateTwin(active, dt) {
         meter = Math.max(meter, (h.flickRel || 0) / FLICK_REL);
         if (h.flickN >= FLICK_FRAMES && h.flick) return fireErasure(h.flick.dx, h.flick.dy);
       }
+      // a hard flick can blur your hand so much the tracker loses it mid-throw. A hand that vanished in the
+      // middle of the picture while it was flicking (not one that slid off the edge) still throws the purple.
+      const tnow = performance.now();
+      for (const h of hands.values()) {
+        const gone = tnow - h.seen;
+        if (h.flickN >= 1 && h.flick && h.flick.t === h.seen && !h.edge && gone < 300 && gone > Math.max(90, 2500 * (h.fi || 0.033))) return fireErasure(h.flick.dx, h.flick.dy);
+      }
     }
     twin.meter = Math.max(meter, twin.meter - dt * 2.5);
     drain(3 * dt); // holding it costs a little
@@ -817,8 +864,17 @@ function updateTwin(active, dt) {
 
   // ---- FUSING: blue + red palms held close together ----
   // After a Limit Break your hands are open and close together, which looks exactly like the purple's
-  // start. So the purple stays locked until you drop or change your hands for a moment.
-  if (twin.block) { twin.blockOff = dual ? 0 : (twin.blockOff || 0) + dt; if (twin.blockOff > 0.3) twin.block = false; }
+  // start. So the purple stays locked until you drop or change your hands for a moment, OR you push your
+  // open palms together on purpose (pull them apart a bit, then bring them in). Just holding still never does it.
+  if (twin.block) {
+    twin.blockOff = dual ? 0 : (twin.blockOff || 0) + dt;
+    if (twin.blockOff > 0.3) twin.block = false;
+    if (dual) {
+      const hs = (a.hs0 + b.hs0) / 2, d = dist(a.pc, b.pc);
+      twin.blockMax = Math.max(twin.blockMax || 0, d);
+      if (twin.blockMax - d > hs * 0.9 && d < (a.hs + b.hs) / 2 * 3.8) twin.block = false;
+    } else twin.blockMax = 0;
+  }
   let on = false;
   if (dual && !has('erasure') && dist(a.pc, b.pc) < (a.hs + b.hs) * 1.9) need('erasure');
   if (dual && twin.cool <= 0 && !twin.block && !limit.on && limit.armT <= 0 && has('erasure')) {
@@ -1008,7 +1064,7 @@ let clashAt = null;
 function limitBreak(active) {
   const x = active.reduce((s, h) => s + h.pc.x, 0) / active.length, y = active.reduce((s, h) => s + h.pc.y, 0) / active.length;
   boostT = 12; impactT = 0.16; netFx('limit', [q3(x / W), q3(y / H)]);
-  resetTwin(); twin.block = true; // opening both hands here must NOT start the purple
+  resetTwin(); blockTwin(); // opening both hands here must not start the purple by itself
   const M = Math.max(W, H);
   [GOLD, WHITE, GOLD, [255, 120, 40]].forEach((c, i) => ring(x, y, c, M * (1 + i * 0.3), 30 - i * 5, 0.7 + i * 0.12));
   burst(x, y, 300, GOLD, M * 1.2, 20, 1.2);
@@ -1043,12 +1099,12 @@ function updateCombos(active, dt) {
   } else if (limit.on) {
     limit.on = false;
     if (limit.charge > 1.5) limit.armT = 0.6; // give both hands a moment to open
-    if (limit.charge > 0.3) twin.block = true; // you were doing Limit Break, not the purple
+    if (limit.charge > 0.3) blockTwin(); // you were doing Limit Break, not the purple
     limit.charge = 0;
   }
   if (limit.armT > 0) {
     limit.armT -= dt;
-    if (two && a.g === 'palm' && b.g === 'palm') { limit.armT = 0; if (spend(45)) limitBreak(active); else twin.block = true; }
+    if (two && a.g === 'palm' && b.g === 'palm') { limit.armT = 0; if (spend(45)) limitBreak(active); else blockTwin(); }
   }
 
   // two peace signs held: the Starfall zone
