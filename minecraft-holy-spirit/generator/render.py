@@ -23,11 +23,11 @@ COL = {
     "iron_block": (220, 220, 220), "prismarine": (99, 156, 151), "deepslate_bricks": (70, 70, 72),
     "polished_deepslate": (72, 72, 73), "calcite": (223, 224, 220), "mangrove_leaves": (60, 140, 40),
     "bamboo_block": (180, 170, 60), "bamboo_planks": (195, 173, 80), "mangrove_planks": (117, 54, 48),
-    "mangrove_log": (84, 66, 36), "mangrove_fence": (117, 54, 48), "cherry_planks": (227, 179, 173), "beam_blue": (150, 210, 255), "beam_gold": (255, 230, 120),
+    "mangrove_log": (84, 66, 36), "mangrove_fence": (117, 54, 48), "cherry_planks": (227, 179, 173), "beam_blue": (150, 210, 255), "coal_block": (16, 16, 18), "redstone_block": (175, 24, 5), "packed_ice": (141, 180, 250), "snow": (249, 254, 254), "glass": (215, 235, 240), "nether_wart_block": (115, 3, 2), "pearlescent_froglight": (245, 225, 230), "beam_gold": (255, 230, 120),
 }
 SEE_THROUGH = {"water", "white_stained_glass", "light_blue_stained_glass", "yellow_stained_glass", "torch",
                "lantern", "red_carpet", "campfire", "iron_bars", "oak_fence", "dark_oak_fence", "end_rod",
-               "lightning_rod", "cake", "beacon", "cherry_leaves", "jungle_leaves", "mangrove_leaves", "mangrove_fence", "beam_blue", "beam_gold"}
+               "lightning_rod", "cake", "beacon", "cherry_leaves", "jungle_leaves", "mangrove_leaves", "mangrove_fence", "beam_blue", "beam_gold", "glass"}
 
 
 def render(v, path, view=0, s=5, crop=None):

@@ -2,7 +2,7 @@
 
 ![preview](preview.png)
 
-*(Preview drawn by a script, not a real Minecraft screenshot. In-game you also get three beacon beams: light blue out of the waters at Ruah, gold through the king's throne, and gold out of the lighthouse.)*
+*(Preview drawn by a script, not a real Minecraft screenshot. In-game you also get three beacon beams of light: one rising out of the waters at Ruah, one through the king's throne, and one out of the lighthouse. The blossom trees glow.)*
 
 ---
 
@@ -16,6 +16,10 @@
 4. **Delete all the code that's already there**, paste all of `CODE-BUILDER-paste-this.txt`, and click the green **Play** button.
 5. Close Code Builder, open chat, and type **`test`**. If it says *"Code Builder works!"*, type **`build`**.
 6. It builds in 4 parts and **teleports you along the road** so every part is loaded. Don't touch anything until it says **Done**. It drops you at the entrance when it's finished.
+
+**If you see an error:**
+- **Red error inside MakeCode** (before you even type anything): you're on the **Python** or **Blocks** tab. Switch to **JavaScript**, delete everything, paste again.
+- **"Syntax error" in chat** after typing `build`: send a screenshot. Every block name in this version has been the same in every recent Minecraft version, so that shouldn't happen anymore.
 
 | Chat command | What it does |
 |---|---|
@@ -51,7 +55,7 @@ These are the facts. **Put them in your own words.** Teachers can tell when you'
 ### ① RUAH: the Breath / Wind of God (Old Testament)
 - **What it is:** *Ruah* is the Hebrew word for spirit. It means **breath, air, wind** (CCC 691). God's Spirit is the breath that gives life.
 - **Bible:** **Genesis 1:2**: at creation, "the Spirit of God was moving over the face of the waters" (some Bibles say "a mighty wind"). Also **Ezekiel 37:9–14**, where God's breath brings dry bones back to life.
-- **The build:** the dark waters of creation, with a swirling wind made of glass rising above them, clouds of breath at the top, and a light-blue beam of light rising straight out of the water.
+- **The build:** the dark waters of creation, with a swirling wind made of glass rising above them, clouds of breath at the top, and a beam of light rising straight out of the water.
 - **Today:** you can't see wind, but you see what it does. You can't see the Spirit either, but you see what it does in people. Think of a time someone was "dead inside" (grief, depression, quitting) and came back to life. Or Confirmation.
 
 ### ② SPIRIT OF THE LORD (Old Testament)

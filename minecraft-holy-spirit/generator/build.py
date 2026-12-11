@@ -7,8 +7,7 @@ X1, X2 = -92, 104
 Z1, Z2 = -46, 46
 TOP = 42
 
-LEAVES = {"cherry_leaves": ' ["persistent_bit"=true]',
-          "mangrove_leaves": ' ["persistent_bit"=true]'}
+LEAVES = {}  # no block states anywhere
 
 
 def ground(w):
@@ -84,7 +83,7 @@ def ruah(w, cx, cz):
     w.cyl(cx, -3, -2, cz, 1.6, "sea_lantern")
     w.box(cx - 1, -1, cz - 1, cx + 1, -1, cz + 1, "iron_block")
     w.set(cx, 0, cz, "beacon")
-    w.set(cx, 1, cz, "light_blue_stained_glass")
+    w.set(cx, 1, cz, "glass")
     # three spiral arms of wind (white + light blue glass), widening as they rise
     arms = [("white_stained_glass", 0), ("light_blue_stained_glass", 120), ("white_stained_glass", 240)]
     for blk, a0 in arms:
@@ -417,21 +416,45 @@ def build():
     return w
 
 
-# Block names that changed between Minecraft versions -> names that work everywhere
+# Only block names that have NEVER been renamed across Minecraft versions, and no block
+# states (no [...] in any command), so no command can fail with "Syntax error".
 SAFE = {
     "smooth_quartz": "quartz_block", "quartz_pillar": "quartz_block", "chiseled_quartz_block": "gold_block",
     "prismarine_bricks": "prismarine", "dark_prismarine": "deepslate_tiles", "stone_bricks": "deepslate_bricks",
     "polished_andesite": "polished_deepslate", "polished_diorite": "calcite",
-    "jungle_leaves": "mangrove_leaves", "jungle_log": "bamboo_block",
-    "oak_planks": "bamboo_planks", "spruce_planks": "mangrove_planks", "dark_oak_planks": "mangrove_planks",
-    "dark_oak_log": "mangrove_log", "oak_fence": "mangrove_fence", "dark_oak_fence": "mangrove_fence",
+    "jungle_log": "bamboo_block", "oak_planks": "bamboo_planks", "spruce_planks": "mangrove_planks",
+    "dark_oak_planks": "mangrove_planks", "dark_oak_log": "mangrove_log",
+    "oak_fence": "mangrove_fence", "dark_oak_fence": "mangrove_fence",
+    # colours: use blocks whose names never changed
+    "black_concrete": "coal_block", "brown_concrete": "coal_block", "white_concrete": "quartz_block",
+    "red_concrete": "redstone_block", "yellow_concrete": "gold_block", "light_blue_concrete": "diamond_block",
+    "white_stained_glass": "glass", "light_blue_stained_glass": "packed_ice", "yellow_stained_glass": "glass",
+    "white_wool": "snow",
+    # leaves can rot away; use glowing blossoms (cherry) and moss (palms) instead
+    "cherry_leaves": "pearlescent_froglight", "jungle_leaves": "moss_block",
+}
+ALLOWED = {
+    "air", "stone", "sand", "sandstone", "cobblestone", "mossy_cobblestone", "water", "glass", "packed_ice", "snow",
+    "quartz_block", "prismarine", "gold_block", "iron_block", "diamond_block", "lapis_block", "coal_block",
+    "redstone_block", "nether_wart_block", "beacon", "sea_lantern", "shroomlight", "pearlescent_froglight",
+    "moss_block", "calcite", "deepslate_tiles", "deepslate_bricks", "polished_deepslate", "cherry_log",
+    "bamboo_block", "bamboo_planks", "mangrove_log", "mangrove_planks", "mangrove_fence", "torch", "lantern",
+    "campfire", "cake", "end_rod", "iron_bars",
 }
 
 
 def remap(w):
+    # red carpet -> colour the floor under it red instead (no carpet block needed)
+    for (x, y, z), b in list(w.v.items()):
+        if b == "red_carpet":
+            w.v[(x, y, z)] = "air"
+            if w.v.get((x, y - 1, z)) not in (None, "air", "water"):
+                w.v[(x, y - 1, z)] = "nether_wart_block"
     for p, b in w.v.items():
         w.v[p] = SAFE.get(b, b)
     w.pre = [(*bx[:6], SAFE.get(bx[6], bx[6])) for bx in w.pre]
+    bad = {b for b in w.v.values() if b not in ALLOWED} | {bx[6] for bx in w.pre if bx[6] not in ALLOWED}
+    assert not bad, bad
 
 
 if __name__ == "__main__":
