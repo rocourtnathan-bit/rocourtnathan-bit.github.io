@@ -1,0 +1,7 @@
+const {chromium}=require('playwright');const {spawn}=require('child_process');const fs=require('fs');const FPS=60;
+(async()=>{for(const seg of process.argv.slice(2)){const[a,b]=seg.split('-').map(Number);const out=`${__dirname}/seg/${String(a).padStart(4,'0')}.mp4`;
+const br=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await br.newPage({viewport:{width:640,height:360}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:8124/index.html');await p.waitForFunction('window.ready');await p.evaluate(([a,b])=>need(a,b),[a/FPS,b/FPS]);
+const ff=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-c:v','mjpeg','-r','60','-i','-','-c:v','libx264','-preset','veryfast','-crf','10','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709','-threads','2',out],{stdio:['pipe','inherit','inherit']});
+const t0=Date.now();for(let f=a;f<b;f++){const d=await p.evaluate(t=>{seek(t);return document.getElementById('c').toDataURL('image/jpeg',.96)},f/FPS+1e-4);if(!ff.stdin.write(Buffer.from(d.slice(23),'base64')))await new Promise(r=>ff.stdin.once('drain',r))}
+ff.stdin.end();await new Promise(r=>ff.on('close',r));await br.close();console.log(seg,'ok',Math.round((Date.now()-t0)/1000)+'s')}console.log('WORKER DONE')})()
