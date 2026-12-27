@@ -1,6 +1,6 @@
 import numpy as np, soundfile as sf, json
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
-SR=48000;D=48.0;N=int(SR*D);rng=np.random.default_rng(4)
+TL=json.load(open('site/timeline.json'));SR=48000;D=float(TL['total']);N=int(SR*D);rng=np.random.default_rng(4)
 mus=np.zeros((N,2));fx=np.zeros((N,2));vo=np.zeros(N);rev=np.zeros((N,2))
 tt=lambda d:np.arange(int(SR*d))/SR
 def flt(x,f,kind,o=2):return sosfilt(butter(o,np.array(f)/(SR/2),kind,output='sos'),x,axis=0)
@@ -50,54 +50,19 @@ def shatter():
         s=min(rng.exponential(.18),1.2);d=.05+rng.random()*.18;t=tt(d);f=2200+rng.random()*6500;g=np.sin(2*np.pi*f*t)*np.exp(-t*(20+rng.random()*30))*np.exp(-s*2.2);i=int(s*SR);o[i:i+len(g)]+=g*.22
     t=tt(1.6);return o+flt(noise(1.6),2500,'high')*np.exp(-t*14)*.55
 def pop(m=72):t=tt(.16);return np.sin(2*np.pi*(hz(m)*t+ 18*(1-np.exp(-40*t))/6))*np.exp(-t*26)*.7
-# ---- SFX synced to picture
-P=lambda *a,**k:put(fx,*a,**k)
-P(tick(80),.3,.5,.3,1);P(whoosh(.8,200,1500),.35,.12,.3,.5)
-for i,m in enumerate((53,56,60)):P(clunk(m+12),2.52+i*.25,.55,(-.5,0,.5)[i],.5)
-P(pinch(),3.74,.8,0,.3);P(riser(1.35),2.63,.55,0,.3)
-P(boom(),4,1.0,0,.3);P(shatter(),4,.75,0,.5);P(crash(),4,.5,0,.4)
-P(pinch(),5.88,.8);P(whoosh(.5,300,4000,.85),5.5,.4);P(boom(1.2,42),6,.8,0,.3);P(whoosh(.8,6000,500,.12),6,.7,0,.4)
-for i,m in enumerate((72,75,77,79,82,84)):P(tick(m),6.45+i*.15,.45,(-.6,-.2,.1,-.3,.4,.6)[i],.6)
-P(pop(74),8.38,.6,.4,.4);P(whoosh(.5),7.95,.3);P(pop(79),9.72,.6,.4,.4);P(whoosh(.45),9.35,.3)
-P(pinch(),10.88,.8);P(whoosh(.5,500,6000,.95),10.97,.6);P(clunk(60),11.45,1,0,.5);P(whoosh(.6,300,6000,.6),11.62,.7,-.3,.3)
-for i in range(8):P(tick(65+[0,3,7,10,12,15,19,22][i]),12.15+i*.07,.45,-.7+i*.2,.6)
-P(whoosh(.35,500,7000,.95),13.62,.5)
-for i in range(8):P(click(900+i*160),13.80+i*.018,.4)
-P(clunk(53),13.95,1,0,.4)
-P(whoosh(.3,1500,7000,.4),14.7,.55,-.3,.2);P(boom(.9,45),15,.6,0,.3);P(whoosh(.9,250,2500,.5),14.75,.35,.5)
-P(whoosh(.5),15.7,.4);P(pinch(),16.72,1,.1,.3);P(pop(68),16.78,.4)
-def drone():
-    d=6.0;t=tt(d);b=16;T=b+t
-    # pitch follows how hard it is being pushed around
-    v=np.interp(T,[16,16.8,17.05,17.25,17.5,17.75,18.05,18.4,18.7,18.95,19.4,19.75,20.4,21.35,22],[0,.1,1,.2,1,.2,.4,0,.8,0,1,0,.1,.5,1.6])
-    ph=2*np.pi*np.cumsum(118*(1+.22*v))/SR;x=sum(np.sin(ph*k*q)/k for k in(1,2,3,4,6) for q in(1,1.013));x=flt(x,1800,'low')+flt(noise(d),[800,3000],'band')*.12
-    g=np.interp(T,[16,16.4,21.2,21.85,22],[0,.5,.7,1.6,0]);return x*g*.07
-P(drone(),16,1,0,.15)
-P(whoosh(.5),17.0,.3,-.5);P(whoosh(.55),17.35,.3,.5);P(pop(63),18.05,.5);P(whoosh(.6),18.45,.35,-.4);P(whoosh(.75),19.05,.4,.4)
-P(whoosh(.5,200,2000),19.9,.3,-.6)
-t=tt(1);P(np.sin(2*np.pi*np.cumsum(220*2**(t*1.4))/SR)*np.sin(np.pi*t)**1*.18,20.4,1,0,.5);P(whoosh(.75,250,9000,.93),21.3,.9,0,.3);P(boom(1,40),22,.6,0,.2)
-for i in range(5):
-    P(whoosh(.45,400,5000,.95),22.58+i,.5,(-.5,-.4,.3,-.5,.4)[i]);P(clunk((53,56,60,63,65)[i]),23+i,1.15,0,.4);P(tick((77,80,84,87,89)[i]),23.02+i,.4,.2,.8)
-P(whoosh(.62,900,5000,.9),27.33,.45,.5);P(clunk(48),27.93,.6)
-P(boom(2.2,36),28,1.1,0,.4);P(crash(2.5),28,.55,0,.4)
-t=tt(2);P(flt(noise(2),[250,1500],'band')*np.minimum(1,t/.8)*np.minimum(1,(2-t)/.3)*.12+np.sin(2*np.pi*np.cumsum(60+110*np.minimum(1,t/.9))/SR)*np.minimum(1,t)*np.minimum(1,(2-t)/.3)*.08,28,1)
-for i in range(1,8):P(whoosh(.36,600,7000,.45),30+i*.5-.16,.6,(-.4 if i%2 else .4),.2);P(pop(65+[0,3,5,7,10,12,15][i-1]),30+i*.5,.35,0,.4)
-P(whoosh(.9,6000,300,.15),34,.7,0,.4);P(boom(1,42),34,.5)
-for i in range(15):P(tick(65+[0,3,5,7,10][i%5]+12*(i//5)),34.5+i*.125,.32,-.7+(i%5)*.35,.6)
-P(whoosh(.6,400,6000,.9),36.45,.5)
-P(pop(65),37.08,.6,0,.7);P(whoosh(.7,300,2500,.4),37.05,.25,0,.4)
-for i in range(16):P(tick(84+[0,3,7,10,12][rng.integers(5)]),39+i*.15+rng.random()*.06,.09,rng.random()*1.6-.8,1.2)
-P(whoosh(.9,8000,500,.7)[::-1],41.4,.4);P(shatter()[::-1],42.5-1.6,.55,0,.4)
-P(boom(2.4,36),42.5,1.0,0,.4);P(crash(2.6),42.5,.45,0,.5);P(pop(77),44.92,.6,0,.5);P(pinch(),45.9,1,.1,.4);P(tick(89),46,.5,0,1);P(tick(84),46.0,.4,0,1)
-# ---- MUSIC 120bpm, Fm Db Ab Eb
-CH=[(53,56,60,63),(49,56,60,65),(51,56,60,63),(51,55,58,65)];RT=[41,37,44,39]
-bar=lambda t:int(t//2)%4
-M=lambda *a,**k:put(mus,*a,**k)
-kicks=[]
+
+# ---- cues come from the same timeline as the picture
+SCN={s['id']:s for s in TL['scenes']}
+def q(id,w):
+    for c,a,b in SCN[id]['cl']:
+        i=c.lower().find(w.lower())
+        if i>=0:return SCN[id]['start']+a+(b-a)*i/len(c)
+    raise SystemExit('cue '+w)
+S0=lambda id:SCN[id]['start'];E0=lambda id:S0(id)+SCN[id]['dur']
+bt=lambda t:round(t*2)/2
+P=lambda *a,**k:put(fx,*a,**k);M=lambda *a,**k:put(mus,*a,**k)
+CH=[(53,56,60,63),(49,56,60,65),(51,56,60,63),(51,55,58,65)];RT=[41,37,44,39];bar=lambda t:int(t//2)%4;kicks=[]
 def K(t,g=1):M(kick(),t,.85*g);kicks.append((t,g))
-# intro
-x=stab((29,41,48),4.2,260,1.5);M(x,0,.5,send=.3)
-for t in(1,1.0+.22,2,2.22,3,3.22):M(flt(kick(),180,'low'),t,.5 if t%1==0 else .3)
 def groove(a,b,lv,skip=()):
     t=a
     while t<b-1e-6:
@@ -113,44 +78,93 @@ def groove(a,b,lv,skip=()):
                 if q in(0,6,12):M(stab([m+12 for m in c]+[c[0]],.42 if q<12 else .3,3800),t,.62,send=.35)
                 M(pluck(c[s%4]+24,.2,5000),t,.17,(-.7,.7)[s%2],.7)
         t=round(t+.125,3)
-groove(4,11.5,1)
-M(stab([m+12 for m in CH[0]],1.6,1800),4,.55,send=.5);M(stab([m+12 for m in CH[1]],1.6,2200),6,.55,send=.5)
-for b in(8,10):M(stab(CH[bar(b)],2,900,.3),b,.4,send=.3)
-groove(12,13.5,1)
-# hands: sparse, then in
-K(14);M(clap(),14.5,.4,0,.6);K(15);M(stab((41,53,60),1.0,700),14,.5,send=.4);M(stab([m+12 for m in CH[3]],.9,2400),15,.55,send=.6)
-groove(16,21.5,1)
-for b in(16,18,20):M(stab(CH[bar(b)],2,800,.4),b,.38,send=.3)
-# build
-for i in range(12):K(22+i*.5,.85)
-for i in range(6):M(bass(29,.9),22+i,.5)
-for i in range(3):M(stab([m for m in CH[(11+i)%4]],2,500+i*650,.2),22+i*2,.5,send=.4)
-for i in range(48):M(hat(.02),22+i*.125,.15+.25*i/48,(-.3,.3)[i%2])
-t=26.0
-while t<27.0:M(clap(),t,.35);t+=.25
-while t<27.75:M(clap(),t,.4);t+=.125
-M(riser(2.6),25.25,.5)
-# drop
-groove(28,36.5,2)
-M(whoosh(.5,400,8000,.95),36.5,.3)
-# break
-for i,b in enumerate((37,39,41)):M(stab([m+(12 if j else 0) for j,m in enumerate(CH[(0,1,2)[i]])],2.2 if i<2 else 1.3,1000,.5),b,.42,send=.8)
-for i in range(18):M(pluck(CH[(0,1,2)[min(2,i//8)]][i%4]+24,.3,2600),37+i*.25,.17,(-.5,.5)[i%2],1)
-M(riser(1.4),41.1,.35)
-# outro
-M(stab([m+12 for m in CH[0]]+[41],3.4,3600),42.5,.7,send=.7)
-t=42.5
-for i in range(7):
-    K(42.5+i*.5,.8)
-    if i%2:M(clap(),42.5+i*.5,.5,0,.3)
-    M(hat(.06),42.75+i*.5,.4,.2)
-for i in range(28):
-    c=CH[0] if i<16 else CH[1];M(pluck(c[(0,2,3,1)[i%4]]+12,.3),42.5+i*.125,.24,(-.4,.4)[i%2],.6)
-M(stab([m+12 for m in CH[0]]+[41,29],1.9,2600),46,.7,send=1);K(46);P(boom(1.6,40),46,.5,0,.4)
+
+def cut(t,p=.95):P(whoosh(.5,400,7000,.85),t-.42,.5);P(boom(.9,44),t,.45,0,.2)
+def typ(t0,t1,n):
+    for i in range(n):P(click(1500+rng.random()*900,.04),t0+(t1-t0)*i/n+rng.random()*.02,.26,rng.random()*.6-.3)
+def hit(t,g=1):P(boom(2,37),t,g,0,.3);P(crash(2.2),t,.5*g,0,.4)
+# 1 hello
+a=q('hello',"I'm Sam")-.15;b=q('hello','I live');c=q('hello','You talk')
+P(tick(80),.05,.4,0,1);P(shatter()[::-1],a+.45-1.6,.5,0,.4);P(clunk(53),a+.4,.7,0,.5)
+P(shatter(),b-.15,.55,0,.4);P(whoosh(.7,300,6000,.8),b-.35,.6);P(pinch(),b+.4,.8);hit(b+.45,1);P(tick(84),c,.35,0,.8);P(tick(89),q('hello','and I get'),.35,0,.8)
+M(stab((29,41,48),b+.9,260,.8),0,.5,send=.3);groove(bt(b+.45),S0('talk'),1)
+# 2 talk: the music really stops on "Pause"
+p=q('talk','Pause');k=q('talk','or keep');z=q('talk','I keep up');cut(S0('talk'));typ(S0('talk')+.25,p-.15,16);typ(k,z-.05,16)
+groove(S0('talk'),int((p-.05)*8)/8,1);M(stab(CH[0],max(.4,k-p+.2),500,.05),p,.12,send=1);P(tick(72),p,.35,0,1.2);groove(bt(z),E0('talk'),1);P(whoosh(.6,300,6000,.8),z-.45,.5);P(pop(77),z,.5,0,.4)
+# 3 quick
+a=q('quick','Two');s=q('quick','Scores');cut(S0('quick'))
+n=int((s-.42-a+.35)/.1)
+for i in range(max(1,n)):P(click(2600,.03),a-.35+i*.1,.28,(-.2,.2)[i%2])
+P(tick(89),s-.4,.6,0,.8)
+for i,w in enumerate(('Scores','weather','news')):t=q('quick',w)-.08;P(whoosh(.3,600,6000,.8),t-.2,.35,(-.6,0,.6)[i]);P(pop((65,68,72)[i]),t,.6,(-.5,0,.5)[i],.4)
+groove(S0('quick'),E0('quick'),1);P(whoosh(.5,500,8000,.8),E0('quick')-.4,.6,.3)
+# 4 work
+for i,w in enumerate(('Open','click','type,','scroll','search')):t=q('work',w);P(pinch() if i in(0,1,4) else pop(70),t-.03,.9,0,.25);P(tick((65,68,72,75,80)[i]),t,.35,.3,.6)
+typ(q('work','type,'),q('work','type,')+.42,9);typ(q('work','search')+.05,q('work','search')+.42,8);P(whoosh(.5,300,2500,.5),q('work','scroll'),.4,.4)
+groove(S0('work'),E0('work'),1)
+# 5 monitor
+P(whoosh(1.1,300,4000,.35),S0('monitor'),.6);groove(S0('monitor'),E0('monitor'),1)
+for i in range(4):P(tick((77,80,84,87)[i]),S0('monitor')+.7+i*1.0,.2,.6,.6);P(np.sin(2*np.pi*np.cumsum(420+700*tt(.13)/.13)/SR)*np.exp(-tt(.13)*14)*.4,S0('monitor')+.9+i*1.05,.35,-.6,.2)
+P(whoosh(.55,300,9000,.92),E0('monitor')-.5,.7)
+# 6 research
+a=q('research',"I'll read");b=q('research','spreadsheet');r0=S0('research')
+hit(r0,.5);K(r0);K(r0+.5);M(stab([m+12 for m in CH[bar(r0)]],1.6,1500,.02),r0,.45,send=.6)
+for i in range(12):t=a-.25+i*(b-a-.75)/12;P(whoosh(.35,700,7000,.7),t-.1,.28,(-.6,.6)[i%2]);P(pop(60+[0,3,5,7,10,12][i%6]+12*(i//6)),t+.12,.3,(-.5,.5)[i%2],.3)
+g0=bt(a);t=g0
+while t<bt(b)-.01:K(t,.7);M(bass(29,.4),t,.5);M(clap(),t+.25,.25);t+=.5
+M(riser(b-a),a,.5);hit(b,1.05);groove(bt(b),E0('research'),2)
+for w,m in(('Ratings',72),('costs',75),('sources',79)):
+    t=q('research',w)
+    for i in range(5):P(tick(m+[0,3,5,7,12][i]),t+i*.06,.32,-.4+i*.2,.6)
+# 7 sees
+cut(S0('sees'));a=q('sees','screen');b=q('sees','camera');c=q('sees','just ask');P(pop(65),a-.05,.6,-.5,.4);P(whoosh(.4),a-.3,.35,-.5);P(pop(70),b-.05,.6,.5,.4);P(whoosh(.4),b-.3,.35,.5);P(click(3200),b+.12,.6,.5,.4);P(pop(77),c,.55,0,.4)
+groove(S0('sees'),E0('sees'),1);P(whoosh(.6,250,9000,.93),E0('sees')-.55,.7)
+# 8 organize
+for i,w in enumerate(('Reminders','timers','lists','calendar','schoolwork')):
+    t=q('organize',w)-.06;P(clunk((53,56,60,63,65)[i]),t,.6,-.6+i*.3,.35)
+    if i==0:P(tick(92),t+.05,.5,-.6,1.2);P(tick(92),t+.2,.35,-.6,1.2)
+    if i==1:[P(click(2800,.03),t+.15*j,.3,-.3) for j in range(4)]
+    if i==2:[P(tick(80+j*2),t+.2+j*.13,.25) for j in range(4)]
+t=q('organize','Handled');hit(t,.8);[P(tick((77,80,84,89,92)[i]),t+i*.05,.35,-.6+i*.3,.8) for i in range(5)]
+groove(S0('organize'),E0('organize'),2);P(whoosh(.5,300,8000,.85),E0('organize')-.45,.5)
+# 9 brain: breakdown
+r0=S0('brain');b=q('brain','And this');e=q('brain','explore');L=SCN['brain']['dur']
+for i in range(int(L//2)+1):
+    d=min(2.3,L-i*2)
+    if d>.4:M(stab([m+(12 if j else 0) for j,m in enumerate(CH[bar(r0+i*2)])],d,900+i*350,.4),r0+i*2,.5,send=.8)
+for i in range(int((L-.5)*4)):M(pluck(CH[bar(r0+i*.25)][i%4]+24,.3,2600),r0+i*.25,.17,(-.5,.5)[i%2],1)
+for i in range(46):P(tick(80+[0,3,5,8,12][rng.integers(5)]),r0+.1+i*(b-r0)/46,.1+.1*i/46,rng.random()*1.6-.8,1)
+P(boom(1.4,40),b,.6,0,.5);[P(pop(68+[0,3,5,7,10,12][i]),b+.4+i*.14,.3,(-.5,.5)[i%2],.6) for i in range(6)]
+P(riser(max(1,E0('brain')-e+.35)),e-.35,.6,0,.3)
+# 10 markets
+r0=S0('markets');hit(r0,.8);a=q('markets','research');p=q('markets','practice');f=q('markets','pretend')
+for i in range(40):P(tick(65+[0,3,5,7,10][i%5]+3*(i//5)),r0+.1+i*.045,.13,-.8+i*.04,.4)
+P(pop(70),a,.5,.4,.4);[P(tick(80+j*3),a+.15+j*.12,.3,.4,.4) for j in range(3)];P(whoosh(.4),p-.3,.4);P(pop(65),p,.6,-.3,.4)
+[P(click(2400,.03),p+i*.05,.25,-.3) for i in range(12)];P(clunk(41),f,1.3,0,.4);P(boom(1.2,40),f,.9,0,.3);groove(r0,E0('markets'),1)
+# 11 show3d
+r0=S0('show3d');p=q('show3d','pull');cut(r0);P(whoosh(.8,250,4000,.5),r0+.05,.5);P(pop(77),r0+.3,.4,0,.4)
+t=r0
+while t<bt(p)-.01:K(t,.8);M(bass(29,.4),t,.5);M(hat(.05),t+.25,.4);t+=.5
+M(riser(max(.8,p-r0-.2)),r0+.2,.5);P(pinch(),p-.05,1);hit(p,1.1)
+for i in range(8):P(clunk(53+[0,3,7,10,12,15,19,22][i]),p+.05+i*.06,.35,-.7+i*.2,.5)
+groove(bt(p),E0('show3d'),2);t=E0('show3d')-.35
+for i in range(8):P(click(900+i*160),t-.18+i*.018,.4)
+P(clunk(53),t,1,0,.4);P(whoosh(.35,500,7000,.95),t-.33,.5)
+# 12 ais
+r0=S0('ais');D1=SCN['ais']['dur'];k=(D1-.6)/3.3;P(whoosh(.7,300,5000,.4),r0,.5);[P(pop(m),r0+at*k,.6,pn,.4) for m,at,pn in((68,.75,-.5),(75,1.45,.5),(80,2.15,-.5))];P(tick(84),q('ais','live'),.5,0,.6)
+groove(r0,E0('ais'),1);P(whoosh(.4,300,8000,.9),E0('ais')-.38,.55)
+# 13 upgrade
+r0=S0('upgrade');w=r0+.55;n=q('upgrade','Nothing');ok=q('upgrade','okay')+.05
+K(r0);M(stab([m+12 for m in CH[bar(r0)]],2.2,1300,.03),r0,.45,send=.7);M(stab(CH[1],max(1,ok-r0-2),700,.3),r0+2,.45,send=.7);P(pop(65),w-.1,.6,0,.4);P(clunk(48),w,.4,0,.3)
+t=bt(n)
+while t<ok-.3:M(flt(kick(),180,'low'),t,.6);t+=.5
+P(pinch(),ok-.03,1.1,.2,.3);P(boom(1.2,42),ok,.8,0,.3);[P(tick((72,77,80,84)[i]),ok+.05+i*.07,.4,-.3+i*.2,.8) for i in range(4)];M(riser(max(.6,E0('upgrade')-ok)),ok,.55)
+# 14 close
+r0=S0('close');g=q('close','Get it');a=q('close','Sam')-.1;hit(r0,.9);P(shatter()[::-1],a+.1-1.6,.45,0,.4);P(clunk(53),a+.1,1,0,.5);P(boom(1.8,37),a+.12,.7,0,.3);P(boom(1.8,37),g,.9,0,.4);P(crash(2.6),g,.45,0,.5);P(pinch(),g+1.3,.7,.3,.5);P(tick(89),g+1.35,.45,.2,1);P(tick(84),g+1.35,.35,.2,1)
+e=E0('close')-2;groove(r0,e,2);M(stab([m+12 for m in CH[0]]+[41,29],1.95,2600),e,.75,send=1);K(e);P(boom(1.6,40),e,.5,0,.4)
 # ---- voice
-for n,t in dict(a=1.15,b=4.35,c=7.95,d=14.15,e1=16.12,e2=17.98,e3=20.0,f=22.2,g=30.12,h=37.2,i=43.3).items():
-    x,sr=sf.read(f'vo/{n}.wav');x=resample_poly(x,2,1);x=x/np.sqrt(np.mean(x[abs(x)>.02]**2))*.16;i=int(t*SR);vo[i:i+len(x)]+=x
-    print(n,t,round(t+len(x)/SR,2))
+for i,s in enumerate(TL['scenes']):
+    x,sr=sf.read(f'vo/{i:02d}.wav');x=x if x.ndim==1 else x.mean(1);gg=np.gcd(SR,sr);x=resample_poly(x,SR//gg,sr//gg);x=x/np.sqrt(np.mean(x[abs(x)>.02]**2))*.16;j=int((s['start']+s['vo'])*SR);vo[j:j+len(x)]+=x[:N-j]
 vo=flt(vo,85,'high');vo=vo+flt(vo,[2500,6000],'band')*.25;vo=np.tanh(vo*2.2)/2.0
 w=SR//60;e=np.sqrt((vo[:N//w*w].reshape(-1,w)**2).mean(1));e=np.convolve(e,np.ones(5)/5,'same');json.dump([round(float(min(1,v/.2)),3) for v in e],open('site/env.json','w'))
 # sidechains
@@ -169,4 +183,4 @@ out=(mus*sc[:,None]*.5+kd)*duck+fx*.62*(1-.3*ve)[:,None]+wet*.42*duck+(vo*1.45+v
 out[-int(.5*SR):]*=np.linspace(1,0,int(.5*SR))[:,None]
 out=np.tanh(out/np.abs(out).max()*1.9)*.92
 sf.write('mix.wav',out,SR);print('voice/music rms',np.sqrt((vo**2).mean()),np.sqrt((mus**2).mean()),np.sqrt((fx**2).mean()))
-for a in range(0,48,4):print(a,round(20*np.log10(np.sqrt((out[a*SR:(a+4)*SR]**2).mean())+1e-9),1),end=' | ')
+for a in range(0,int(D)-3,6):print(a,round(20*np.log10(np.sqrt((out[a*SR:(a+6)*SR]**2).mean())+1e-9),1),end=' | ')
