@@ -121,7 +121,7 @@ cut(S0('sees'));a=q('sees','screen');b=q('sees','camera');c=q('sees','just ask')
 groove(S0('sees'),E0('sees'),1);P(whoosh(.6,250,9000,.93),E0('sees')-.55,.7)
 # 8 organize
 for i,w in enumerate(('Reminders','timers','lists','calendar','schoolwork')):
-    t=q('organize',w)-.06;P(clunk((53,56,60,63,65)[i]),t,.6,-.6+i*.3,.35)
+    t=q('organize',w)-.06;P(clunk((53,56,60,63,65)[i]),t-(.12 if i==4 else 0),.25 if i==4 else .6,-.6+i*.3,.35)
     if i==0:P(tick(92),t+.05,.5,-.6,1.2);P(tick(92),t+.2,.35,-.6,1.2)
     if i==1:[P(click(2800,.03),t+.15*j,.3,-.3) for j in range(4)]
     if i==2:[P(tick(80+j*2),t+.2+j*.13,.25) for j in range(4)]
@@ -145,7 +145,7 @@ P(pop(70),a,.5,.4,.4);[P(tick(80+j*3),a+.15+j*.12,.3,.4,.4) for j in range(3)];P
 r0=S0('show3d');p=q('show3d','pull');cut(r0);P(whoosh(.8,250,4000,.5),r0+.05,.5);P(pop(77),r0+.3,.4,0,.4)
 t=r0
 while t<bt(p)-.01:K(t,.8);M(bass(29,.4),t,.5);M(hat(.05),t+.25,.4);t+=.5
-M(riser(max(.8,p-r0-.2)),r0+.2,.5);P(pinch(),p-.05,1);hit(p,1.1)
+M(riser(max(.8,p-r0-.2)),r0+.2,.5);P(pinch(),p-.05,.8);hit(p,.45);hit(q('show3d','apart')+.55,.9)
 for i in range(8):P(clunk(53+[0,3,7,10,12,15,19,22][i]),p+.05+i*.06,.35,-.7+i*.2,.5)
 groove(bt(p),E0('show3d'),2);t=E0('show3d')-.35
 for i in range(8):P(click(900+i*160),t-.18+i*.018,.4)
@@ -178,9 +178,9 @@ for t,g in kicks:put(kd,kick(),t,.4*g)
 ir=rng.standard_normal((int(1.8*SR),2))*np.exp(-np.arange(int(1.8*SR))/SR*3.6)[:,None];ir=flt(flt(ir,250,'high'),6500,'low');ir/=np.sqrt((ir**2).sum(0))
 wet=np.stack([fftconvolve(rev[:,c],ir[:,c])[:N] for c in(0,1)],1)
 vw=fftconvolve(vo,ir[:,0]*.5)[:N]
-duck=(1-.52*ve)[:,None]
-out=(mus*sc[:,None]*.5+kd)*duck+fx*.62*(1-.3*ve)[:,None]+wet*.42*duck+(vo*1.45+vw*.10)[:,None]
+duck=(1-.6*ve)[:,None]
+out=(mus*sc[:,None]*.5+kd)*duck+fx*.62*(1-.62*ve)[:,None]+wet*.42*duck+(vo*1.45+vw*.10)[:,None]
 out[-int(.5*SR):]*=np.linspace(1,0,int(.5*SR))[:,None]
-out=np.tanh(out/np.abs(out).max()*1.9)*.92
+out=np.tanh(out/np.abs(out).max()*1.9)*.8
 sf.write('mix.wav',out,SR);print('voice/music rms',np.sqrt((vo**2).mean()),np.sqrt((mus**2).mean()),np.sqrt((fx**2).mean()))
 for a in range(0,int(D)-3,6):print(a,round(20*np.log10(np.sqrt((out[a*SR:(a+6)*SR]**2).mean())+1e-9),1),end=' | ')
